@@ -2,7 +2,13 @@ import { db } from '../db';
 import { games } from '../db/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import type { Game } from '../db/schema';
-import { DEFAULT_START_HOUR, DEFAULT_STARTING_MONEY, addHours, hourLabel } from '$lib/game/clock';
+import {
+	DEFAULT_START_HOUR,
+	DEFAULT_STARTING_MONEY,
+	addHours,
+	hourLabel,
+	hoursUntilWake
+} from '$lib/game/clock';
 import {
 	HOME_LOCATION_ID,
 	TRAVEL_HOURS,
@@ -165,6 +171,33 @@ class GameService {
 			.where(eq(games.id, gameId))
 			.returning();
 		return updated;
+	}
+
+	/** Sleep until the next `wakeHour` (0-23). Only at home. */
+	async sleep(
+		gameId: number,
+		userId: number,
+		wakeHour: number
+	): Promise<{ game: Game; hours: number } | null> {
+		const game = await this.getGameById(gameId, userId);
+		if (!game) return null;
+
+		if (game.locationId !== HOME_LOCATION_ID) {
+			throw new GameActionError('You can only sleep in your apartment', 400);
+		}
+
+		if (!Number.isInteger(wakeHour) || wakeHour < 0 || wakeHour > 23) {
+			throw new GameActionError('Wake-up time must be a whole hour, 0-23', 400);
+		}
+
+		const hours = hoursUntilWake(game.hour, wakeHour);
+		const next = addHours(game.day, game.hour, hours);
+		const [updated] = await db
+			.update(games)
+			.set({ day: next.day, hour: next.hour, updatedAt: new Date() })
+			.where(eq(games.id, gameId))
+			.returning();
+		return { game: updated, hours };
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

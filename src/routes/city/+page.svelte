@@ -2,8 +2,22 @@
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
-	import { addHours, hourLabel, weekdayLabel, isWeekend, WAIT_HOURS } from '$lib/game/clock';
-	import { LOCATIONS, TRAVEL_HOURS, getLocation, isOpenAt, hoursLabel } from '$lib/game/city';
+	import SleepModal from '$lib/components/game/SleepModal.svelte';
+	import {
+		addHours,
+		hourLabel,
+		weekdayLabel,
+		isWeekend,
+		WAIT_HOURS
+	} from '$lib/game/clock';
+	import {
+		LOCATIONS,
+		HOME_LOCATION_ID,
+		TRAVEL_HOURS,
+		getLocation,
+		isOpenAt,
+		hoursLabel
+	} from '$lib/game/city';
 	import {
 		APPLY_HOURS,
 		getJob,
@@ -28,6 +42,9 @@
 		!!myJob && myJob.locationId === here.id && isDuringShift(myJob, game.day, game.hour)
 	);
 	let upcomingShift = $derived(myJob ? nextShift(myJob, game.day, game.hour) : null);
+
+	let atHome = $derived(here.id === HOME_LOCATION_ID);
+	let sleepOpen = $state(false);
 
 	function whenLabel(at: { day: number; hour: number }): string {
 		if (at.day === game.day && at.hour === game.hour) return 'now';
@@ -92,6 +109,14 @@
 		const title = myJob.title;
 		const result = await act('quit', `/api/games/${game.id}/job/quit`);
 		if (result) notice = `You quit your job as a ${title}.`;
+	}
+
+	async function sleep(wakeHour: number) {
+		const result = await act('sleep', `/api/games/${game.id}/sleep`, { wakeHour });
+		sleepOpen = false;
+		if (result) {
+			notice = `You slept ${result.hours} ${result.hours === 1 ? 'hour' : 'hours'}. Good morning.`;
+		}
 	}
 
 	async function work() {
@@ -207,6 +232,18 @@
 				>
 					<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
 					<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
+
+					{#if atHome}
+						<div class="mt-5 flex items-center gap-3 flex-wrap">
+							<button
+								onclick={() => (sleepOpen = true)}
+								disabled={busy !== null}
+								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+							>
+								Sleep…
+							</button>
+						</div>
+					{/if}
 				</div>
 
 				{#if jobsHere.length > 0}
@@ -315,4 +352,12 @@
 			</section>
 		</div>
 	</div>
+
+	<SleepModal
+		bind:show={sleepOpen}
+		day={game.day}
+		hour={game.hour}
+		sleeping={busy === 'sleep'}
+		onSleep={sleep}
+	/>
 </MainLayout>

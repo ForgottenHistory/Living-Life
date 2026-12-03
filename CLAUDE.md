@@ -14,8 +14,8 @@ forward.
 far: monochrome theme, renamed to Living Life, **game setup** (city name,
 starting money; multiple saves, one active), and **the city view** — prebuilt
 locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
-asking at a workplace, work shifts for pay, quit. No characters or chat in the
-world yet.
+asking at a workplace, work shifts for pay, quit; **sleep** at home until a
+chosen hour. No characters or chat in the world yet.
 
 **Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -127,7 +127,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `DELETE /api/games/[gameId]`, `POST /api/games/[gameId]/travel`
 (`{ locationId }`), `POST /api/games/[gameId]/wait`,
 `POST /api/games/[gameId]/job/apply` (`{ jobId }`),
-`POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`.
+`POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`,
+`POST /api/games/[gameId]/sleep` (`{ wakeHour }`, default `WAKE_HOUR`).
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -147,6 +148,14 @@ a time.
 destination must be open at the new hour, or it's refused with a 409 naming
 when it opens. The city view mirrors that (cards greyed "Closed when you'd
 arrive"). Rule violations are `GameActionError`s carrying their HTTP status.
+
+**Sleep** is only possible in the apartment. **Sleep…** opens `SleepModal`
+(`src/lib/components/game/SleepModal.svelte`): a grid of the next 24 hours,
+ordered from the next hour so it reads forward in time, preselected to
+`WAKE_HOUR` (08:00) each time it opens, with a "wake up tomorrow at … · N hours
+of sleep" summary. `hoursUntilWake(hour, wakeHour)` is never zero — picking the
+current hour means this time tomorrow. The server validates `wakeHour` is an
+integer 0-23.
 
 **Known gap:** nothing moves you out of a place when it closes around you —
 waiting in the café past 19:00 leaves you there. Undecided.
@@ -198,6 +207,10 @@ Auth is just a `userId` cookie, so a Playwright check can log in via
 nav has a logout `type=submit` button** — select form buttons by role/name, not
 `button[type=submit]`, or the test logs itself out. Delete test users afterwards
 (their games cascade).
+
+**A brand-new route folder can 404 until the dev server restarts** — Vite's
+watcher sometimes misses directories created mid-session. If a new endpoint
+404s while the file exists, restart `npm run dev` before debugging the code.
 
 ## V1 Scope (draft)
 

@@ -11,6 +11,9 @@ export const HOURS_PER_DAY = 24;
 /** Hour a new life starts at. */
 export const DEFAULT_START_HOUR = 8;
 
+/** Wake-up time the sleep modal suggests. The player can pick any hour. */
+export const WAKE_HOUR = 8;
+
 /** Hours that pass when the player chooses to wait. */
 export const WAIT_HOURS = 1;
 
@@ -55,6 +58,15 @@ export function hourLabel(hour: number): string {
 /** "Monday · Day 1 · 08:00" — weekday reads naturally, the day number orders. */
 export function clockLabel(day: number, hour: number): string {
 	return `${weekdayLabel(day)} · Day ${day} · ${hourLabel(hour)}`;
+}
+
+/**
+ * Hours of sleep from `hour` until the next `wakeHour`. Always at least one:
+ * waking at the current hour means this time tomorrow, not instantly.
+ */
+export function hoursUntilWake(hour: number, wakeHour: number = WAKE_HOUR): number {
+	const diff = (wakeHour - hour + HOURS_PER_DAY) % HOURS_PER_DAY;
+	return diff === 0 ? HOURS_PER_DAY : diff;
 }
 
 /** Move the clock forward, rolling over midnight into the next day. */
