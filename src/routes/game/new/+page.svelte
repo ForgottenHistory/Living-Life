@@ -37,7 +37,8 @@
 				return;
 			}
 
-			await goto('/');
+			// Straight into the game, as Tenants does after setup.
+			await goto('/city');
 		} catch {
 			error = 'Network error. Please try again.';
 		} finally {

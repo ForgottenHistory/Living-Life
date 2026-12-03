@@ -11,6 +11,9 @@ export const HOURS_PER_DAY = 24;
 /** Hour a new life starts at. */
 export const DEFAULT_START_HOUR = 8;
 
+/** Hours that pass when the player chooses to wait. */
+export const WAIT_HOURS = 1;
+
 /** Money a new life starts with, unless the setup form says otherwise. */
 export const DEFAULT_STARTING_MONEY = 1000;
 
@@ -52,4 +55,13 @@ export function hourLabel(hour: number): string {
 /** "Monday · Day 1 · 08:00" — weekday reads naturally, the day number orders. */
 export function clockLabel(day: number, hour: number): string {
 	return `${weekdayLabel(day)} · Day ${day} · ${hourLabel(hour)}`;
+}
+
+/** Move the clock forward, rolling over midnight into the next day. */
+export function addHours(day: number, hour: number, hours: number): { day: number; hour: number } {
+	const total = hour + hours;
+	return {
+		day: day + Math.floor(total / HOURS_PER_DAY),
+		hour: ((total % HOURS_PER_DAY) + HOURS_PER_DAY) % HOURS_PER_DAY
+	};
 }

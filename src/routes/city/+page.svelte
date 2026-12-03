@@ -1,0 +1,179 @@
+<script lang="ts">
+	import type { PageData } from './$types';
+	import { invalidateAll } from '$app/navigation';
+	import MainLayout from '$lib/components/MainLayout.svelte';
+	import { addHours, hourLabel, weekdayLabel, isWeekend, WAIT_HOURS } from '$lib/game/clock';
+	import { LOCATIONS, TRAVEL_HOURS, getLocation, isOpenAt, hoursLabel } from '$lib/game/city';
+
+	let { data }: { data: PageData } = $props();
+
+	let game = $derived(data.game);
+	let here = $derived(getLocation(game.locationId));
+	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== here.id));
+
+	// Travel is judged on arrival: somewhere open now may be shut by the time
+	// you get there, and the server refuses that trip.
+	let arrivalHour = $derived(addHours(game.day, game.hour, TRAVEL_HOURS).hour);
+
+	// One action at a time — both move the clock.
+	let busy = $state<string | null>(null);
+	let error = $state<string | null>(null);
+
+	async function act(key: string, url: string, body?: object) {
+		if (busy) return;
+		busy = key;
+		error = null;
+
+		try {
+			const response = await fetch(url, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: body ? JSON.stringify(body) : undefined
+			});
+			if (!response.ok) {
+				const result = await response.json().catch(() => ({}));
+				error = result.error ?? 'Something went wrong';
+				return;
+			}
+			await invalidateAll();
+		} catch {
+			error = 'Network error. Please try again.';
+		} finally {
+			busy = null;
+		}
+	}
+
+	function travel(locationId: string) {
+		act(`travel:${locationId}`, `/api/games/${game.id}/travel`, { locationId });
+	}
+
+	function wait() {
+		act('wait', `/api/games/${game.id}/wait`);
+	}
+</script>
+
+<svelte:head>
+	<title>{game.cityName} | Living Life</title>
+</svelte:head>
+
+<MainLayout user={data.user} currentPath="/city">
+	<div class="h-full overflow-y-auto">
+		<div class="w-full px-6 py-6 lg:px-8 lg:py-7">
+			<!-- Header: everything left, in reading order — where, the action that
+			     moves the clock, then the state it produces. -->
+			<div class="flex items-center gap-10 flex-wrap pb-5 border-b border-[var(--border-primary)]">
+				<div class="flex items-center gap-4 min-w-0">
+					<a
+						href="/"
+						aria-label="Back to Home"
+						class="p-3 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl hover:bg-[var(--border-primary)] transition flex-shrink-0"
+					>
+						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+						</svg>
+					</a>
+					<h1 class="text-3xl font-bold text-[var(--text-primary)] leading-tight break-words">
+						{game.cityName}
+					</h1>
+				</div>
+
+				<button
+					onclick={wait}
+					disabled={busy !== null}
+					class="px-5 py-2.5 text-lg bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center gap-2"
+				>
+					{#if busy === 'wait'}
+						<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+					{/if}
+					Wait {WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}
+				</button>
+
+				<div class="flex items-center gap-8">
+					<div>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">
+							Day {game.day}
+						</p>
+						<p
+							class="text-xl font-semibold {isWeekend(game.day)
+								? 'text-[var(--accent-secondary)]'
+								: 'text-[var(--text-primary)]'}"
+						>
+							{weekdayLabel(game.day)}
+						</p>
+					</div>
+					<div>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Time</p>
+						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
+							{hourLabel(game.hour)}
+						</p>
+					</div>
+					<div>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Money</p>
+						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
+							${game.money.toLocaleString()}
+						</p>
+					</div>
+				</div>
+			</div>
+
+			{#if error}
+				<div
+					class="mt-6 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm"
+				>
+					{error}
+				</div>
+			{/if}
+
+			<!-- Where you are -->
+			<section class="mt-7">
+				<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">You are at</h2>
+				<div
+					class="max-w-3xl p-6 rounded-2xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)]"
+				>
+					<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
+					<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
+				</div>
+			</section>
+
+			<!-- The rest of the city -->
+			<section class="mt-8">
+				<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">
+					Go somewhere
+					<span class="text-[var(--text-secondary)] ml-1 normal-case tracking-normal">
+						· {TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere
+					</span>
+				</h2>
+				<div class="grid gap-5" style="grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));">
+					{#each elsewhere as place (place.id)}
+						{@const openOnArrival = isOpenAt(place, arrivalHour)}
+						<button
+							type="button"
+							onclick={() => travel(place.id)}
+							disabled={busy !== null || !openOnArrival}
+							class="group text-left p-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)] disabled:hover:border-[var(--border-primary)] disabled:cursor-not-allowed {openOnArrival
+								? ''
+								: 'opacity-50'} {busy === `travel:${place.id}` ? 'cursor-wait' : ''}"
+						>
+							<div class="flex items-start justify-between gap-3">
+								<p class="text-lg font-semibold text-[var(--text-primary)]">{place.name}</p>
+								{#if busy === `travel:${place.id}`}
+									<div
+										class="w-4 h-4 mt-1.5 border-2 border-[var(--text-muted)] border-t-transparent rounded-full animate-spin flex-shrink-0"
+									></div>
+								{/if}
+							</div>
+							<p class="text-sm text-[var(--text-secondary)] mt-1.5 line-clamp-3">
+								{place.description}
+							</p>
+							<p class="text-xs mt-3 tabular-nums {openOnArrival
+								? 'text-[var(--text-muted)]'
+								: 'text-[var(--warning)]'}">
+								{hoursLabel(place)}{openOnArrival ? '' : ' · Closed when you’d arrive'}
+							</p>
+						</button>
+					{/each}
+				</div>
+			</section>
+		</div>
+	</div>
+</MainLayout>

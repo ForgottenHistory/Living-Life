@@ -2,7 +2,27 @@ import { db } from '../db';
 import { games } from '../db/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import type { Game } from '../db/schema';
-import { DEFAULT_START_HOUR, DEFAULT_STARTING_MONEY } from '$lib/game/clock';
+import { DEFAULT_START_HOUR, DEFAULT_STARTING_MONEY, addHours, hourLabel } from '$lib/game/clock';
+import {
+	HOME_LOCATION_ID,
+	TRAVEL_HOURS,
+	getLocation,
+	isKnownLocation,
+	isOpenAt
+} from '$lib/game/city';
+
+/**
+ * A move the rules don't allow (travelling somewhere closed, to where you
+ * already are). Carries the HTTP status so endpoints can pass it straight on.
+ */
+export class GameActionError extends Error {
+	constructor(
+		message: string,
+		public status: number
+	) {
+		super(message);
+	}
+}
 
 export interface CreateGameInput {
 	cityName: string;
@@ -64,6 +84,7 @@ class GameService {
 				.values({
 					userId,
 					cityName,
+					locationId: HOME_LOCATION_ID,
 					isActive: true,
 					day: 1,
 					hour: DEFAULT_START_HOUR,
@@ -97,6 +118,53 @@ class GameService {
 
 			return updated;
 		});
+	}
+
+	/**
+	 * Go somewhere else in the city. Costs TRAVEL_HOURS, and the destination
+	 * must be open when you arrive, not when you leave.
+	 */
+	async travel(gameId: number, userId: number, locationId: string): Promise<Game | null> {
+		const game = await this.getGameById(gameId, userId);
+		if (!game) return null;
+
+		if (!isKnownLocation(locationId)) {
+			throw new GameActionError('No such place in the city', 400);
+		}
+		if (locationId === game.locationId) {
+			throw new GameActionError("You're already here", 400);
+		}
+
+		const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
+		const destination = getLocation(locationId);
+		if (!isOpenAt(destination, arrival.hour)) {
+			const opens = destination.hours ? ` It opens at ${hourLabel(destination.hours.open)}.` : '';
+			throw new GameActionError(
+				`${destination.name} would be closed by the time you got there.${opens}`,
+				409
+			);
+		}
+
+		const [updated] = await db
+			.update(games)
+			.set({ locationId, day: arrival.day, hour: arrival.hour, updatedAt: new Date() })
+			.where(eq(games.id, gameId))
+			.returning();
+		return updated;
+	}
+
+	/** Let time pass where you are. */
+	async wait(gameId: number, userId: number, hours: number): Promise<Game | null> {
+		const game = await this.getGameById(gameId, userId);
+		if (!game) return null;
+
+		const next = addHours(game.day, game.hour, hours);
+		const [updated] = await db
+			.update(games)
+			.set({ day: next.day, hour: next.hour, updatedAt: new Date() })
+			.where(eq(games.id, gameId))
+			.returning();
+		return updated;
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

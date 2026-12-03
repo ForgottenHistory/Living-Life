@@ -3,7 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import { clockLabel } from '$lib/game/clock';
-	import { APARTMENT } from '$lib/game/apartment';
+	import { getLocation } from '$lib/game/city';
 
 	let { data }: { data: PageData } = $props();
 
@@ -81,6 +81,20 @@
 						</p>
 					</div>
 
+					<a
+						href="/city"
+						class="px-5 py-2.5 text-lg bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 transition whitespace-nowrap"
+					>
+						Continue &rarr;
+					</a>
+
+					<div>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Where</p>
+						<p class="text-xl font-semibold text-[var(--text-primary)]">
+							{getLocation(game.locationId).name}
+						</p>
+					</div>
+
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Money</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
@@ -89,12 +103,6 @@
 					</div>
 				</div>
 
-				<div
-					class="mt-8 bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-primary)] p-6 max-w-2xl"
-				>
-					<p class="text-xs uppercase tracking-wider text-[var(--text-muted)] mb-2">Home</p>
-					<p class="text-[var(--text-secondary)] leading-relaxed">{APARTMENT.description}</p>
-				</div>
 			{:else}
 				<!-- ── No active life: starting one is the main thing on offer ── -->
 				<div class="flex-1 flex flex-col justify-center">

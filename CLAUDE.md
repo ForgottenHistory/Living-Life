@@ -11,9 +11,10 @@ and everything you do — travelling, working, sleeping, chatting — moves it
 forward.
 
 **Status:** built on the AI-Chat-Template (copied in, no git history). Done so
-far: monochrome theme, renamed to Living Life, and **game setup** — start a life
-(city name, starting money), multiple saves with one active. No city,
-clock advancing or characters-in-the-world yet.
+far: monochrome theme, renamed to Living Life, **game setup** (city name,
+starting money; multiple saves, one active), and **the city view** — prebuilt
+locations, travel (1 hour), wait (1 hour). No work, characters or chat in the
+world yet.
 
 **Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -99,15 +100,15 @@ The city's locations are **authored and fixed** — a known set of places
 DynamicTavern's approach of an LLM inventing locations on the fly. Setup does not
 ask for locations; the city comes with them.
 
-**The apartment is prebuilt too** — a small studio, defined in
-`src/lib/game/apartment.ts`. The player doesn't describe it. Setup is for the
-city, not the home.
+**The apartment is prebuilt too** — a small studio, and simply the first
+location in the city. The player doesn't describe it. Setup is for the city, not
+the home.
 
 ## Game Layer
 
 ### Lives (`games` table)
 
-One row per save: `cityName`, `day`, `hour` (0-23),
+One row per save: `cityName`, `locationId`, `day`, `hour` (0-23),
 `money`, `isActive`. **One active game per user** — `createGame()` and
 `setActiveGame()` deactivate the others in the same transaction
 (`gameService.ts`, ported from Tenants' `houseService`).
@@ -117,9 +118,37 @@ A new life starts on day 1 (Monday) at `DEFAULT_START_HOUR` (08:00) with
 (`weekday`, `hourLabel`, `clockLabel`) live in `src/lib/game/clock.ts`, shared by
 client and server.
 
-Routes: `/` (home: start screen, or the active life + other saves to Play or
-Delete), `/game/new` (setup form). API: `POST /api/games`,
-`POST /api/games/[gameId]/activate`, `DELETE /api/games/[gameId]`.
+Routes: `/` (home: start screen, or the active life with **Continue** + other
+saves to Play or Delete), `/game/new` (setup form → straight into `/city`, as
+Tenants goes to `/house`), `/city` (the game view; redirects home without an
+active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
+`DELETE /api/games/[gameId]`, `POST /api/games/[gameId]/travel`
+(`{ locationId }`), `POST /api/games/[gameId]/wait`.
+
+### The City (`src/lib/game/city.ts`)
+
+`LOCATIONS` is the authored list: id, name, description, opening hours (null =
+always open; `close` < `open` means past midnight, e.g. the bar 18:00–02:00).
+The apartment is `HOME_LOCATION_ID`, where every life starts.
+
+**Location ids are stored** in `games.locationId`. Renaming a location is free;
+changing or removing an id strands saves standing there, so `getLocation()`
+falls back to the apartment.
+
+**Time moves only on the server**, through `gameService.travel()` / `wait()`;
+`addHours()` in `clock.ts` handles the midnight rollover. The client never sends
+a time.
+
+**Travel is judged on arrival, not departure**: `TRAVEL_HOURS` pass, then the
+destination must be open at the new hour, or it's refused with a 409 naming
+when it opens. The city view mirrors that (cards greyed "Closed when you'd
+arrive"). Rule violations are `GameActionError`s carrying their HTTP status.
+
+**Known gap:** nothing moves you out of a place when it closes around you —
+waiting in the café past 19:00 leaves you there. Undecided.
+
+Layout follows Tenants' `/house`: header (back, name, the clock-moving action,
+then Day / Time / Money), "You are at", then the other locations as cards.
 
 ### Database
 

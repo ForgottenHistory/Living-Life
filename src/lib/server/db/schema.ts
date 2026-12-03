@@ -276,8 +276,8 @@ export const messages = sqliteTable('messages', {
 });
 
 /**
- * A life: one save game. The player's city, clock and money. The apartment is
- * prebuilt ($lib/game/apartment.ts), so nothing about it is stored here.
+ * A life: one save game. The player's city, where they are, clock and money.
+ * Locations are prebuilt ($lib/game/city.ts); `locationId` is one of their ids.
  *
  * One active game per user at a time (`isActive`); the rest are paused saves.
  * The clock is stored as day + hour; the weekday is derived from `day`
@@ -290,6 +290,7 @@ export const games = sqliteTable('games', {
 		.references(() => users.id, { onDelete: 'cascade' }),
 	cityName: text('city_name').notNull(),
 	isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+	locationId: text('location_id').notNull().default('apartment'),
 	day: integer('day').notNull().default(1),
 	hour: integer('hour').notNull().default(8), // 0-23
 	money: real('money').notNull().default(1000),
