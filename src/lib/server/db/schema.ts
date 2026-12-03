@@ -291,6 +291,8 @@ export const games = sqliteTable('games', {
 	cityName: text('city_name').notNull(),
 	isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
 	locationId: text('location_id').notNull().default('apartment'),
+	// A job id from $lib/game/jobs.ts; null = unemployed, which is how every life starts.
+	jobId: text('job_id'),
 	day: integer('day').notNull().default(1),
 	hour: integer('hour').notNull().default(8), // 0-23
 	money: real('money').notNull().default(1000),

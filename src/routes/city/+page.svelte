@@ -4,12 +4,36 @@
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import { addHours, hourLabel, weekdayLabel, isWeekend, WAIT_HOURS } from '$lib/game/clock';
 	import { LOCATIONS, TRAVEL_HOURS, getLocation, isOpenAt, hoursLabel } from '$lib/game/city';
+	import {
+		APPLY_HOURS,
+		getJob,
+		jobsAt,
+		isDuringShift,
+		hoursLeftInShift,
+		nextShift,
+		shiftLabel,
+		workdaysLabel
+	} from '$lib/game/jobs';
 
 	let { data }: { data: PageData } = $props();
 
 	let game = $derived(data.game);
 	let here = $derived(getLocation(game.locationId));
 	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== here.id));
+
+	let myJob = $derived(getJob(game.jobId));
+	let jobsHere = $derived(jobsAt(here.id));
+	let openNow = $derived(isOpenAt(here, game.hour));
+	let onShift = $derived(
+		!!myJob && myJob.locationId === here.id && isDuringShift(myJob, game.day, game.hour)
+	);
+	let upcomingShift = $derived(myJob ? nextShift(myJob, game.day, game.hour) : null);
+
+	function whenLabel(at: { day: number; hour: number }): string {
+		if (at.day === game.day && at.hour === game.hour) return 'now';
+		const dayPart = at.day === game.day ? 'today' : at.day === game.day + 1 ? 'tomorrow' : weekdayLabel(at.day);
+		return `${dayPart} at ${hourLabel(at.hour)}`;
+	}
 
 	// Travel is judged on arrival: somewhere open now may be shut by the time
 	// you get there, and the server refuses that trip.
@@ -18,11 +42,14 @@
 	// One action at a time — both move the clock.
 	let busy = $state<string | null>(null);
 	let error = $state<string | null>(null);
+	// What the last action produced, e.g. a shift's pay.
+	let notice = $state<string | null>(null);
 
 	async function act(key: string, url: string, body?: object) {
-		if (busy) return;
+		if (busy) return null;
 		busy = key;
 		error = null;
+		notice = null;
 
 		try {
 			const response = await fetch(url, {
@@ -33,11 +60,14 @@
 			if (!response.ok) {
 				const result = await response.json().catch(() => ({}));
 				error = result.error ?? 'Something went wrong';
-				return;
+				return null;
 			}
+			const result = await response.json();
 			await invalidateAll();
+			return result;
 		} catch {
 			error = 'Network error. Please try again.';
+			return null;
 		} finally {
 			busy = null;
 		}
@@ -49,6 +79,26 @@
 
 	function wait() {
 		act('wait', `/api/games/${game.id}/wait`);
+	}
+
+	async function apply(jobId: string) {
+		const title = getJob(jobId)?.title ?? 'the job';
+		const result = await act(`apply:${jobId}`, `/api/games/${game.id}/job/apply`, { jobId });
+		if (result) notice = `You're hired as a ${title}.`;
+	}
+
+	async function quit() {
+		if (!myJob || !confirm(`Quit your job as a ${myJob.title}?`)) return;
+		const title = myJob.title;
+		const result = await act('quit', `/api/games/${game.id}/job/quit`);
+		if (result) notice = `You quit your job as a ${title}.`;
+	}
+
+	async function work() {
+		const result = await act('work', `/api/games/${game.id}/work`);
+		if (result) {
+			notice = `You worked ${result.hours} ${result.hours === 1 ? 'hour' : 'hours'} and earned $${result.earned.toLocaleString()}.`;
+		}
 	}
 </script>
 
@@ -108,6 +158,12 @@
 						</p>
 					</div>
 					<div>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Job</p>
+						<p class="text-xl font-semibold {myJob ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}">
+							{myJob?.title ?? 'Unemployed'}
+						</p>
+					</div>
+					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Money</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
 							${game.money.toLocaleString()}
@@ -115,6 +171,25 @@
 					</div>
 				</div>
 			</div>
+
+			{#if myJob && upcomingShift}
+				<p class="mt-4 text-sm text-[var(--text-muted)]">
+					{myJob.title} at {getLocation(myJob.locationId).name} ·
+					{#if onShift}
+						<span class="text-[var(--text-primary)]">on shift now</span>
+					{:else}
+						next shift {whenLabel(upcomingShift)}
+					{/if}
+				</p>
+			{/if}
+
+			{#if notice}
+				<div
+					class="mt-6 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm"
+				>
+					{notice}
+				</div>
+			{/if}
 
 			{#if error}
 				<div
@@ -133,6 +208,70 @@
 					<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
 					<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
 				</div>
+
+				{#if jobsHere.length > 0}
+					<div class="max-w-3xl mt-4 space-y-3">
+						<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">Work here</h3>
+						{#each jobsHere as job (job.id)}
+							{@const mine = myJob?.id === job.id}
+							<div
+								class="p-5 rounded-xl border bg-[var(--bg-secondary)] {mine
+									? 'border-[var(--accent-primary)]'
+									: 'border-[var(--border-primary)]'}"
+							>
+								<div class="flex items-start justify-between gap-4 flex-wrap">
+									<div class="min-w-0">
+										<p class="font-semibold text-[var(--text-primary)]">
+											{job.title}
+											{#if mine}
+												<span class="ml-2 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Your job</span>
+											{/if}
+										</p>
+										<p class="text-sm text-[var(--text-secondary)] mt-1">{job.description}</p>
+										<p class="text-xs text-[var(--text-muted)] mt-2 tabular-nums">
+											${job.hourlyPay}/hour · {workdaysLabel(job)} · {shiftLabel(job)}
+										</p>
+									</div>
+
+									<div class="flex items-center gap-2 flex-shrink-0">
+										{#if mine}
+											<button
+												onclick={work}
+												disabled={busy !== null || !onShift}
+												class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap tabular-nums"
+											>
+												{#if onShift}
+													{busy === 'work' ? 'Working…' : `Work until ${hourLabel(job.shift.end)} · +$${(hoursLeftInShift(job, game.hour) * job.hourlyPay).toLocaleString()}`}
+												{:else}
+													Not on shift
+												{/if}
+											</button>
+											<button
+												onclick={quit}
+												disabled={busy !== null}
+												class="px-4 py-2 text-sm text-[var(--text-muted)] border border-transparent rounded-xl hover:border-[var(--error)] hover:text-[var(--error)] disabled:opacity-50 transition"
+											>
+												Quit
+											</button>
+										{:else if myJob}
+											<span class="text-xs text-[var(--text-muted)]">You already have a job</span>
+										{:else if !openNow}
+											<span class="text-xs text-[var(--text-muted)]">Closed — nobody to ask</span>
+										{:else}
+											<button
+												onclick={() => apply(job.id)}
+												disabled={busy !== null}
+												class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+											>
+												{busy === `apply:${job.id}` ? 'Asking…' : `Apply · ${APPLY_HOURS} ${APPLY_HOURS === 1 ? 'hour' : 'hours'}`}
+											</button>
+										{/if}
+									</div>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
 			</section>
 
 			<!-- The rest of the city -->

@@ -13,7 +13,8 @@ forward.
 **Status:** built on the AI-Chat-Template (copied in, no git history). Done so
 far: monochrome theme, renamed to Living Life, **game setup** (city name,
 starting money; multiple saves, one active), and **the city view** — prebuilt
-locations, travel (1 hour), wait (1 hour). No work, characters or chat in the
+locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
+asking at a workplace, work shifts for pay, quit. No characters or chat in the
 world yet.
 
 **Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
@@ -108,7 +109,8 @@ the home.
 
 ### Lives (`games` table)
 
-One row per save: `cityName`, `locationId`, `day`, `hour` (0-23),
+One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
+`day`, `hour` (0-23),
 `money`, `isActive`. **One active game per user** — `createGame()` and
 `setActiveGame()` deactivate the others in the same transaction
 (`gameService.ts`, ported from Tenants' `houseService`).
@@ -123,7 +125,9 @@ saves to Play or Delete), `/game/new` (setup form → straight into `/city`, as
 Tenants goes to `/house`), `/city` (the game view; redirects home without an
 active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `DELETE /api/games/[gameId]`, `POST /api/games/[gameId]/travel`
-(`{ locationId }`), `POST /api/games/[gameId]/wait`.
+(`{ locationId }`), `POST /api/games/[gameId]/wait`,
+`POST /api/games/[gameId]/job/apply` (`{ jobId }`),
+`POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -148,7 +152,33 @@ arrive"). Rule violations are `GameActionError`s carrying their HTTP status.
 waiting in the café past 19:00 leaves you there. Undecided.
 
 Layout follows Tenants' `/house`: header (back, name, the clock-moving action,
-then Day / Time / Money), "You are at", then the other locations as cards.
+then Day / Time / Job / Money), "You are at" (with a **Work here** panel when
+the place has jobs), then the other locations as cards.
+
+### Employment (`src/lib/game/jobs.ts`, `employmentService.ts`)
+
+**One of the core gameplay systems.** Every life starts **unemployed**; finding
+work means walking the city.
+
+- **Jobs are prebuilt and belong to a location** (`JOBS`: barista at the café,
+  office clerk, bartender). Each has `hourlyPay`, `workdays` (weekday ids) and a
+  `shift`. Stored as `games.jobId`; same id caveat as locations — `getJob()`
+  returns null for an unknown id, which reads as unemployed.
+- **Found by asking where they are.** You must be at the job's location while
+  it's open. **Hiring is instant** for now and costs `APPLY_HOURS` (1).
+  Interviews can layer on later.
+- **One job at a time.** Applying while employed is a 409 — quit first.
+  **Quit** takes no time.
+- **Work runs the rest of the current shift and pays on the spot.** You must be
+  at the workplace, on a workday, inside the shift. Arriving late = fewer hours
+  = less pay, which also means a shift can't be worked twice (you end at its
+  end). The 409 for off-shift names the next shift.
+- **Shifts stay inside one day** (`end` <= 24; the bartender's 18:00–24:00 ends
+  at midnight and rolls the clock to the next day). Allowing past-midnight
+  shifts would mean deciding which day a 01:00 hour belongs to. Each shift must
+  also fit inside its location's opening hours.
+- **Missed shifts have no consequence** yet — deliberately, until the basics
+  feel right.
 
 ### Database
 
