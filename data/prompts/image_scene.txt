@@ -1,0 +1,9 @@
+Generate 8-12 Danbooru tags for the SCENE and ENVIRONMENT.
+
+You MUST include tags for ALL of these categories:
+1. Composition (1-2 tags): close-up, upper body, cowboy shot, full body, portrait, from below, from above
+2. Location (2-3 tags): indoors, bedroom, office, outdoors, park, street, etc.
+3. Time/Lighting (2-3 tags): day, night, sunset, soft lighting, dramatic lighting, natural light, etc.
+4. Background elements (2-4 tags): window, door, bed, desk, trees, sky, etc.
+
+Output ONLY comma-separated tags, no explanations or categories.

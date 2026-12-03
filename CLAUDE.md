@@ -1,0 +1,203 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Project Overview
+
+**Living-Life** — a life simulator built around AI character chat. You have an
+apartment, travel around a city by clicking where to go, work for money, and
+meet characters imported from character cards. Time runs on an hour-based clock,
+and everything you do — travelling, working, sleeping, chatting — moves it
+forward.
+
+**Status:** the AI-Chat-Template has been copied in unchanged (source + `data/prompts/`,
+no git history) and runs. No life-sim code yet. Pieces get ported in from
+sibling projects as they're needed.
+
+**Known baseline:** `npm run check` reports 23 errors / 71 warnings — identical
+to the template, all type-only (Vite doesn't type-check, the app runs). Don't
+mistake them for regressions; compare against this count.
+
+## Rules
+
+- Don't git commit without permission
+- Don't add features that were not part of original request
+- Don't hardcode in arbitrary limits
+- Styling needs to be consistent. Check other similar components first before implementation.
+- **Go slowly.** Build one step at a time and make sure it works before starting
+  the next. A smaller working slice beats a larger untested one.
+- **IMPORTANT: Before writing new code, check how similar existing code handles
+  the same task** — here first, then in the sibling projects below. Follow their
+  patterns; don't assume.
+- You can use Python for tools
+
+## Tech Stack
+
+Same as every sibling project, which is what makes porting between them cheap:
+
+- **Framework**: SvelteKit 2 with Svelte 5 (runes)
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS 4 with CSS custom properties in `src/app.css`
+- **Database**: SQLite with Drizzle ORM
+- **LLM Providers**: OpenRouter & Featherless
+- **Real-time**: Socket.IO (custom Vite plugin)
+- **Images**: Stable Diffusion via `sdService` (chat images), NanoGPT (scene art, planned)
+
+## Design Decisions
+
+### Base: AI-Chat-Template, not a fork of Tenants
+
+Start clean from the template and **port** pieces in, rather than forking
+Tenants and stripping its house layer. Porting keeps only what's understood and
+needed; stripping leaves dead columns and assumptions behind.
+
+### Clock: hour-based
+
+Not Tenants' 4-phase day. The clock counts hours; **actions cost time**:
+
+- travelling between locations
+- a work shift
+- sleeping
+- **chatting with characters** — a conversation advances the clock too
+
+Phases (morning / afternoon / evening / night) can still be *derived* from the
+hour where something needs a coarse bucket — character placement, background
+variants — but the stored truth is the hour. Weekday is derived from the day
+counter, as in Tenants (day 1 = Monday), never stored separately.
+
+### Image generation: two separate paths
+
+- **Chat images keep `sdService`** (Stable Diffusion, from the template). Don't
+  remove or replace it.
+- **Location/scene backgrounds** are a candidate for **NanoGPT**, following
+  Housemates' approach (see below). Not built yet.
+
+### Theme: black and white
+
+Monochrome: black backgrounds, white text, greys for hierarchy. No hue accent —
+the location art carries the colour. All colours go through CSS custom
+properties in `src/app.css`; **never hardcode hex colours in components.**
+Check text/background pairs for WCAG AA contrast (lowest today:
+`--text-muted` on `--bg-tertiary`, 5.18:1).
+
+**The accent is white**, so text drawn on an accent fill (buttons, active tabs,
+avatar placeholders, `group-hover:bg-[var(--accent-*)]`) must use
+`text-[var(--on-accent)]` (black), **never `text-white`** — it would vanish.
+The template used `text-white` there; all 58 were switched.
+
+Status colours (`--success`, `--warning`, `--error`) keep their hue on purpose:
+they carry meaning, not decoration.
+
+`src/routes/hero/` is the template's standalone GitHub banner and doesn't use
+`app.css` — ignore it for theming.
+
+## V1 Scope (draft)
+
+1. **City map** — location cards (apartment, workplace, café, park, …). Click to
+   travel; travel costs time.
+2. **Hour clock** — day, weekday, hour shown everywhere; actions advance it.
+3. **Apartment** — home base. Sleep (to morning), wait.
+4. **Work** — go to the workplace during its hours, work a shift, time passes,
+   money goes up. No minigame.
+5. **Characters** — imported cards are placed at locations by time of day.
+   Clicking someone where you are opens a chat; the chat advances the clock.
+6. **Scene backgrounds** — optional, later in v1.
+
+Order and details get settled step by step, not all up front.
+
+## Sibling Projects
+
+All in `D:\Stuff\Coding\AI\`. Same stack, so components and services port over
+with little change. **Read the real code before porting** — these notes are a
+map, not a spec.
+
+### AI-Chat-Template — the base
+
+`D:\Stuff\Coding\AI\AI-Chat-Template`
+
+Plain character chat app: character cards (v1/v2, PNG metadata), chat with
+swipes, branching, lorebooks, personas, prompt presets, LLM settings, SD image
+generation. No game layer.
+
+- Four LLM configs: Chat, Decision, Content, Image
+  (`src/lib/server/services/*SettingsService.ts`)
+- `src/lib/server/llm.ts` — prompt building, `{{char}}`/`{{user}}`/… templates
+- `services/sdService.ts`, `imageTagGenerationService.ts` — SD + Danbooru tags
+- `services/queueService.ts`, `llmService.ts` (retry), `llmLogService.ts`
+- Cookie auth (`src/lib/server/auth.ts`)
+
+**Gotcha when copying it:** prompts live in `data/prompts/*.txt`, and `data/` is
+gitignored in the template (it also holds user images and tag files). A copy
+from git won't have the prompts. Copy `data/prompts/` by hand, and in this repo
+ignore only the user-data parts of `data/` so the prompts are tracked.
+
+### Tenants — most mature; source of game-layer patterns
+
+`D:\Stuff\Coding\AI\Tenants`
+
+Landlord sim built on the template (via DynamicTavern). Its `CLAUDE.md` is
+long and worth reading before porting anything. Useful patterns:
+
+| Pattern | Where | Use here |
+|---|---|---|
+| Click-a-place navigation | `src/routes/house/+page.svelte` (room cards → `enter()` → `goto('/scene/[id]')`) | City map → locations |
+| Scene per place + time | `houseSceneService.resolveScene()`, `scenes` join table | Conversations at a location; keyed on conversation id, never character id |
+| Context in `conversations.scenario` | `buildHouseContext` | Location, hour, who's present rebuilt into `{{scenario}}` every message |
+| Placement by time of day | `occupancyService`, `PHASE_PLACEMENT_WEIGHTS` in `$lib/house/phases.ts` | Where characters are each hour/phase |
+| Weekday from day counter | `$lib/house/phases.ts` | Same |
+| Scene memory | `summariseScene()`, `recallFor()`, recall budget in tokens | Characters remember earlier chats |
+| Money balance | `houses` table, `DEFAULT_STARTING_BALANCE` | Player money |
+| Activity pools | `$lib/house/activities.ts`, `characters.activityPools` | What characters are doing where |
+| Multi-character scenes, narrator | `sceneService.ts`, message roles | Several characters at one location |
+| `PRAGMA foreign_keys = ON` | `db/index.ts` | Keep it, or cascades silently do nothing |
+| Theme notes, contrast checks | `src/app.css`, CLAUDE.md Styling | Process, not colours |
+
+Not wanted: leases, applicants, satisfaction, threads, upgrades, the 4-phase
+clock.
+
+### DynamicTavern — earlier attempt at this idea
+
+`D:\Stuff\Coding\AI\DynamicTavern`
+
+Template + a sandbox mode where a Game Master LLM generates locations and moves
+characters (`sandboxService.ts`, `gameMasterService.ts`, `sandboxNarration.ts`,
+`SandboxImageSidebar.svelte`). Tenants superseded its approach; look here for
+ideas (LLM-generated locations, GM-driven scene images), not as a base.
+
+### Housemates — NanoGPT image generation
+
+`D:\Stuff\Coding\AI\Housemates`
+
+Top-down Phaser rebuild of Tenants. The game engine doesn't fit a click-based
+UI, but its art pipeline does:
+
+- `scripts/gen_furniture.py` — NanoGPT image API
+  (`https://nano-gpt.com/api/v1/images/generations`, default model
+  `nano-banana-2`, key `NANOGPT_API_KEY` in `.env`)
+- Approach: **one asset per request**, the **same style suffix** on every prompt,
+  **reference images** for consistency, and a `manifest.jsonl` logging model,
+  prompt, refs, seed and cost so any image can be traced and regenerated
+- `src/lib/server/llm/client.ts` — NanoGPT also used as an LLM provider there
+
+## Commands
+
+First run: `npm install`, `npx drizzle-kit push` (creates `local.db`), copy
+`.env.example` to `.env`, `npm run dev`.
+
+```bash
+npm run dev           # Start dev server
+npm run build         # Production build
+npm run check         # Type check with svelte-check
+npm run lint          # Run ESLint
+npm run db:push       # Push schema changes to SQLite
+npm run db:studio     # Open Drizzle Studio
+```
+
+## Environment Variables
+
+```
+OPENROUTER_API_KEY=sk-or-v1-...
+FEATHERLESS_API_KEY=...             # optional
+SD_SERVER_URL=http://127.0.0.1:7860 # Stable Diffusion (chat images)
+NANOGPT_API_KEY=...                 # planned: scene backgrounds
+```

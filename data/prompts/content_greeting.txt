@@ -1,0 +1,11 @@
+Rewrite the following greeting message to be clean and engaging.
+
+Guidelines:
+- Create an inviting opening for roleplay
+- Show the character's personality
+- Include both dialogue and scene-setting actions
+
+Original greeting:
+{{input}}
+
+Rewritten greeting:

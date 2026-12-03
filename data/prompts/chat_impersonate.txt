@@ -1,0 +1,3 @@
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+Stay in character as {{user}}. Write a natural response that fits the conversation flow.

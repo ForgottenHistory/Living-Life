@@ -1,0 +1,10 @@
+Generate 3-6 Danbooru tags for the USER's perspective/presence in this scene.
+
+Consider:
+- POV tags if the scene is from user's viewpoint (pov, pov hands, first-person view)
+- User's visible body parts if any (male hands, 1boy, etc.)
+- Physical interaction with character (holding hands, hugging, head pat, etc.)
+
+If the user is NOT visible and NOT interacting physically, output exactly: none
+
+Output ONLY comma-separated tags, no explanations.

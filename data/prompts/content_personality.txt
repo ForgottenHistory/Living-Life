@@ -1,0 +1,11 @@
+Rewrite the following character personality to be clean and well-structured.
+
+Guidelines:
+- Extract key personality traits
+- Remove redundant or contradictory information
+- Format as a clear, readable list or prose
+
+Original personality:
+{{input}}
+
+Rewritten personality:

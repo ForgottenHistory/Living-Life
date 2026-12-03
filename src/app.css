@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/* Monochrome Theme - black and white, no hue accent.
+ * The location art carries the colour; the UI stays out of its way.
+ * The accent is white, so anything drawn ON an accent fill must use
+ * --on-accent for its text, never text-white. */
+:root {
+	/* Base backgrounds */
+	--bg-primary: #000000;
+	--bg-secondary: #0d0d0d;
+	--bg-tertiary: #1a1a1a;
+	--bg-elevated: #141414;
+
+	/* Text colors */
+	--text-primary: #f5f5f5;
+	--text-secondary: #c4c4c4;
+	--text-muted: #8c8c8c;
+
+	/* Border colors */
+	--border-primary: #2a2a2a;
+	--border-secondary: #3d3d3d;
+
+	/* Accent colors */
+	--accent-primary: #ffffff;
+	--accent-secondary: #a3a3a3;
+	--accent-hover: #d4d4d4;
+
+	/* Text on an accent fill (buttons, active tabs, avatar placeholders) */
+	--on-accent: #000000;
+
+	/* User message bubble */
+	--user-bubble-from: #262626;
+	--user-bubble-to: #1a1a1a;
+
+	/* Assistant message bubble */
+	--assistant-bubble: #111111;
+	--assistant-border: #2a2a2a;
+
+	/* Status colors - kept in hue: they carry meaning, not decoration */
+	--success: #22c55e;
+	--warning: #f59e0b;
+	--error: #ef4444;
+
+	/* Sidebar */
+	--sidebar-bg: #000000;
+	--sidebar-hover: #141414;
+	--sidebar-active: #262626;
+}
+
+/* Custom Scrollbar Styling */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--border-secondary) var(--bg-secondary);
+}
+
+/* Webkit browsers (Chrome, Safari, Edge) */
+*::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+	background: var(--bg-secondary);
+	border-radius: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+	background: var(--border-secondary);
+	border-radius: 10px;
+	border: 2px solid var(--bg-secondary);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+	background: var(--text-muted);
+}
+
+/* Base body styles */
+body {
+	background-color: var(--bg-primary);
+	color: var(--text-primary);
+}

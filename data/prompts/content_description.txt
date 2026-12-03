@@ -1,0 +1,12 @@
+Rewrite the following character description to be clean, well-formatted, and suitable for roleplay.
+
+Guidelines:
+- Remove any meta-instructions, placeholders, or formatting artifacts
+- Keep the core character traits, appearance, and background
+- Write in third person
+- Use clear, concise prose
+
+Original description:
+{{input}}
+
+Rewritten description:

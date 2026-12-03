@@ -1,0 +1,11 @@
+Rewrite the following roleplay scenario to be clean and engaging.
+
+Guidelines:
+- Set up a clear starting situation
+- Establish the relationship between the character and user
+- Keep it open-ended enough for roleplay to develop
+
+Original scenario:
+{{input}}
+
+Rewritten scenario:

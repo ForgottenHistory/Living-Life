@@ -1,0 +1,11 @@
+Rewrite the following example messages to demonstrate the character's voice and style.
+
+Guidelines:
+- Show how the character speaks and acts
+- Include a mix of dialogue and actions
+- Format actions with asterisks (*action*)
+
+Original examples:
+{{input}}
+
+Rewritten examples:

@@ -1,0 +1,20 @@
+Generate 10-20 Danbooru tags for the CHARACTER in this scene.
+
+IMPORTANT: Tags must be LOGICALLY CONSISTENT. Do not combine incompatible poses/actions.
+- "arms crossed" and "hands on hips" are MUTUALLY EXCLUSIVE - pick one
+- "sitting" and "standing" are MUTUALLY EXCLUSIVE - pick one
+- Think about what is physically possible before outputting tags
+
+Tag distribution (follow strictly):
+- Expression: 1 tag only (smile, blush, angry, etc.)
+- Pose/Position: 2-3 tags that work TOGETHER (e.g., "standing, hands on hips" OR "standing, arms crossed" - not both)
+- Action/Gaze: 1-2 tags (looking at viewer, waving, reading, etc.)
+- Clothing: 5-10 tags - THIS IS THE MOST IMPORTANT. Describe EVERY visible clothing item with COLOR + TYPE (white shirt, black skirt, red ribbon, blue jacket, etc.)
+- Accessories: 1-3 tags (glasses, ring, necklace, hat, etc.)
+
+DO NOT use multiple similar expression tags.
+DO NOT include location/environment tags - those go in the scene prompt.
+
+Remember: The character's base appearance (hair, eyes) is ALREADY included. Focus heavily on CLOTHING.
+
+Output ONLY comma-separated tags, no explanations.
