@@ -10,13 +10,14 @@ meet characters imported from character cards. Time runs on an hour-based clock,
 and everything you do — travelling, working, sleeping, chatting — moves it
 forward.
 
-**Status:** the AI-Chat-Template has been copied in unchanged (source + `data/prompts/`,
-no git history) and runs. No life-sim code yet. Pieces get ported in from
-sibling projects as they're needed.
+**Status:** built on the AI-Chat-Template (copied in, no git history). Done so
+far: monochrome theme, renamed to Living Life, and **game setup** — start a life
+(city name, starting money), multiple saves with one active. No city,
+clock advancing or characters-in-the-world yet.
 
-**Known baseline:** `npm run check` reports 23 errors / 71 warnings — identical
-to the template, all type-only (Vite doesn't type-check, the app runs). Don't
-mistake them for regressions; compare against this count.
+**Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
+inherited from the template and type-only (Vite doesn't type-check, the app
+runs). Compare against this count; anything above it is a regression.
 
 ## Rules
 
@@ -90,6 +91,54 @@ they carry meaning, not decoration.
 
 `src/routes/hero/` is the template's standalone GitHub banner and doesn't use
 `app.css` — ignore it for theming.
+
+### City: prebuilt, not generated
+
+The city's locations are **authored and fixed** — a known set of places
+(apartment, workplace, café, park, …) defined ahead of time. **Not**
+DynamicTavern's approach of an LLM inventing locations on the fly. Setup does not
+ask for locations; the city comes with them.
+
+**The apartment is prebuilt too** — a small studio, defined in
+`src/lib/game/apartment.ts`. The player doesn't describe it. Setup is for the
+city, not the home.
+
+## Game Layer
+
+### Lives (`games` table)
+
+One row per save: `cityName`, `day`, `hour` (0-23),
+`money`, `isActive`. **One active game per user** — `createGame()` and
+`setActiveGame()` deactivate the others in the same transaction
+(`gameService.ts`, ported from Tenants' `houseService`).
+
+A new life starts on day 1 (Monday) at `DEFAULT_START_HOUR` (08:00) with
+`DEFAULT_STARTING_MONEY` unless the form overrides it. Clock helpers
+(`weekday`, `hourLabel`, `clockLabel`) live in `src/lib/game/clock.ts`, shared by
+client and server.
+
+Routes: `/` (home: start screen, or the active life + other saves to Play or
+Delete), `/game/new` (setup form). API: `POST /api/games`,
+`POST /api/games/[gameId]/activate`, `DELETE /api/games/[gameId]`.
+
+### Database
+
+**`PRAGMA foreign_keys = ON`** is set in `db/index.ts`. SQLite disables
+enforcement per connection by default — without it every `onDelete: 'cascade'`
+is silently ignored. The template didn't set it. Don't remove it.
+
+New columns on existing tables: `drizzle-kit push` may warn about data loss for
+NOT NULL columns. Add them with `ALTER TABLE … ADD COLUMN … NOT NULL DEFAULT …`
+first, as in Tenants. Run `push` without `--force` so it asks before anything
+destructive — `local.db` holds the user's imported characters.
+
+### Testing in the browser
+
+Auth is just a `userId` cookie, so a Playwright check can log in via
+`POST /api/auth/login` and set the cookie rather than driving the form. **The top
+nav has a logout `type=submit` button** — select form buttons by role/name, not
+`button[type=submit]`, or the test logs itself out. Delete test users afterwards
+(their games cascade).
 
 ## V1 Scope (draft)
 

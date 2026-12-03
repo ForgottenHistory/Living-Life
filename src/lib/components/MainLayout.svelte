@@ -4,7 +4,8 @@
 	import { getCharactersCache, setCharactersCache, isCharactersCacheLoaded } from '$lib/stores/characters';
 
 	interface Props {
-		user: User;
+		// getUserById strips the hash before anything reaches the client
+		user: Omit<User, 'passwordHash'>;
 		currentPath: string;
 	}
 

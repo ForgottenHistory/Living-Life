@@ -275,6 +275,32 @@ export const messages = sqliteTable('messages', {
 		.$defaultFn(() => new Date())
 });
 
+/**
+ * A life: one save game. The player's city, clock and money. The apartment is
+ * prebuilt ($lib/game/apartment.ts), so nothing about it is stored here.
+ *
+ * One active game per user at a time (`isActive`); the rest are paused saves.
+ * The clock is stored as day + hour; the weekday is derived from `day`
+ * (see $lib/game/clock.ts), never stored, so the two can't drift.
+ */
+export const games = sqliteTable('games', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	userId: integer('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	cityName: text('city_name').notNull(),
+	isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+	day: integer('day').notNull().default(1),
+	hour: integer('hour').notNull().default(8), // 0-23
+	money: real('money').notNull().default(1000),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date()),
+	updatedAt: integer('updated_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type UserPersona = typeof userPersonas.$inferSelect;
@@ -307,3 +333,5 @@ export type Conversation = typeof conversations.$inferSelect;
 export type NewConversation = typeof conversations.$inferInsert;
 export type Message = typeof messages.$inferSelect;
 export type NewMessage = typeof messages.$inferInsert;
+export type Game = typeof games.$inferSelect;
+export type NewGame = typeof games.$inferInsert;
