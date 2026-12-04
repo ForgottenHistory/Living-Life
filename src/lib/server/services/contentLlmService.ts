@@ -5,7 +5,13 @@ import path from 'path';
 
 const PROMPTS_DIR = 'data/prompts';
 
-export type ContentType = 'description' | 'personality' | 'scenario' | 'message_example' | 'greeting';
+export type ContentType =
+	| 'description'
+	| 'personality'
+	| 'personality_generate'
+	| 'scenario'
+	| 'message_example'
+	| 'greeting';
 
 class ContentLlmService {
 	/**
@@ -19,6 +25,43 @@ class ContentLlmService {
 			console.error(`Failed to load content prompt for ${type}, using default:`, error);
 			return `Rewrite the following ${type.replace('_', ' ')} to be clean and well-formatted:\n\n{{input}}\n\nRewritten:`;
 		}
+	}
+
+	/**
+	 * Write a character's profile from scratch, out of their description.
+	 * Ported from Tenants.
+	 *
+	 * Distinct from rewriting `personality`: this reads the DESCRIPTION and always
+	 * builds fresh, so it works on the common case of a card that never had a
+	 * personality at all — rewriting has nothing to chew on there. Returned for
+	 * review; the player saves it through the normal field save.
+	 */
+	async generatePersonality({
+		userId,
+		characterName,
+		description
+	}: {
+		userId: number;
+		characterName: string;
+		description: string;
+	}): Promise<string> {
+		console.log(`📝 Content LLM writing personality for ${characterName}...`);
+
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const promptTemplate = await this.loadPrompt('personality_generate');
+
+		const prompt = promptTemplate
+			.replace(/\{\{char\}\}/gi, characterName)
+			.replace(/\{\{input\}\}/gi, description);
+
+		const response = await this.callContentLLM({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			contentType: 'personality_generate'
+		});
+
+		console.log(`📝 Content LLM finished writing personality`);
+		return response.trim();
 	}
 
 	/**

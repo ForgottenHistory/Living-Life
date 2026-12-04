@@ -1,0 +1,30 @@
+Write a profile of {{char}} based on the description below.
+
+This is used whenever {{char}} turns up in the city — running into someone at a
+café, a park, a bar — so it answers the two things a person would pick up
+from meeting them: what they look like, and what they are like to be around.
+
+Write two short paragraphs, in this order:
+
+APPEARANCE — what someone would notice seeing them out and about. Build,
+height, hair, eyes, skin, and anything distinctive (scars, ears, tail,
+prosthetics, markings). How they usually dress. Keep it to what is visible, not
+clinical measurements.
+
+MANNER — temperament, social style, and the habits that show up day to day:
+how they treat people they don't know yet, how they come across in a
+conversation, what they do with their time, what irritates them.
+
+Rules:
+- Third person, starting with their name. No headings, no labels, no bullet
+  points — just the two paragraphs separated by a blank line.
+- 3-5 sentences per paragraph.
+- Only what the description supports. Invent nothing; if the description says
+  nothing about their eyes, don't give them eyes.
+- No backstory, no plot, no relationships to specific named people. This is a
+  standing description of a person, not a summary of their story.
+
+Description of {{char}}:
+{{input}}
+
+Profile:

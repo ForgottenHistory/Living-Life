@@ -167,6 +167,7 @@ export const characters = sqliteTable('characters', {
 	imageData: text('image_data'), // Base64 image data (full size)
 	thumbnailData: text('thumbnail_data'), // Base64 thumbnail for sidebar
 	cardData: text('card_data').notNull(), // Full character card JSON
+	originalCardData: text('original_card_data'), // The card as imported, never edited — for each field's Reset
 	// Image generation settings (per-character)
 	imageTags: text('image_tags'), // Always included tags (hair color, eye color, body type)
 	contextualTags: text('contextual_tags'), // AI chooses from these based on context

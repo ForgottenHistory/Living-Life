@@ -88,7 +88,9 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 						tags: JSON.stringify(tags),
 						imageData,
 						thumbnailData,
-						cardData: JSON.stringify(cardData)
+						cardData: JSON.stringify(cardData),
+						// Kept as imported, never edited, so each field can be reset
+						originalCardData: JSON.stringify(cardData)
 					})
 					.returning();
 

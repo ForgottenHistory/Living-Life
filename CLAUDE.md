@@ -19,7 +19,7 @@ chosen hour; **random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it.
 
-**Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
+**Known baseline:** `npm run check` reports 14 errors / 62 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
 runs). Compare against this count; anything above it is a regression.
 
@@ -284,6 +284,33 @@ OpenRouter, Featherless, NanoGPT. NanoGPT was ported from Tenants
 `$env/dynamic/private`**, not `static` like the other two — a static import
 fails the build when the variable is missing from `.env`, and NanoGPT is
 optional. Reasoning stays OpenRouter-only.
+
+### Character profile (library → click a character)
+
+Ported from Tenants. `CharacterProfile.svelte` with Overview / Messages /
+Edit Image tabs, built on shared field components in
+`src/lib/components/character-profile/`: `EditableTextField` (edit, copy,
+rewrite, generate, reset, token count), `GreetingsList`, `TagTextField`,
+`CopyButton`.
+
+- **Reset to original:** `characters.originalCardData` is the card as
+  imported — written once by the upload endpoint, never by the update endpoint
+  (it whitelists fields). Each field shows Reset when it differs. Characters
+  imported before the column existed were backfilled from their card at that
+  time.
+- **Generate personality** from the description (`POST
+  /api/characters/[id]/personality`, `contentLlmService.generatePersonality`,
+  `data/prompts/content_personality_generate.txt`, Content LLM). Returned into
+  the editor for review; saving is the normal field save.
+- **No Scenario field** in the Overview: encounters replace the card's scenario
+  with the place and time, so it's only used by the library chat.
+- **The description is saved to `characters.description`**, not into the card
+  JSON, so prompts read `character.description || card.description`
+  (`llm.ts`, `sceneService`).
+- Escape closes the profile (listened on the window — focus stays on the
+  library card that opened it); Enter/Space opens a library card.
+- Not ported: Tenants' Activities tab (house phases); `overviewState.svelte.ts`
+  (unused in Tenants).
 
 ### Database
 

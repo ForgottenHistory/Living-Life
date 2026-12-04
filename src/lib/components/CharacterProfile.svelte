@@ -20,6 +20,11 @@
 	const data = $derived(cardData.data || {});
 	const baseTags = $derived(character?.tags ? JSON.parse(character.tags) : []);
 
+	// The card as imported, for each field's Reset. Null for characters imported
+	// before it was kept, which simply have no Reset.
+	const originalCardData = $derived(character?.originalCardData ? JSON.parse(character.originalCardData) : null);
+	const originalData = $derived(originalCardData?.data || originalCardData || null);
+
 	// Local display state (updates immediately on save)
 	let displayName = $state<string | null>(null);
 	let displayTags = $state<string[] | null>(null);
@@ -230,6 +235,14 @@
 	}
 </script>
 
+<svelte:window
+	onkeydown={(e) => {
+		// On the window, not the overlay: focus usually stays on the library card
+		// that opened the profile, so a key handler on the dialog never fires.
+		if (character && e.key === 'Escape') onClose();
+	}}
+/>
+
 {#if character}
 	<div
 		class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
@@ -270,9 +283,9 @@
 				<!-- Scrollable Tab Content -->
 				<div class="flex-1 overflow-y-auto p-6">
 					{#if activeTab === 'overview'}
-						<OverviewTab {character} data={currentData} onSave={handleOverviewFieldSave} />
+						<OverviewTab {character} data={currentData} {originalData} onSave={handleOverviewFieldSave} />
 					{:else if activeTab === 'messages'}
-						<MessagesTab data={currentData} onSave={handleMessagesFieldSave} />
+						<MessagesTab data={currentData} {originalData} onSave={handleMessagesFieldSave} />
 					{:else if activeTab === 'image'}
 						<ImageTab
 							{character}

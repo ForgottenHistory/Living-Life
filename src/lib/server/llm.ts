@@ -121,7 +121,8 @@ export async function generateChatCompletion(
 		user: userName,
 		personality: characterData.personality || '',
 		scenario: scenarioOverride || characterData.scenario || '',
-		description: characterData.description || ''
+		// The profile saves edits to the description column, so it wins over the card
+		description: character.description || characterData.description || ''
 	};
 
 	// Replace variables in template
@@ -251,7 +252,8 @@ export async function generateImpersonation(
 		user: userName,
 		personality: characterData.personality || '',
 		scenario: characterData.scenario || '',
-		description: characterData.description || ''
+		// The profile saves edits to the description column, so it wins over the card
+		description: character.description || characterData.description || ''
 	};
 
 	// Replace variables in template
