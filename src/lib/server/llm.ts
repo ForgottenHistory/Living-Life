@@ -98,18 +98,27 @@ function buildPrompt(
 	exampleDialogue: string,
 	history: string
 ): string {
-	let prompt = processConditionals(template, { ...variables })
-		.replace(/\{\{char\}\}/g, variables.char)
-		.replace(/\{\{user\}\}/g, variables.user)
-		.replace(/\{\{user_description\}\}/g, variables.user_description)
-		.replace(/\{\{personality\}\}/g, variables.personality)
-		.replace(/\{\{scenario\}\}/g, variables.scenario)
-		.replace(/\{\{description\}\}/g, variables.description)
-		.replace(/\{\{writing_style\}\}/g, variables.writing_style);
+	// Cards and personas use {{char}} / {{user}} in their own text too ("{{char}}
+	// is {{user}}'s neighbour"). Those are filled before the text goes in —
+	// inserted afterwards, they would reach the model as literal braces. Cards
+	// vary in case ({{Char}}, {{USER}}), so this match ignores it.
+	const fill = (text: string) =>
+		text.replace(/\{\{char\}\}/gi, () => variables.char).replace(/\{\{user\}\}/gi, () => variables.user);
 
-	const exampleBlock = exampleDialogue ? `Example Dialogue:\n${exampleDialogue}` : '';
+	// Every value goes in through a function: a plain string replacement reads
+	// `$&` or `$1` in someone's text as a pattern and mangles it.
+	let prompt = processConditionals(template, { ...variables })
+		.replace(/\{\{char\}\}/g, () => variables.char)
+		.replace(/\{\{user\}\}/g, () => variables.user)
+		.replace(/\{\{user_description\}\}/g, () => fill(variables.user_description))
+		.replace(/\{\{personality\}\}/g, () => fill(variables.personality))
+		.replace(/\{\{scenario\}\}/g, () => fill(variables.scenario))
+		.replace(/\{\{description\}\}/g, () => fill(variables.description))
+		.replace(/\{\{writing_style\}\}/g, () => variables.writing_style);
+
+	const exampleBlock = exampleDialogue ? `Example Dialogue:\n${fill(exampleDialogue)}` : '';
 	if (prompt.includes('{{example_dialogue}}')) {
-		prompt = prompt.replace(/\{\{example_dialogue\}\}/g, exampleBlock);
+		prompt = prompt.replace(/\{\{example_dialogue\}\}/g, () => exampleBlock);
 	} else if (exampleBlock) {
 		prompt += `\n\n${exampleBlock}`;
 	}

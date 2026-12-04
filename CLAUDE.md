@@ -347,6 +347,10 @@ transcript via `{{history}}`, not as separate chat messages.
   `{{#if x}}…{{/if}}` and `{{#unless x}}…{{/unless}}`. A prompt missing
   `{{history}}` or `{{example_dialogue}}` gets the block appended rather than
   dropped.
+- **Placeholders inside the card and persona text are filled too**
+  (`{{char}}`/`{{user}}`, any case) before that text goes into the prompt; in
+  the template and Tenants they reached the model as literal braces. All values
+  are inserted with function replacements, so `$&` in a card stays literal.
 - `writing_style.txt` is Tenants' guide, reworded for meeting people around a
   city, edited on the Prompts page (Chat tab).
 - **Default prompts carry no NSFW content** — the user's call. Tenants' NSFW
