@@ -40,6 +40,8 @@
 	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== here.id));
 
 	let encounter = $derived(data.encounter);
+	// No name until you've engaged them once in this life (anonymous strangers)
+	let encounterName = $derived(encounter?.name ?? 'Someone');
 	let memories = $derived(data.memories);
 
 	// Summaries are paragraphs, so they stay folded until asked for; clicking a
@@ -277,14 +279,14 @@
 						{#if encounter.image}
 							<img
 								src={encounter.image}
-								alt={encounter.name}
+								alt={encounter.name ?? 'A stranger'}
 								class="w-20 h-28 rounded-lg object-cover object-top flex-shrink-0"
 							/>
 						{:else}
 							<div
 								class="w-20 h-28 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center text-2xl text-[var(--text-muted)] flex-shrink-0"
 							>
-								{encounter.name.charAt(0)}
+								{encounter.name ? encounter.name.charAt(0) : '?'}
 							</div>
 						{/if}
 						<div class="flex-1 min-w-0">
@@ -293,8 +295,8 @@
 							</p>
 							<p class="text-lg font-semibold text-[var(--text-primary)] mt-1 truncate">
 								{encounter.approach === 'character'
-									? `${encounter.name} comes over to you.`
-									: `${encounter.name} is here.`}
+									? `${encounterName} comes over to you.`
+									: `${encounterName} is here.`}
 							</p>
 						</div>
 						<div class="flex items-center gap-2 flex-shrink-0">

@@ -11,6 +11,7 @@
 	let textCleanupEnabled = $state(true);
 	let autoWrapActions = $state(false);
 	let sceneRecallPercent = $state(15);
+	let anonymousStrangers = $state(false);
 	let loading = $state(true);
 
 	// Load settings on mount
@@ -28,6 +29,7 @@
 				textCleanupEnabled = data.textCleanupEnabled ?? true;
 				autoWrapActions = data.autoWrapActions ?? false;
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
+				anonymousStrangers = data.anonymousStrangers ?? false;
 			}
 		} catch (err) {
 			console.error('Failed to load settings:', err);
@@ -44,13 +46,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -313,6 +315,37 @@
 										</button>
 									</label>
 								{/if}
+							</div>
+						</div>
+
+						<!-- Encounters Section -->
+						<div>
+							<h2 class="text-lg font-semibold text-[var(--text-primary)] mb-4">Encounters</h2>
+							<p class="text-sm text-[var(--text-muted)] mb-4">
+								How people you run into around the city are shown
+							</p>
+
+							<div class="space-y-3">
+								<label class="flex items-center justify-between p-4 rounded-xl border border-[var(--border-primary)] hover:border-[var(--border-secondary)] transition cursor-pointer">
+									<div>
+										<p class="font-medium text-[var(--text-primary)]">Anonymous Strangers</p>
+										<p class="text-sm text-[var(--text-muted)] mt-1">
+											Hide a character's name until you've engaged them once in this life
+										</p>
+									</div>
+									<button
+										type="button"
+										role="switch"
+										aria-checked={anonymousStrangers}
+										aria-label="Toggle anonymous strangers"
+										onclick={() => anonymousStrangers = !anonymousStrangers}
+										class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors {anonymousStrangers ? 'bg-[var(--accent-primary)]' : 'bg-[var(--bg-tertiary)]'}"
+									>
+										<span
+											class="inline-block h-4 w-4 transform rounded-full transition-transform {anonymousStrangers ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
+										></span>
+									</button>
+								</label>
 							</div>
 						</div>
 

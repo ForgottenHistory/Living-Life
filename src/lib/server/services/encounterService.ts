@@ -1,5 +1,6 @@
 import { db } from '../db';
-import { characters, games } from '../db/schema';
+import { characters, conversations, games, users } from '../db/schema';
+import type { Game } from '../db/schema';
 import { and, eq } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { memoryService } from './memoryService';
@@ -25,7 +26,13 @@ export const NO_ENCOUNTER = {
 
 export interface Encounter {
 	characterId: number;
-	name: string;
+	/**
+	 * Null while they're a stranger: with `users.anonymousStrangers` on, you don't
+	 * know someone's name or face until you've engaged them once in this life.
+	 * Neither is sent to the page then, so they can't be read out of the page data.
+	 */
+	name: string | null;
+	/** Null with no portrait, and while they're a stranger. */
 	image: string | null;
 	/** 'player': you spot them. 'character': they come over to you. */
 	approach: EncounterApproach;
@@ -64,11 +71,8 @@ class EncounterService {
 	}
 
 	/** Who you've run into right now, if anyone. */
-	async getCurrent(
-		encounterCharacterId: number | null,
-		userId: number,
-		approach: EncounterApproach | null = 'player'
-	): Promise<Encounter | null> {
+	async getCurrent(game: Game, userId: number): Promise<Encounter | null> {
+		const encounterCharacterId = game.encounterCharacterId;
 		if (encounterCharacterId === null) return null;
 		const [character] = await db
 			.select({
@@ -81,12 +85,35 @@ class EncounterService {
 			.where(and(eq(characters.id, encounterCharacterId), eq(characters.userId, userId)))
 			.limit(1);
 		if (!character) return null;
+		// A stranger is shown as nobody in particular: no name and no picture
+		const stranger = await this.isStranger(game, userId, character.id);
 		return {
 			characterId: character.id,
-			name: character.name,
-			image: character.imageData || character.thumbnailData,
-			approach: approach ?? 'player'
+			name: stranger ? null : character.name,
+			image: stranger ? null : character.imageData || character.thumbnailData,
+			approach: game.encounterApproach ?? 'player'
 		};
+	}
+
+	/**
+	 * Whether you've yet to meet them in this life — only when the player has
+	 * anonymous strangers on. Meeting means engaging: any encounter conversation
+	 * with them in this game, so a new life starts with everyone a stranger again.
+	 */
+	async isStranger(game: Game, userId: number, characterId: number): Promise<boolean> {
+		const [user] = await db
+			.select({ anonymous: users.anonymousStrangers })
+			.from(users)
+			.where(eq(users.id, userId))
+			.limit(1);
+		if (!user?.anonymous) return false;
+
+		const [met] = await db
+			.select({ id: conversations.id })
+			.from(conversations)
+			.where(and(eq(conversations.gameId, game.id), eq(conversations.characterId, characterId)))
+			.limit(1);
+		return !met;
 	}
 
 	/** Walk on by. Takes no time. */

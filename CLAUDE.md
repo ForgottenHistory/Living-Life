@@ -240,6 +240,14 @@ no time. Nothing may open a conversation without the player choosing it.
   (encounters from before it existed) reads as `'player'`. `NO_ENCOUNTER` in
   `encounterService` is the all-cleared set of columns; `roll()` returns the
   columns to set.
+- **Anonymous strangers** (General settings → Encounters,
+  `users.anonymousStrangers`, **default off**): until you've engaged someone
+  once in this life, their card shows no name and no picture ("Someone is
+  here.", a "?" placeholder). `encounterService.isStranger()` counts any
+  encounter conversation with them in this game as met, so a new life starts
+  with everyone a stranger. The name and image are **not sent to the page** at
+  all while hidden. The library sidebar still lists your characters, since it's
+  the library and not the city.
 - **Stored, not derived** (`games.encounterCharacterId`), so reloading the page
   can't re-roll it. `ON DELETE SET NULL` to `characters` clears it if the
   character is deleted.

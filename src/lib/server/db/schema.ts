@@ -14,6 +14,7 @@ export const users = sqliteTable('users', {
 	textCleanupEnabled: integer('text_cleanup_enabled', { mode: 'boolean' }).notNull().default(true), // Enable asterisk normalization and quote cleanup
 	autoWrapActions: integer('auto_wrap_actions', { mode: 'boolean' }).notNull().default(false), // Auto-wrap plain text with asterisks (requires textCleanupEnabled)
 	sceneRecallPercent: integer('scene_recall_percent').notNull().default(15), // Share of the chat context window spent on recalled encounters (0 = off)
+	anonymousStrangers: integer('anonymous_strangers', { mode: 'boolean' }).notNull().default(false), // Hide a character's name until you first engage them in a life
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		throw redirect(303, '/');
 	}
 
-	const encounter = await encounterService.getCurrent(game.encounterCharacterId, user.id, game.encounterApproach);
+	const encounter = await encounterService.getCurrent(game, user.id);
 
 	// Exactly what characters recall, so a bad summary is visible rather than mysterious
 	const memories = (await memoryService.getMemories(game.id)).map((m) => ({
