@@ -66,9 +66,12 @@ Not Tenants' 4-phase day. The clock is a day counter plus `hour:minute`;
 - sleeping
 - **chatting with characters** — a conversation advances the clock too
 
-Phases (morning / afternoon / evening / night) can still be *derived* from the
-hour where something needs a coarse bucket — character placement, background
-variants — but the stored truth is the hour and minute. Weekday is derived
+**Phases** (Tenants' four: Morning 06-12, Afternoon 12-18, Evening 18-22,
+Night 22-06) are *derived* from the hour (`PHASES`, `phaseAt()` in `clock.ts`),
+never stored: the stored truth is the hour and minute. They're what makes a
+time of day feel different: both headers label the time with its phase
+("Evening" over 20:30), and each place reads differently per phase (see The
+City). Weekday is derived
 from the day counter, as in Tenants (day 1 = Monday), never stored separately.
 
 **Minutes exist for things shorter than an hour** (conversation). Rules about
@@ -154,6 +157,12 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 
 `LOCATIONS` is the authored list: id, name, description, opening hours (null =
 always open; `close` < `open` means past midnight, e.g. the bar 18:00–02:00).
+Each location also has `atPhase`, one line per phase for what it's like right
+now (the café's morning rush, the park emptying out at dusk); `placeAt(location,
+hour)` picks it. `description` is what the place *is*, so keep time-of-day
+detail out of it. Both go into the encounter scenario ("It is Monday evening,
+20:30. <description> <atPhase line>") and the city page's "You are at" card.
+Closed phases are written too, because of the known gap below.
 The apartment is `HOME_LOCATION_ID`, where every life starts.
 
 **Location ids are stored** in `games.locationId`. Renaming a location is free;

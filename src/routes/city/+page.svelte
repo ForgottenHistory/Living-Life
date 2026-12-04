@@ -10,7 +10,8 @@
 		timeLabel,
 		weekdayLabel,
 		isWeekend,
-		WAIT_HOURS
+		WAIT_HOURS,
+		phaseAt
 	} from '$lib/game/clock';
 	import {
 		LOCATIONS,
@@ -18,7 +19,8 @@
 		TRAVEL_HOURS,
 		getLocation,
 		isOpenAt,
-		hoursLabel
+		hoursLabel,
+		placeAt
 	} from '$lib/game/city';
 	import {
 		APPLY_HOURS,
@@ -201,7 +203,7 @@
 						</p>
 					</div>
 					<div>
-						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Time</p>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">{phaseAt(game.hour).label}</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
 							{timeLabel(game.hour, game.minute)}
 						</p>
@@ -256,6 +258,7 @@
 				>
 					<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
 					<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
+					<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
 
 					{#if atHome}
 						<div class="mt-5 flex items-center gap-3 flex-wrap">

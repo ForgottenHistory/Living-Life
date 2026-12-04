@@ -7,6 +7,8 @@
  * standing there — `getLocation()` falls back to the apartment for that reason.
  */
 
+import { phaseAt, type PhaseId } from './clock';
+
 export interface OpeningHours {
 	/** Hour it opens, 0-23. */
 	open: number;
@@ -17,8 +19,15 @@ export interface OpeningHours {
 export interface Location {
 	id: string;
 	name: string;
-	/** What it's like there. The narrator will use this to set scenes. */
+	/** What the place is. The narrator uses this to set scenes. */
 	description: string;
+	/**
+	 * What it's like there right now, per phase of the day: who's around, the
+	 * light, the noise. Goes into scenes after `description`, so morning and
+	 * evening read differently. Closed phases are written too: nothing yet moves
+	 * you out of a place when it closes around you.
+	 */
+	atPhase: Record<PhaseId, string>;
 	/** Null means always open. */
 	hours: OpeningHours | null;
 	/** Public places are where you can run into people. Home is not. */
@@ -37,7 +46,13 @@ export const LOCATIONS: readonly Location[] = [
 		description:
 			'A small studio on the fourth floor. One window over the street, a kitchenette along one wall, a bed that folds out of the other, and just enough floor between them to pace.',
 		hours: null,
-		isPublic: false
+		isPublic: false,
+		atPhase: {
+			morning: 'Grey morning light through the one window, the street below waking up: buses, shop shutters going up, someone calling to a dog.',
+			afternoon: 'The sun has moved round to the window and warmed the room. The building is quiet; everyone else is out.',
+			evening: 'The street lights come on below. Cooking smells drift up the stairwell and a television mutters through the wall.',
+			night: 'Dark except for the streetlight on the ceiling. The building is asleep; now and then a car passes below.'
+		}
 	},
 	{
 		id: 'cafe',
@@ -45,15 +60,27 @@ export const LOCATIONS: readonly Location[] = [
 		description:
 			'A narrow café with steamed-up windows, mismatched chairs and a chalkboard menu nobody has updated in years. Regulars nurse one cup for hours.',
 		hours: { open: 7, close: 19 },
-		isPublic: true
+		isPublic: true,
+		atPhase: {
+			morning: 'The morning rush: a queue to the door, the milk steamer hissing non-stop, commuters grabbing cups to go.',
+			afternoon: 'The lull. Half the tables taken by people with laptops and long-cold coffee; the staff wipe counters and talk among themselves.',
+			evening: 'Closing up: chairs going up on the empty tables, the last pastries marked down, staff counting the till.',
+			night: 'Closed. The lights are off, chairs stacked on tables, the street outside empty.'
+		}
 	},
 	{
 		id: 'park',
 		name: 'City Park',
 		description:
-			'Gravel paths, a duck pond, and benches facing the water. Joggers in the morning, families in the afternoon, and quiet after dark.',
+			'Gravel paths under old plane trees, a duck pond, and benches facing the water.',
 		hours: null,
-		isPublic: true
+		isPublic: true,
+		atPhase: {
+			morning: 'Joggers on the gravel paths, dog walkers, mist still lifting off the pond.',
+			afternoon: 'Busy and sunlit: families by the pond feeding the ducks, people sprawled on the grass, every bench taken.',
+			evening: 'Emptying out. Long shadows, couples walking slowly, the lamps along the paths flickering on.',
+			night: 'Dark and quiet. Pools of lamplight on the paths, the pond black, the odd lone figure on a bench.'
+		}
 	},
 	{
 		id: 'office',
@@ -61,7 +88,13 @@ export const LOCATIONS: readonly Location[] = [
 		description:
 			'An open-plan floor of desks and humming monitors on the sixth storey of a glass tower. Someone always has a meeting.',
 		hours: { open: 8, close: 18 },
-		isPublic: true
+		isPublic: true,
+		atPhase: {
+			morning: 'The day starting: people arriving with coffee, logging in, the first meetings filling the glass rooms.',
+			afternoon: 'Heads down. Keyboards, phones, the post-lunch slump; someone has brought in cake.',
+			evening: 'Closed for the day. Most lights off, the cleaners working their way along the rows of desks.',
+			night: 'Closed. The floor is dark and silent; only the city lights through the glass.'
+		}
 	},
 	{
 		id: 'bar',
@@ -69,7 +102,13 @@ export const LOCATIONS: readonly Location[] = [
 		description:
 			'A dim basement bar with a long wooden counter, a jukebox stuck on old records, and booths in the back for people who want to talk.',
 		hours: { open: 18, close: 2 },
-		isPublic: true
+		isPublic: true,
+		atPhase: {
+			morning: 'Closed. The shutter is down; inside, upturned stools and the smell of last night.',
+			afternoon: 'Closed. Someone is restocking behind the counter; the doors open at six.',
+			evening: 'Filling up: after-work drinks at the counter, the jukebox low, the booths still free.',
+			night: 'Loud and crowded: the jukebox turned up, every booth full, people shouting orders over each other.'
+		}
 	}
 ];
 
@@ -87,6 +126,11 @@ export function isOpenAt(location: Location, hour: number): boolean {
 	const { open, close } = location.hours;
 	if (open === close) return true;
 	return open < close ? hour >= open && hour < close : hour >= open || hour < close;
+}
+
+/** What a place is like at a given hour (its phase's text). */
+export function placeAt(location: Location, hour: number): string {
+	return location.atPhase[phaseAt(hour).id];
 }
 
 /** "07:00–19:00", or "Always open". */

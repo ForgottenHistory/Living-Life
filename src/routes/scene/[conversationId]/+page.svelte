@@ -7,7 +7,7 @@
 	import ChatMessages from '$lib/components/chat/ChatMessages.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import type { ImpersonateStyle } from '$lib/types/chat';
-	import { timeLabel, weekdayLabel } from '$lib/game/clock';
+	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import {
 		initSocket,
 		joinConversation,
@@ -307,7 +307,7 @@
 					<p class="text-xl font-semibold text-[var(--text-primary)]">{weekdayLabel(clock.day)}</p>
 				</div>
 				<div>
-					<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Time</p>
+					<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">{phaseAt(clock.hour).label}</p>
 					<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
 						{timeLabel(clock.hour, clock.minute)}
 					</p>

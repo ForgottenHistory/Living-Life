@@ -60,6 +60,31 @@ export function isWeekend(day: number): boolean {
 	return id === 'saturday' || id === 'sunday';
 }
 
+/**
+ * Phases of the day (Tenants' four). Derived from the hour, never stored: the
+ * hour stays the truth, and the phase is the coarse bucket that gives a time of
+ * day its character — what a place is like, how a scene reads. Each phase runs
+ * from its `start` hour to the next one's; night wraps past midnight to 06:00.
+ */
+export const PHASES = [
+	{ id: 'morning', label: 'Morning', start: 6 },
+	{ id: 'afternoon', label: 'Afternoon', start: 12 },
+	{ id: 'evening', label: 'Evening', start: 18 },
+	{ id: 'night', label: 'Night', start: 22 }
+] as const;
+
+export type Phase = (typeof PHASES)[number];
+export type PhaseId = Phase['id'];
+
+/** The phase an hour falls in. Hours before the first phase starts belong to the last (night). */
+export function phaseAt(hour: number): Phase {
+	let current: Phase = PHASES[PHASES.length - 1];
+	for (const phase of PHASES) {
+		if (hour >= phase.start) current = phase;
+	}
+	return current;
+}
+
 /** 24-hour clock face: 8 → "08:00". */
 export function hourLabel(hour: number): string {
 	return `${String(hour).padStart(2, '0')}:00`;

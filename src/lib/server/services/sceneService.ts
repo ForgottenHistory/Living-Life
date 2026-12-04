@@ -13,8 +13,8 @@ import { callLlm } from './llmCallService';
 import { generateChatCompletion, generateImpersonation } from '../llm';
 import type { ImpersonateStyle } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
-import { addMinutes, CHAT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { getLocation } from '$lib/game/city';
+import { addMinutes, CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { getLocation, placeAt } from '$lib/game/city';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -67,8 +67,9 @@ class SceneService {
 		const lines = [
 			[
 				`${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`,
-				`It is ${weekdayLabel(game.day)}, ${timeLabel(game.hour, game.minute)}.`,
-				place.description
+				`It is ${weekdayLabel(game.day)} ${phaseAt(game.hour).label.toLowerCase()}, ${timeLabel(game.hour, game.minute)}.`,
+				place.description,
+				placeAt(place, game.hour)
 			].join(' ')
 		];
 
