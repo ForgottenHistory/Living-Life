@@ -20,9 +20,60 @@
 	let input = $state('');
 	let showImageDropdown = $state(false);
 	let showImpersonateDropdown = $state(false);
+	let textareaRef = $state<HTMLTextAreaElement | undefined>(undefined);
+	let highlightRef = $state<HTMLDivElement | undefined>(undefined);
 
 	export function setInput(text: string) {
 		input = text;
+		// Grow to fit (an impersonated line can be several lines long)
+		requestAnimationFrame(() => resizeTextarea());
+	}
+
+	// Grows with what you write, as in Tenants: up to about 8 lines, then scrolls
+	function resizeTextarea() {
+		if (!textareaRef) return;
+		const maxHeight = 200;
+		// scrollHeight leaves out the border, which the height includes
+		const border = textareaRef.offsetHeight - textareaRef.clientHeight;
+		// Reset to zero to get an accurate scrollHeight
+		textareaRef.style.height = '0px';
+		const newHeight = Math.min(textareaRef.scrollHeight + border, maxHeight);
+		textareaRef.style.height = newHeight + 'px';
+		// The coloured copy behind it has to match, or the bar stays at the old height
+		if (highlightRef) {
+			highlightRef.style.height = newHeight + 'px';
+		}
+		// Scroll only once it's at the max height
+		textareaRef.style.overflowY = newHeight >= maxHeight ? 'auto' : 'hidden';
+	}
+
+	function handleInput() {
+		resizeTextarea();
+		syncScroll();
+	}
+
+	function syncScroll() {
+		if (textareaRef && highlightRef) {
+			highlightRef.scrollTop = textareaRef.scrollTop;
+			highlightRef.scrollLeft = textareaRef.scrollLeft;
+		}
+	}
+
+	function escapeHtml(text: string): string {
+		return text
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;');
+	}
+
+	// Colours *actions* and "speech" as you type (Tenants). Escaped first, so
+	// what you type can't become HTML.
+	function formatInput(text: string): string {
+		if (!text) return '\n';
+		const escaped = escapeHtml(text);
+		return escaped
+			.replace(/"([^"]*)"/g, '<span class="rp-dialogue">"$1"</span>')
+			.replace(/\*([^*]+)\*/g, '<span class="rp-action">*$1*</span>') + '\n';
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -39,6 +90,8 @@
 		if (message) {
 			onSend(message);
 			input = '';
+			// Shrink back down, once the cleared value is in the DOM
+			requestAnimationFrame(() => resizeTextarea());
 		} else {
 			onGenerate?.();
 		}
@@ -201,14 +254,24 @@
 				</svg>
 			</button>
 		</div>
-		<textarea
-			bind:value={input}
-			onkeydown={handleKeydown}
-			placeholder={impersonating ? "Generating..." : "Type a message..."}
-			disabled={impersonating}
-			rows="1"
-			class="flex-1 px-4 py-3 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] resize-none disabled:opacity-50"
-		></textarea>
+		<div class="rp-input-wrapper flex-1">
+			<textarea
+				bind:this={textareaRef}
+				bind:value={input}
+				oninput={handleInput}
+				onscroll={syncScroll}
+				onkeydown={handleKeydown}
+				placeholder={impersonating ? "Generating..." : "Type a message..."}
+				disabled={impersonating}
+				rows="1"
+				class="rp-input-textarea"
+			></textarea>
+			<div
+				bind:this={highlightRef}
+				class="rp-input-highlight"
+				aria-hidden="true"
+			>{@html formatInput(input)}</div>
+		</div>
 		<button
 			onclick={handleSubmit}
 			{disabled}
@@ -223,3 +286,88 @@
 		</button>
 	</div>
 </div>
+
+<style>
+	/* Grid overlay: both children occupy the same grid cell */
+	.rp-input-wrapper {
+		display: grid;
+	}
+
+	.rp-input-wrapper > * {
+		grid-area: 1 / 1;
+	}
+
+	/* Shared text properties for pixel-perfect alignment */
+	.rp-input-textarea,
+	.rp-input-highlight {
+		font-family: inherit;
+		font-size: 0.875rem;
+		line-height: 1.5rem;
+		padding: 0.75rem 1rem;
+		border: 1px solid transparent;
+		border-radius: 0.5rem;
+		box-sizing: border-box;
+		white-space: pre-wrap;
+		word-wrap: break-word;
+		overflow-wrap: break-word;
+	}
+
+	/* Textarea: on top, visible border/caret, transparent text/bg */
+	.rp-input-textarea {
+		position: relative;
+		z-index: 2;
+		width: 100%;
+		min-height: calc(1.5rem + 1.5rem + 2px);
+		max-height: 200px;
+		border-color: var(--border-primary);
+		background: transparent;
+		color: transparent;
+		caret-color: var(--text-primary);
+		resize: none;
+		outline: none;
+		overflow-y: hidden;
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+
+	.rp-input-textarea::-webkit-scrollbar {
+		display: none;
+	}
+
+	.rp-input-textarea:focus {
+		box-shadow: 0 0 0 2px var(--accent-primary);
+		border-color: transparent;
+	}
+
+	.rp-input-textarea::placeholder {
+		color: var(--text-muted);
+	}
+
+	.rp-input-textarea:disabled {
+		opacity: 0.5;
+	}
+
+	/* Highlight div: behind textarea, shows colored text + background */
+	.rp-input-highlight {
+		z-index: 1;
+		pointer-events: none;
+		overflow: hidden;
+		background: var(--bg-tertiary);
+		color: var(--text-primary);
+	}
+
+	.rp-input-highlight :global(.rp-dialogue) {
+		color: var(--accent-hover);
+	}
+
+	/* Colour only — NEVER font-style, font-weight, or anything else that changes
+	   glyph advance widths. This div has to occupy exactly the same space as the
+	   textarea laid over it, character for character: the caret is drawn by the
+	   textarea, so any metric drift here puts the caret visibly off the character
+	   it is actually on, and typing or deleting hits the wrong spot. It was
+	   italic, and the system italic face is ~2.6% narrower, so a long *action*
+	   block pushed everything after it ~29px out of alignment. */
+	.rp-input-highlight :global(.rp-action) {
+		color: var(--text-muted);
+	}
+</style>
