@@ -350,7 +350,15 @@ transcript via `{{history}}`, not as separate chat messages.
 - `writing_style.txt` is Tenants' guide, reworded for meeting people around a
   city, edited on the Prompts page (Chat tab).
 - **Default prompts carry no NSFW content** — the user's call. Tenants' NSFW
-  writing-style section and the description prompt's KINKS section were left out.
+  writing-style section and the description prompt's KINKS section were left out
+  of the defaults, and live in the user's **personal prompts** instead.
+- **Personal prompts** (`src/lib/server/prompts.ts`): `data/prompts/<key>.txt`
+  are the tracked defaults; `data/prompts/personal/<key>.txt` (gitignored)
+  overrides one when present. **Every prompt read goes through `readPrompt()`**:
+  chat, impersonate, writing style, content, decision, image, encounter intros.
+  The Prompts page saves to the personal copy; saving text identical to the
+  default deletes the copy, so Reset to default + save goes back to the default.
+  Never put NSFW into a tracked default; never commit `personal/`.
 - The card's own `system_prompt` is not appended (as in Tenants): it came after
   the length and formatting rules and overrode them.
 - The template's `system.txt` / `impersonate.txt` are gone; the Prompts page

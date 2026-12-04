@@ -1,9 +1,7 @@
+import { readPrompt, writeDefaultPrompt, writePersonalPrompt } from '$lib/server/prompts';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import fs from 'fs/promises';
-import path from 'path';
 
-const PROMPTS_DIR = path.join(process.cwd(), 'data', 'prompts');
 
 // Prompt types organized by LLM category
 const DEFAULT_PROMPTS: Record<string, Record<string, string>> = {
@@ -412,26 +410,16 @@ function getPromptKey(category: string, name: string): string {
 	return CUSTOM_FILE_PATHS[category]?.[name] ?? `${category}_${name}`;
 }
 
-// Ensure prompts directory exists
-async function ensurePromptsDir() {
-	try {
-		await fs.mkdir(PROMPTS_DIR, { recursive: true });
-	} catch (error) {
-		// Directory already exists
-	}
-}
-
-// Read a prompt file with fallback to default
+// The prompt in use (your personal version, else the default). A missing
+// default is created from the built-in text, as before.
 async function readPromptFile(category: string, name: string): Promise<string> {
 	const key = getPromptKey(category, name);
-	const filePath = path.join(PROMPTS_DIR, `${key}.txt`);
 	try {
-		return await fs.readFile(filePath, 'utf-8');
-	} catch (error) {
-		// File doesn't exist, create with default
+		return await readPrompt(key);
+	} catch {
 		const defaultContent = DEFAULT_PROMPTS[category]?.[name] || '';
 		if (defaultContent) {
-			await fs.writeFile(filePath, defaultContent, 'utf-8');
+			await writeDefaultPrompt(key, defaultContent);
 		}
 		return defaultContent;
 	}
@@ -445,8 +433,6 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 	}
 
 	try {
-		await ensurePromptsDir();
-
 		const category = url.searchParams.get('category');
 
 		// If category specified, return only that category's prompts
@@ -492,12 +478,12 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 			return json({ error: 'Invalid prompt name' }, { status: 400 });
 		}
 
-		await ensurePromptsDir();
+		// Saved as your personal version (gitignored); saving the default's own text
+		// drops the personal copy instead
 		const key = getPromptKey(category, name);
-		const filePath = path.join(PROMPTS_DIR, `${key}.txt`);
-		await fs.writeFile(filePath, content || DEFAULT_PROMPTS[category][name], 'utf-8');
+		const source = await writePersonalPrompt(key, content || DEFAULT_PROMPTS[category][name]);
 
-		return json({ success: true, file: `${key}.txt` });
+		return json({ success: true, file: `${key}.txt`, source });
 	} catch (error) {
 		console.error('Failed to save prompt:', error);
 		return json({ error: 'Failed to save prompt' }, { status: 500 });

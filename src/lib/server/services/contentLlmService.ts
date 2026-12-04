@@ -1,9 +1,7 @@
+import { readPrompt } from '../prompts';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
-import fs from 'fs/promises';
-import path from 'path';
 
-const PROMPTS_DIR = 'data/prompts';
 
 export type ContentType =
 	| 'description'
@@ -20,7 +18,7 @@ class ContentLlmService {
 	 */
 	async loadPrompt(type: ContentType): Promise<string> {
 		try {
-			const content = await fs.readFile(path.join(PROMPTS_DIR, `content_${type}.txt`), 'utf-8');
+			const content = await readPrompt(`content_${type}`);
 			return content.trim();
 		} catch (error) {
 			console.error(`Failed to load content prompt for ${type}, using default:`, error);

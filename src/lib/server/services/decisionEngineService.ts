@@ -1,9 +1,7 @@
+import { readPrompt } from '../prompts';
 import { decisionEngineSettingsService } from './decisionEngineSettingsService';
 import { callLlm } from './llmCallService';
-import fs from 'fs/promises';
-import path from 'path';
 
-const PROMPTS_DIR = 'data/prompts';
 
 export interface DecisionResult {
 	send_image: boolean;
@@ -16,7 +14,7 @@ class DecisionEngineService {
 	 */
 	async loadPrompt(): Promise<string> {
 		try {
-			const content = await fs.readFile(path.join(PROMPTS_DIR, 'decision_system.txt'), 'utf-8');
+			const content = await readPrompt('decision_system');
 			return content.trim();
 		} catch (error) {
 			console.error('Failed to load decision prompt, using default:', error);

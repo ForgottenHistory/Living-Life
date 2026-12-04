@@ -4,8 +4,7 @@ import { personaService } from './services/personaService';
 import { lorebookService } from './services/lorebookService';
 import { logger } from './utils/logger';
 import type { Message, Character, LlmSettings } from './db/schema';
-import fs from 'fs/promises';
-import path from 'path';
+import { readPrompt } from './prompts';
 
 /**
  * Fallbacks for when the prompt files are missing. The real prompts live in
@@ -46,15 +45,15 @@ CONVERSATION SO FAR:
 
 Write ONLY {{user}}'s message, nothing else. No name prefix, no commentary.`;
 
-const PROMPTS_DIR = path.join(process.cwd(), 'data', 'prompts');
-// The Prompts page saves `${category}_${name}.txt`, so these are the files it edits
-const SYSTEM_PROMPT_FILE = path.join(PROMPTS_DIR, 'chat_system.txt');
-const IMPERSONATE_PROMPT_FILE = path.join(PROMPTS_DIR, 'chat_impersonate.txt');
-const WRITING_STYLE_FILE = path.join(PROMPTS_DIR, 'writing_style.txt');
+// The Prompts page saves `${category}_${name}`, so these are the prompts it edits
+const SYSTEM_PROMPT_KEY = 'chat_system';
+const IMPERSONATE_PROMPT_KEY = 'chat_impersonate';
+const WRITING_STYLE_KEY = 'writing_style';
 
-async function readPromptFile(file: string, fallback: string): Promise<string> {
+/** Your personal version if you have one, else the default, else `fallback`. */
+async function readPromptFile(key: string, fallback: string): Promise<string> {
 	try {
-		return await fs.readFile(file, 'utf-8');
+		return await readPrompt(key);
 	} catch {
 		return fallback;
 	}
@@ -182,8 +181,8 @@ export async function generateChatCompletion(
 	const userName = userInfo.name;
 
 	const [basePrompt, writingStyle] = await Promise.all([
-		readPromptFile(SYSTEM_PROMPT_FILE, DEFAULT_SYSTEM_PROMPT),
-		readPromptFile(WRITING_STYLE_FILE, '')
+		readPromptFile(SYSTEM_PROMPT_KEY, DEFAULT_SYSTEM_PROMPT),
+		readPromptFile(WRITING_STYLE_KEY, '')
 	]);
 
 	let finalSystemPrompt = buildPrompt(
@@ -292,7 +291,7 @@ export async function generateImpersonation(
 	const userInfo = await personaService.getActiveUserInfo(settings.userId);
 	const userName = userInfo.name;
 
-	const basePrompt = await readPromptFile(IMPERSONATE_PROMPT_FILE, DEFAULT_IMPERSONATE_PROMPT);
+	const basePrompt = await readPromptFile(IMPERSONATE_PROMPT_KEY, DEFAULT_IMPERSONATE_PROMPT);
 
 	let impersonatePrompt = buildPrompt(
 		basePrompt,
@@ -305,7 +304,7 @@ export async function generateImpersonation(
 			scenario: characterData.scenario || '',
 			// The profile saves edits to the description column, so it wins over the card
 			description: character.description || characterData.description || '',
-			writing_style: await readPromptFile(WRITING_STYLE_FILE, '')
+			writing_style: await readPromptFile(WRITING_STYLE_KEY, '')
 		},
 		'',
 		formatHistory(conversationHistory, character.name || 'Character', userName)

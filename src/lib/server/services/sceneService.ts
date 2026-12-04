@@ -1,10 +1,9 @@
-import fs from 'fs/promises';
-import path from 'path';
 import { db } from '../db';
 import { characters, conversations, games, messages } from '../db/schema';
 import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, eq } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
+import { readPrompt } from '../prompts';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { personaService } from './personaService';
@@ -17,8 +16,8 @@ import { addMinutes, CHAT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clo
 import { getLocation } from '$lib/game/city';
 
 // You spot them / they come over to you
-const INTRO_PROMPT_FILE = path.join(process.cwd(), 'data', 'prompts', 'encounter_intro.txt');
-const APPROACH_INTRO_PROMPT_FILE = path.join(process.cwd(), 'data', 'prompts', 'encounter_approach_intro.txt');
+const INTRO_PROMPT_KEY = 'encounter_intro';
+const APPROACH_INTRO_PROMPT_KEY = 'encounter_approach_intro';
 
 export interface Scene {
 	conversation: Conversation;
@@ -221,7 +220,7 @@ class SceneService {
 		theyApproach: boolean
 	): Promise<string> {
 		const card = cardData(character);
-		const template = await fs.readFile(theyApproach ? APPROACH_INTRO_PROMPT_FILE : INTRO_PROMPT_FILE, 'utf-8');
+		const template = await readPrompt(theyApproach ? APPROACH_INTRO_PROMPT_KEY : INTRO_PROMPT_KEY);
 		const prompt = template
 			.replace(/\{\{scenario\}\}/g, scenario)
 			.replace(/\{\{description\}\}/g, character.description || card.description || '')

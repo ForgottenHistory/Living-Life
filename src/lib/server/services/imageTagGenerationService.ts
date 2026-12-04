@@ -1,10 +1,10 @@
+import { readPrompt } from '../prompts';
 import { imageLlmSettingsService } from './imageLlmSettingsService';
 import { callLlm } from './llmCallService';
 import fs from 'fs/promises';
 import path from 'path';
 
 const TAG_LIBRARY_DIR = 'data';
-const PROMPTS_DIR = 'data/prompts';
 
 class ImageTagGenerationService {
 
@@ -20,7 +20,7 @@ class ImageTagGenerationService {
 
 		const loadPrompt = async (name: 'character' | 'user' | 'scene'): Promise<string> => {
 			try {
-				const content = await fs.readFile(path.join(PROMPTS_DIR, `image_${name}.txt`), 'utf-8');
+				const content = await readPrompt(`image_${name}`);
 				return content.trim();
 			} catch (error) {
 				console.error(`Failed to load image_${name}.txt, using default:`, error);

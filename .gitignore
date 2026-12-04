@@ -35,3 +35,5 @@ server.log
 # User data (generated images, tag files). Prompts are source and stay tracked.
 data/*
 !data/prompts/
+# Your own prompt versions, used instead of the defaults (see src/lib/server/prompts.ts)
+data/prompts/personal/
