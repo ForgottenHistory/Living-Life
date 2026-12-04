@@ -293,6 +293,11 @@ export const games = sqliteTable('games', {
 	locationId: text('location_id').notNull().default('apartment'),
 	// A job id from $lib/game/jobs.ts; null = unemployed, which is how every life starts.
 	jobId: text('job_id'),
+	// Who you've run into where you are right now, if anyone. Cleared whenever
+	// time passes (they've moved on) and when dismissed.
+	encounterCharacterId: integer('encounter_character_id').references(() => characters.id, {
+		onDelete: 'set null'
+	}),
 	day: integer('day').notNull().default(1),
 	hour: integer('hour').notNull().default(8), // 0-23
 	money: real('money').notNull().default(1000),

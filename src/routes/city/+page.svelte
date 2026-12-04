@@ -35,6 +35,8 @@
 	let here = $derived(getLocation(game.locationId));
 	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== here.id));
 
+	let encounter = $derived(data.encounter);
+
 	let myJob = $derived(getJob(game.jobId));
 	let jobsHere = $derived(jobsAt(here.id));
 	let openNow = $derived(isOpenAt(here, game.hour));
@@ -117,6 +119,10 @@
 		if (result) {
 			notice = `You slept ${result.hours} ${result.hours === 1 ? 'hour' : 'hours'}. Good morning.`;
 		}
+	}
+
+	function ignoreEncounter() {
+		act('ignore', `/api/games/${game.id}/encounter/dismiss`);
 	}
 
 	async function work() {
@@ -245,6 +251,52 @@
 						</div>
 					{/if}
 				</div>
+
+				<!-- Someone you've run into. Always optional: it's shown, never forced,
+				     and ignoring it costs no time. -->
+				{#if encounter}
+					<div
+						class="max-w-3xl mt-4 flex items-center gap-5 p-4 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-secondary)]"
+					>
+						{#if encounter.image}
+							<img
+								src={encounter.image}
+								alt={encounter.name}
+								class="w-20 h-28 rounded-lg object-cover object-top flex-shrink-0"
+							/>
+						{:else}
+							<div
+								class="w-20 h-28 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center text-2xl text-[var(--text-muted)] flex-shrink-0"
+							>
+								{encounter.name.charAt(0)}
+							</div>
+						{/if}
+						<div class="flex-1 min-w-0">
+							<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">
+								You run into someone
+							</p>
+							<p class="text-lg font-semibold text-[var(--text-primary)] mt-1 truncate">
+								{encounter.name} is here.
+							</p>
+						</div>
+						<div class="flex items-center gap-2 flex-shrink-0">
+							<button
+								disabled
+								title="Talking to people comes in the next step"
+								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium opacity-40 cursor-not-allowed whitespace-nowrap"
+							>
+								Engage
+							</button>
+							<button
+								onclick={ignoreEncounter}
+								disabled={busy !== null}
+								class="px-4 py-2 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl font-medium hover:bg-[var(--border-primary)] disabled:opacity-50 transition"
+							>
+								{busy === 'ignore' ? '…' : 'Ignore'}
+							</button>
+						</div>
+					</div>
+				{/if}
 
 				{#if jobsHere.length > 0}
 					<div class="max-w-3xl mt-4 space-y-3">

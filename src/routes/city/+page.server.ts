@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
+import { encounterService } from '$lib/server/services/encounterService';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -24,5 +25,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		throw redirect(303, '/');
 	}
 
-	return { user, game };
+	const encounter = await encounterService.getCurrent(game.encounterCharacterId, user.id);
+
+	return { user, game, encounter };
 };

@@ -1,0 +1,87 @@
+import { db } from '../db';
+import { characters, games } from '../db/schema';
+import { and, eq } from 'drizzle-orm';
+import { GameActionError } from './gameActionError';
+import { getLocation } from '$lib/game/city';
+
+/**
+ * Chance that arriving somewhere public, waiting there, or finishing a shift
+ * there turns up someone. Tuned by feel; one place to change it.
+ */
+export const ENCOUNTER_CHANCE = 0.33;
+
+export interface Encounter {
+	characterId: number;
+	name: string;
+	image: string | null;
+}
+
+/**
+ * Random encounters: people you run into in public places. Always optional —
+ * an encounter is shown, never forced; ignoring one costs nothing.
+ *
+ * An encounter belongs to a moment. Every action that moves the clock clears
+ * the old one (they've moved on); arriving, waiting and working then roll for a
+ * new one. It's stored on the game so a page reload can't re-roll it.
+ */
+class EncounterService {
+	/**
+	 * Roll for an encounter at a location. Returns a character id or null.
+	 * Never rolls at private places, and needs someone in the library.
+	 */
+	async roll(userId: number, locationId: string): Promise<number | null> {
+		if (!getLocation(locationId).isPublic) return null;
+		if (Math.random() >= ENCOUNTER_CHANCE) return null;
+
+		const pool = await db
+			.select({ id: characters.id })
+			.from(characters)
+			.where(eq(characters.userId, userId));
+		if (pool.length === 0) return null;
+
+		return pool[Math.floor(Math.random() * pool.length)].id;
+	}
+
+	/** Who you've run into right now, if anyone. */
+	async getCurrent(encounterCharacterId: number | null, userId: number): Promise<Encounter | null> {
+		if (encounterCharacterId === null) return null;
+		const [character] = await db
+			.select({
+				id: characters.id,
+				name: characters.name,
+				imageData: characters.imageData,
+				thumbnailData: characters.thumbnailData
+			})
+			.from(characters)
+			.where(and(eq(characters.id, encounterCharacterId), eq(characters.userId, userId)))
+			.limit(1);
+		if (!character) return null;
+		return {
+			characterId: character.id,
+			name: character.name,
+			image: character.imageData || character.thumbnailData
+		};
+	}
+
+	/** Walk on by. Takes no time. */
+	async dismiss(gameId: number, userId: number) {
+		const [game] = await db
+			.select()
+			.from(games)
+			.where(and(eq(games.id, gameId), eq(games.userId, userId)))
+			.limit(1);
+		if (!game) return null;
+		if (game.encounterCharacterId === null) {
+			throw new GameActionError("There's nobody here to ignore", 400);
+		}
+
+		const [updated] = await db
+			.update(games)
+			.set({ encounterCharacterId: null, updatedAt: new Date() })
+			.where(eq(games.id, gameId))
+			.returning();
+		return updated;
+	}
+}
+
+export const encounterService = new EncounterService();

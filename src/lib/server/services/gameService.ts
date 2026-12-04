@@ -16,19 +16,11 @@ import {
 	isKnownLocation,
 	isOpenAt
 } from '$lib/game/city';
+import { GameActionError } from './gameActionError';
+import { encounterService } from './encounterService';
 
-/**
- * A move the rules don't allow (travelling somewhere closed, to where you
- * already are). Carries the HTTP status so endpoints can pass it straight on.
- */
-export class GameActionError extends Error {
-	constructor(
-		message: string,
-		public status: number
-	) {
-		super(message);
-	}
-}
+// Re-exported so endpoints keep importing it from here.
+export { GameActionError };
 
 export interface CreateGameInput {
 	cityName: string;
@@ -153,7 +145,14 @@ class GameService {
 
 		const [updated] = await db
 			.update(games)
-			.set({ locationId, day: arrival.day, hour: arrival.hour, updatedAt: new Date() })
+			.set({
+				locationId,
+				day: arrival.day,
+				hour: arrival.hour,
+				// Arriving somewhere public may turn up someone.
+				encounterCharacterId: await encounterService.roll(userId, locationId),
+				updatedAt: new Date()
+			})
 			.where(eq(games.id, gameId))
 			.returning();
 		return updated;
@@ -167,7 +166,13 @@ class GameService {
 		const next = addHours(game.day, game.hour, hours);
 		const [updated] = await db
 			.update(games)
-			.set({ day: next.day, hour: next.hour, updatedAt: new Date() })
+			.set({
+				day: next.day,
+				hour: next.hour,
+				// Whoever was here has moved on; spending time may bring someone new.
+				encounterCharacterId: await encounterService.roll(userId, game.locationId),
+				updatedAt: new Date()
+			})
 			.where(eq(games.id, gameId))
 			.returning();
 		return updated;
@@ -194,7 +199,7 @@ class GameService {
 		const next = addHours(game.day, game.hour, hours);
 		const [updated] = await db
 			.update(games)
-			.set({ day: next.day, hour: next.hour, updatedAt: new Date() })
+			.set({ day: next.day, hour: next.hour, encounterCharacterId: null, updatedAt: new Date() })
 			.where(eq(games.id, gameId))
 			.returning();
 		return { game: updated, hours };

@@ -21,6 +21,8 @@ export interface Location {
 	description: string;
 	/** Null means always open. */
 	hours: OpeningHours | null;
+	/** Public places are where you can run into people. Home is not. */
+	isPublic: boolean;
 }
 
 export const HOME_LOCATION_ID = 'apartment';
@@ -34,35 +36,40 @@ export const LOCATIONS: readonly Location[] = [
 		name: 'Your Apartment',
 		description:
 			'A small studio on the fourth floor. One window over the street, a kitchenette along one wall, a bed that folds out of the other, and just enough floor between them to pace.',
-		hours: null
+		hours: null,
+		isPublic: false
 	},
 	{
 		id: 'cafe',
 		name: 'Corner Café',
 		description:
 			'A narrow café with steamed-up windows, mismatched chairs and a chalkboard menu nobody has updated in years. Regulars nurse one cup for hours.',
-		hours: { open: 7, close: 19 }
+		hours: { open: 7, close: 19 },
+		isPublic: true
 	},
 	{
 		id: 'park',
 		name: 'City Park',
 		description:
 			'Gravel paths, a duck pond, and benches facing the water. Joggers in the morning, families in the afternoon, and quiet after dark.',
-		hours: null
+		hours: null,
+		isPublic: true
 	},
 	{
 		id: 'office',
 		name: 'The Office',
 		description:
 			'An open-plan floor of desks and humming monitors on the sixth storey of a glass tower. Someone always has a meeting.',
-		hours: { open: 8, close: 18 }
+		hours: { open: 8, close: 18 },
+		isPublic: true
 	},
 	{
 		id: 'bar',
 		name: 'The Low Light',
 		description:
 			'A dim basement bar with a long wooden counter, a jukebox stuck on old records, and booths in the back for people who want to talk.',
-		hours: { open: 18, close: 2 }
+		hours: { open: 18, close: 2 },
+		isPublic: true
 	}
 ];
 

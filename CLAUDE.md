@@ -15,7 +15,9 @@ far: monochrome theme, renamed to Living Life, **game setup** (city name,
 starting money; multiple saves, one active), and **the city view** — prebuilt
 locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
 asking at a workplace, work shifts for pay, quit; **sleep** at home until a
-chosen hour. No characters or chat in the world yet.
+chosen hour; **random encounters** with library characters in public places
+(shown, can be ignored). **Engaging** — chatting in the world — is the next
+step; the button is there but disabled.
 
 **Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -110,7 +112,7 @@ the home.
 ### Lives (`games` table)
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
-`day`, `hour` (0-23),
+`encounterCharacterId` (who you've run into, if anyone), `day`, `hour` (0-23),
 `money`, `isActive`. **One active game per user** — `createGame()` and
 `setActiveGame()` deactivate the others in the same transaction
 (`gameService.ts`, ported from Tenants' `houseService`).
@@ -128,7 +130,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 (`{ locationId }`), `POST /api/games/[gameId]/wait`,
 `POST /api/games/[gameId]/job/apply` (`{ jobId }`),
 `POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`,
-`POST /api/games/[gameId]/sleep` (`{ wakeHour }`, default `WAKE_HOUR`).
+`POST /api/games/[gameId]/sleep` (`{ wakeHour }`, default `WAKE_HOUR`),
+`POST /api/games/[gameId]/encounter/dismiss`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -188,6 +191,31 @@ work means walking the city.
   also fit inside its location's opening hours.
 - **Missed shifts have no consequence** yet — deliberately, until the basics
   feel right.
+
+### Encounters (`encounterService.ts`)
+
+**How you meet characters: by running into them in public places.** There is no
+character placement or schedule — the city is quiet until chance brings
+someone.
+
+**Always optional. The player is never forced into a chat.** An encounter is
+shown as a card ("Mara is here.") with **Engage** and **Ignore**; Ignore costs
+no time. Nothing may open a conversation without the player choosing it.
+
+- **Where:** only at locations with `isPublic: true` (everything but the
+  apartment).
+- **What rolls:** arriving (travel), waiting, and finishing a work shift each
+  roll once at `ENCOUNTER_CHANCE` (0.33).
+- **Who:** anyone in the user's character library, at random — the whole
+  library is the pool, as in Tenants. Importing a card is all it takes.
+- **An encounter belongs to a moment.** Every action that moves the clock
+  clears it (they've moved on) — travel/wait/work then roll a fresh one; sleep
+  and job applications just clear. Quit (no time) leaves it.
+- **Stored, not derived** (`games.encounterCharacterId`), so reloading the page
+  can't re-roll it. `ON DELETE SET NULL` to `characters` clears it if the
+  character is deleted.
+- `GameActionError` lives in `gameActionError.ts` so `gameService` (which rolls)
+  and `encounterService` don't import each other; `gameService` re-exports it.
 
 ### Database
 
