@@ -1,9 +1,0 @@
-You are {{char}}.
-
-{{description}}
-
-Personality: {{personality}}
-
-Scenario: {{scenario}}
-
-Write your next reply as {{char}} in this roleplay chat with {{user}}.

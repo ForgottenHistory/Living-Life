@@ -254,9 +254,8 @@ Ported from Tenants' scene flow, on the template's chat engine.
   every message and passed to `generateChatCompletion(…, scenarioOverride)`,
   replacing the card's own scenario. Regenerate/swipe endpoints pass
   `conversation.scenario` too.
-- **Narration in the history** goes to the model as a user-side
-  `[Narration: …]` message — a mid-conversation system message is cleaner but
-  not every provider accepts one.
+- **Narration in the history** appears in the transcript as `Narrator: …`
+  (see Chat prompts).
 - **Time:** each message you send moves the clock `CHAT_MINUTES` (random 1–2)
   *before* the reply, so the character answers at the new time. Regenerating
   is a reroll of the same moment and costs nothing.
@@ -272,6 +271,27 @@ Ported from Tenants' scene flow, on the template's chat engine.
   their buttons hide when absent. Scenes don't have impersonate or images yet.
 - **The template's default model (`anthropic/claude-3.5-sonnet`) is retired on
   OpenRouter** — pick models in Settings (Chat and Content) before chatting.
+
+### Chat prompts (`llm.ts`, ported from Tenants)
+
+Chat and impersonation send **one system message**: `chat_system.txt` /
+`chat_impersonate.txt` with the conversation inside it as a `Name: line`
+transcript via `{{history}}`, not as separate chat messages.
+
+- Variables: `{{char}}`, `{{user}}`, `{{user_description}}` (persona or profile
+  bio), `{{description}}`, `{{personality}}`, `{{scenario}}`,
+  `{{example_dialogue}}`, `{{history}}`, `{{writing_style}}`; conditionals
+  `{{#if x}}…{{/if}}` and `{{#unless x}}…{{/unless}}`. A prompt missing
+  `{{history}}` or `{{example_dialogue}}` gets the block appended rather than
+  dropped.
+- `writing_style.txt` is Tenants' guide, reworded for meeting people around a
+  city, edited on the Prompts page (Chat tab).
+- **Default prompts carry no NSFW content** — the user's call. Tenants' NSFW
+  writing-style section and the description prompt's KINKS section were left out.
+- The card's own `system_prompt` is not appended (as in Tenants): it came after
+  the length and formatting rules and overrode them.
+- The template's `system.txt` / `impersonate.txt` are gone; the Prompts page
+  always edited the `chat_*` files, which chat never read.
 
 ### LLM providers
 

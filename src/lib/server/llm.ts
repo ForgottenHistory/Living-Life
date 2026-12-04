@@ -8,69 +8,138 @@ import fs from 'fs/promises';
 import path from 'path';
 
 /**
- * Default system prompt used when file doesn't exist
+ * Fallbacks for when the prompt files are missing. The real prompts live in
+ * data/prompts (chat_system.txt, chat_impersonate.txt), edited on the Prompts page.
  */
-const DEFAULT_SYSTEM_PROMPT = `You are {{char}}.
+const DEFAULT_SYSTEM_PROMPT = `{{writing_style}}
+
+You are {{char}}.
 
 {{description}}
 
 Personality: {{personality}}
 
+{{example_dialogue}}
+
+{{#if user_description}}You are talking to {{user}}.
+
+{{user_description}}
+{{/if}}
+
 Scenario: {{scenario}}
 
-Write your next reply as {{char}} in this roleplay chat with {{user}}.`;
+CONVERSATION SO FAR:
+{{history}}
+
+Write {{char}}'s next reply in this roleplay chat with {{user}}.`;
 
 const DEFAULT_IMPERSONATE_PROMPT = `Write the next message as {{user}} in this roleplay chat with {{char}}.
 
-Stay in character as {{user}}. Write a natural response that fits the conversation flow.`;
+{{#if user_description}}WHO YOU ARE WRITING AS:
+{{user_description}}
+
+{{/if}}SITUATION:
+{{scenario}}
+
+CONVERSATION SO FAR:
+{{history}}
+
+Write ONLY {{user}}'s message, nothing else. No name prefix, no commentary.`;
 
 const PROMPTS_DIR = path.join(process.cwd(), 'data', 'prompts');
-const SYSTEM_PROMPT_FILE = path.join(PROMPTS_DIR, 'system.txt');
-const IMPERSONATE_PROMPT_FILE = path.join(PROMPTS_DIR, 'impersonate.txt');
+// The Prompts page saves `${category}_${name}.txt`, so these are the files it edits
+const SYSTEM_PROMPT_FILE = path.join(PROMPTS_DIR, 'chat_system.txt');
+const IMPERSONATE_PROMPT_FILE = path.join(PROMPTS_DIR, 'chat_impersonate.txt');
+const WRITING_STYLE_FILE = path.join(PROMPTS_DIR, 'writing_style.txt');
 
-/**
- * Load system prompt from file
- */
-async function loadSystemPromptFromFile(): Promise<string> {
+async function readPromptFile(file: string, fallback: string): Promise<string> {
 	try {
-		return await fs.readFile(SYSTEM_PROMPT_FILE, 'utf-8');
-	} catch (error) {
-		// File doesn't exist, return default
-		return DEFAULT_SYSTEM_PROMPT;
+		return await fs.readFile(file, 'utf-8');
+	} catch {
+		return fallback;
 	}
 }
 
-/**
- * Load impersonate prompt from file
- */
-async function loadImpersonatePromptFromFile(): Promise<string> {
-	try {
-		return await fs.readFile(IMPERSONATE_PROMPT_FILE, 'utf-8');
-	} catch (error) {
-		// File doesn't exist, return default
-		return DEFAULT_IMPERSONATE_PROMPT;
-	}
+interface TemplateVariables {
+	char: string;
+	user: string;
+	/** Who the player is — active persona description, or their profile bio. */
+	user_description: string;
+	personality: string;
+	scenario: string;
+	description: string;
+	writing_style: string;
 }
 
 /**
- * Replace template variables with actual values
+ * {{#if name}}…{{/if}} and {{#unless name}}…{{/unless}}: kept when the variable
+ * is non-empty (or empty, for unless). Ported from Tenants' promptUtils.
  */
-function replaceTemplateVariables(
-	template: string,
-	variables: {
-		char: string;
-		user: string;
-		personality: string;
-		scenario: string;
-		description: string;
-	}
-): string {
+function processConditionals(template: string, variables: Record<string, string>): string {
 	return template
+		.replace(/\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g, (_m, name, content) =>
+			variables[name] ? content : ''
+		)
+		.replace(/\{\{#unless\s+(\w+)\}\}([\s\S]*?)\{\{\/unless\}\}/g, (_m, name, content) =>
+			variables[name] ? '' : content
+		);
+}
+
+/**
+ * Fill a chat prompt: conditionals first, then variables, then the example
+ * dialogue and the conversation. Ported from Tenants' chatGeneration.
+ *
+ * Example dialogue and history are positioned by their placeholders. A prompt
+ * without one gets the block appended instead, so an older or hand-edited prompt
+ * can't silently drop the conversation.
+ */
+function buildPrompt(
+	template: string,
+	variables: TemplateVariables,
+	exampleDialogue: string,
+	history: string
+): string {
+	let prompt = processConditionals(template, { ...variables })
 		.replace(/\{\{char\}\}/g, variables.char)
 		.replace(/\{\{user\}\}/g, variables.user)
+		.replace(/\{\{user_description\}\}/g, variables.user_description)
 		.replace(/\{\{personality\}\}/g, variables.personality)
 		.replace(/\{\{scenario\}\}/g, variables.scenario)
-		.replace(/\{\{description\}\}/g, variables.description);
+		.replace(/\{\{description\}\}/g, variables.description)
+		.replace(/\{\{writing_style\}\}/g, variables.writing_style);
+
+	const exampleBlock = exampleDialogue ? `Example Dialogue:\n${exampleDialogue}` : '';
+	if (prompt.includes('{{example_dialogue}}')) {
+		prompt = prompt.replace(/\{\{example_dialogue\}\}/g, exampleBlock);
+	} else if (exampleBlock) {
+		prompt += `\n\n${exampleBlock}`;
+	}
+
+	// Replaced last and as a function, so `$` in what people wrote is kept literally
+	if (prompt.includes('{{history}}')) {
+		prompt = prompt.replace(/\{\{history\}\}/g, () => history);
+	} else if (history) {
+		prompt += `\n\nCONVERSATION SO FAR:\n${history}`;
+	}
+
+	// Collapse the gaps left by empty blocks
+	return prompt.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * The conversation as a transcript, one `Name: line` per message. Narration
+ * isn't anyone's line, so it's labelled as such.
+ */
+function formatHistory(conversationHistory: Message[], characterName: string, userName: string): string {
+	return conversationHistory
+		.map((msg) => {
+			let name = userName;
+			if (msg.role === 'assistant') name = msg.senderName || characterName;
+			else if (msg.role === 'narrator') name = 'Narrator';
+			else if (msg.role === 'system') name = 'System';
+			return `${name}: ${msg.content}`;
+		})
+		.join('\n\n');
 }
 
 interface ChatCompletionResult {
@@ -112,32 +181,31 @@ export async function generateChatCompletion(
 	const userInfo = await personaService.getActiveUserInfo(settings.userId);
 	const userName = userInfo.name;
 
-	// Load system prompt from file
-	const basePrompt = await loadSystemPromptFromFile();
+	const [basePrompt, writingStyle] = await Promise.all([
+		readPromptFile(SYSTEM_PROMPT_FILE, DEFAULT_SYSTEM_PROMPT),
+		readPromptFile(WRITING_STYLE_FILE, '')
+	]);
 
-	// Prepare template variables
-	const templateVariables = {
-		char: character.name || 'Character',
-		user: userName,
-		personality: characterData.personality || '',
-		scenario: scenarioOverride || characterData.scenario || '',
-		// The profile saves edits to the description column, so it wins over the card
-		description: character.description || characterData.description || ''
-	};
+	let finalSystemPrompt = buildPrompt(
+		basePrompt,
+		{
+			char: character.name || 'Character',
+			user: userName,
+			user_description: userInfo.description || '',
+			personality: characterData.personality || '',
+			scenario: scenarioOverride || characterData.scenario || '',
+			// The profile saves edits to the description column, so it wins over the card
+			description: character.description || characterData.description || '',
+			writing_style: writingStyle
+		},
+		characterData.mes_example || '',
+		formatHistory(conversationHistory, character.name || 'Character', userName)
+	);
 
-	// Replace variables in template
-	const systemPrompt = replaceTemplateVariables(basePrompt, templateVariables);
-
-	// Add example dialogues if present (after template)
-	let finalSystemPrompt = systemPrompt;
-	if (characterData.mes_example) {
-		finalSystemPrompt += `\n\nExample Dialogue:\n${characterData.mes_example}`;
-	}
-
-	// Add custom system prompt if present (after everything)
-	if (characterData.system_prompt) {
-		finalSystemPrompt += `\n\n${characterData.system_prompt}`;
-	}
+	// The card's own `system_prompt` is deliberately NOT appended (as in Tenants).
+	// It landed after everything else, including the length and formatting rules
+	// that close chat_system.txt, so a card written for another frontend silently
+	// overrode them.
 
 	// Add lorebook/world info context based on conversation keywords
 	const lorebookContext = await lorebookService.buildLorebookContext(
@@ -149,29 +217,10 @@ export async function generateChatCompletion(
 		finalSystemPrompt += `\n\n${lorebookContext}`;
 	}
 
-	// Format conversation history for LLM
-	const formattedMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
-
-	// Add system prompt
-	formattedMessages.push({
-		role: 'system',
-		content: finalSystemPrompt.trim()
-	});
-
-	// Add conversation history. Narration isn't anyone's line: it's sent on the
-	// user side, marked, so the character reads it as what's happening rather
-	// than as something {{user}} said. (A mid-conversation system message would
-	// be cleaner, but not every provider accepts one.)
-	for (const msg of conversationHistory) {
-		if (msg.role === 'narrator') {
-			formattedMessages.push({ role: 'user', content: `[Narration: ${msg.content}]` });
-			continue;
-		}
-		formattedMessages.push({
-			role: msg.role as 'user' | 'assistant',
-			content: msg.content
-		});
-	}
+	// One system message: the conversation is in it, as a transcript (Tenants)
+	const formattedMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+		{ role: 'system', content: finalSystemPrompt.trim() }
+	];
 
 	// Log prompt for debugging (keep last 5 per type)
 	const logId = llmLogService.savePromptLog(
@@ -243,21 +292,24 @@ export async function generateImpersonation(
 	const userInfo = await personaService.getActiveUserInfo(settings.userId);
 	const userName = userInfo.name;
 
-	// Load impersonate prompt from file
-	const basePrompt = await loadImpersonatePromptFromFile();
+	const basePrompt = await readPromptFile(IMPERSONATE_PROMPT_FILE, DEFAULT_IMPERSONATE_PROMPT);
 
-	// Prepare template variables
-	const templateVariables = {
-		char: character.name || 'Character',
-		user: userName,
-		personality: characterData.personality || '',
-		scenario: characterData.scenario || '',
-		// The profile saves edits to the description column, so it wins over the card
-		description: character.description || characterData.description || ''
-	};
-
-	// Replace variables in template
-	let impersonatePrompt = replaceTemplateVariables(basePrompt, templateVariables);
+	let impersonatePrompt = buildPrompt(
+		basePrompt,
+		{
+			char: character.name || 'Character',
+			user: userName,
+			// Impersonation writes AS the player, so who they are matters most here
+			user_description: userInfo.description || '',
+			personality: characterData.personality || '',
+			scenario: characterData.scenario || '',
+			// The profile saves edits to the description column, so it wins over the card
+			description: character.description || characterData.description || '',
+			writing_style: await readPromptFile(WRITING_STYLE_FILE, '')
+		},
+		'',
+		formatHistory(conversationHistory, character.name || 'Character', userName)
+	);
 
 	// Add lorebook/world info context based on conversation keywords
 	const lorebookContext = await lorebookService.buildLorebookContext(
@@ -269,29 +321,10 @@ export async function generateImpersonation(
 		impersonatePrompt += `\n\n${lorebookContext}`;
 	}
 
-	// Format conversation history for LLM
-	const formattedMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
-
-	// Add impersonate prompt as system message
-	formattedMessages.push({
-		role: 'system',
-		content: impersonatePrompt.trim()
-	});
-
-	// Add conversation history. Narration isn't anyone's line: it's sent on the
-	// user side, marked, so the character reads it as what's happening rather
-	// than as something {{user}} said. (A mid-conversation system message would
-	// be cleaner, but not every provider accepts one.)
-	for (const msg of conversationHistory) {
-		if (msg.role === 'narrator') {
-			formattedMessages.push({ role: 'user', content: `[Narration: ${msg.content}]` });
-			continue;
-		}
-		formattedMessages.push({
-			role: msg.role as 'user' | 'assistant',
-			content: msg.content
-		});
-	}
+	// One system message: the conversation is in it, as a transcript (Tenants)
+	const formattedMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+		{ role: 'system', content: impersonatePrompt.trim() }
+	];
 
 	// Log prompt for debugging
 	const logId = llmLogService.savePromptLog(

@@ -1,3 +1,16 @@
 Write the next message as {{user}} in this roleplay chat with {{char}}.
 
-Stay in character as {{user}}. Write a natural response that fits the conversation flow.
+{{#if user_description}}WHO YOU ARE WRITING AS:
+{{user_description}}
+
+{{/if}}SITUATION:
+{{scenario}}
+
+CONVERSATION SO FAR:
+{{history}}
+
+Stay in character as {{user}}. Write a natural response that fits the
+conversation flow and the situation above — {{user}} knows where they are, what
+time it is, and what has already been said.
+
+Write ONLY {{user}}'s message, nothing else. No name prefix, no commentary.

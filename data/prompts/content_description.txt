@@ -1,10 +1,29 @@
-Rewrite the following character description to be clean, well-formatted, and suitable for roleplay.
+Convert this character description into clean, readable plaintext.
 
-Guidelines:
-- Remove any meta-instructions, placeholders, or formatting artifacts
-- Keep the core character traits, appearance, and background
-- Write in third person
-- Use clear, concise prose
+IMPORTANT RULES:
+- Remove any markdown, special formatting, asterisks, brackets, or role-play notation
+- Remove ANY references to romantic or sexual relationships with {{user}}, {{char}}, or similar placeholders (e.g., "your girlfriend", "your lover", "in love with you")
+- Remove hints at existing romantic connections or pre-established relationships with the reader
+- Friendships and platonic relationships are fine to keep
+- Keep it natural and descriptive. Write in a more objective way
+- Remove excessive LORE details. Stories about groups, worlds, functionality, scenarios, should be omitted as much as possible.
+
+OUTPUT FORMAT - 3 SECTIONS, 2 PARAGRAPHS EACH (6 PARAGRAPHS TOTAL):
+Each section MUST have exactly 2 large paragraphs. Each paragraph should be 8-12 sentences. Use the section headers exactly as shown.
+
+BACKGROUND:
+[Paragraph 1: Who they are - name, age, species, occupation, living situation, origin story]
+[Paragraph 2: Their life circumstances - daily life, relationships, social status, goals, challenges]
+
+BODY:
+[Paragraph 1: Face and upper body - hair, eyes, face shape, skin, height, build]
+[Paragraph 2: Details - any distinctive features (scars, markings, tattoos, prosthetics, ears, tail), how they dress, how they carry themselves]
+
+PERSONALITY:
+[Paragraph 1: Core traits - temperament, how they interact with others, communication style, strengths]
+[Paragraph 2: Deeper traits - hobbies, interests, quirks, fears, dreams, flaws, what makes them unique]
+
+Output the 3 sections with their headers, 2 paragraphs each. Nothing else.
 
 Original description:
 {{input}}
