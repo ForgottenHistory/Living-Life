@@ -27,6 +27,13 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	}
 
 	const encounter = await encounterService.getCurrent(game, user.id);
+	// With "Pulled Into Conversation" on, someone coming over takes you straight
+	// into the chat. Only before it's engaged: once it has a conversation, coming
+	// back here (the back arrow) shows "Continue talking" as usual.
+	const pulledIntoChat =
+		user.approachStartsChat &&
+		encounter?.approach === 'character' &&
+		game.encounterConversationId === null;
 
 	// Exactly what characters recall, so a bad summary is visible rather than mysterious
 	const memories = (await memoryService.getMemories(game.id)).map((m) => ({
@@ -36,5 +43,5 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		summary: m.summary
 	}));
 
-	return { user, game, encounter, memories };
+	return { user, game, encounter, pulledIntoChat, memories };
 };

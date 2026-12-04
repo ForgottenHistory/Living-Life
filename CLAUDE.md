@@ -225,9 +225,21 @@ work means walking the city.
 character placement or schedule — the city is quiet until chance brings
 someone.
 
-**Always optional. The player is never forced into a chat.** An encounter is
-shown as a card ("Mara is here.") with **Engage** and **Ignore**; Ignore costs
-no time. Nothing may open a conversation without the player choosing it.
+**Optional by default. The player is never forced into a chat unless they
+opt in.** An encounter is shown as a card ("Mara is here.") with **Engage** and
+**Ignore**; Ignore costs no time. Nothing may open a conversation without the
+player choosing it, except the setting below.
+
+- **Pulled Into Conversation** (General settings → Encounters,
+  `users.approachStartsChat`, **default off**): when someone comes over
+  (`'character'` approach), the city page engages at once instead of showing
+  Engage/Ignore. The page load sets `pulledIntoChat` (approach is
+  `'character'` and the encounter isn't engaged yet); the page tries once per
+  encounter, so a failed engage leaves the normal card. Leave still works in
+  the scene.
+- **Loading screen:** engaging waits on the narrator (and the opener), so the
+  city page covers itself with a full-screen overlay ("Mara comes over to
+  you…", place and time) until the scene page is up.
 
 - **Where:** only at locations with `isPublic: true` (everything but the
   apartment).
@@ -246,7 +258,8 @@ no time. Nothing may open a conversation without the player choosing it.
     narrator (`encounter_approach_intro.txt`) describes them coming over, then
     the character opens with a normal chat reply. **The opener takes no time**,
     like the intro; if it fails, you speak first.
-  Either way it's optional: Engage and Ignore are the same. A null approach
+  Either way it's optional (unless Pulled Into Conversation is on, for
+  `'character'`): Engage and Ignore are the same. A null approach
   (encounters from before it existed) reads as `'player'`. `NO_ENCOUNTER` in
   `encounterService` is the all-cleared set of columns; `roll()` returns the
   columns to set.

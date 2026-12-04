@@ -15,6 +15,7 @@ export const users = sqliteTable('users', {
 	autoWrapActions: integer('auto_wrap_actions', { mode: 'boolean' }).notNull().default(false), // Auto-wrap plain text with asterisks (requires textCleanupEnabled)
 	sceneRecallPercent: integer('scene_recall_percent').notNull().default(15), // Share of the chat context window spent on recalled encounters (0 = off)
 	anonymousStrangers: integer('anonymous_strangers', { mode: 'boolean' }).notNull().default(false), // Hide a character's name until you first engage them in a life
+	approachStartsChat: integer('approach_starts_chat', { mode: 'boolean' }).notNull().default(false), // Someone coming over to you opens the chat at once, with no Engage/Ignore
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

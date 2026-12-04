@@ -134,12 +134,40 @@
 		}
 	}
 
-	// Talk to them. The narrator sets the scene before the page opens, so this
-	// waits on one LLM call. Engaging again resumes the same conversation.
+	// Talk to them. The narrator sets the scene before the page opens (and when
+	// they came over, they open), so this waits on LLM calls: the loading screen
+	// covers it until the scene page is up. Engaging again resumes the same
+	// conversation.
+	let entering = $state(false);
+	let enteringLabel = $state('');
+
 	async function engage() {
+		if (busy || entering) return;
+		enteringLabel = game.encounterConversationId
+			? `Back to ${encounterName}…`
+			: encounter?.approach === 'character'
+				? `${encounterName} comes over to you…`
+				: `You go over to ${encounterName}…`;
+		entering = true;
 		const result = await act('engage', `/api/games/${game.id}/encounter/engage`);
-		if (result) await goto(`/scene/${result.conversationId}`);
+		if (result) {
+			await goto(`/scene/${result.conversationId}`);
+		} else {
+			entering = false;
+		}
 	}
+
+	// "Pulled Into Conversation" (General settings): someone coming over takes
+	// you straight into the chat. Tried once per encounter, so a failed engage
+	// leaves the card (and its Engage button) rather than retrying in a loop.
+	let pulledFor: string | null = null;
+	$effect(() => {
+		if (!data.pulledIntoChat || !encounter) return;
+		const key = `${game.id}:${game.day}:${game.hour}:${game.minute}:${encounter.characterId}`;
+		if (pulledFor === key || busy) return;
+		pulledFor = key;
+		engage();
+	});
 
 	function ignoreEncounter() {
 		act('ignore', `/api/games/${game.id}/encounter/dismiss`);
@@ -273,8 +301,9 @@
 					{/if}
 				</div>
 
-				<!-- Someone you've run into. Always optional: it's shown, never forced,
-				     and ignoring it costs no time. -->
+				<!-- Someone you've run into. Optional: it's shown, never forced (unless
+				     Pulled Into Conversation is on and they came over), and ignoring it
+				     costs no time. -->
 				{#if encounter}
 					<div
 						class="max-w-3xl mt-4 flex items-center gap-5 p-4 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-secondary)]"
@@ -485,4 +514,26 @@
 		sleeping={busy === 'sleep'}
 		onSleep={sleep}
 	/>
+
+	<!-- Loading screen while the scene is set: stays up until the scene page opens -->
+	{#if entering}
+		<div
+			class="fixed inset-0 z-50 bg-[var(--bg-primary)] flex flex-col items-center justify-center gap-6 p-6 text-center"
+			role="status"
+			aria-live="polite"
+		>
+			{#if encounter?.image}
+				<img
+					src={encounter.image}
+					alt={encounter.name ?? 'A stranger'}
+					class="w-32 h-44 rounded-xl object-cover object-top border border-[var(--border-primary)]"
+				/>
+			{/if}
+			<div class="w-8 h-8 border-2 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin"></div>
+			<div>
+				<p class="text-2xl font-semibold text-[var(--text-primary)]">{enteringLabel}</p>
+				<p class="text-sm text-[var(--text-muted)] mt-2">{here.name} · {timeLabel(game.hour, game.minute)}</p>
+			</div>
+		</div>
+	{/if}
 </MainLayout>

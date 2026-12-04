@@ -12,6 +12,7 @@
 	let autoWrapActions = $state(false);
 	let sceneRecallPercent = $state(15);
 	let anonymousStrangers = $state(false);
+	let approachStartsChat = $state(false);
 	let loading = $state(true);
 
 	// Load settings on mount
@@ -30,6 +31,7 @@
 				autoWrapActions = data.autoWrapActions ?? false;
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 				anonymousStrangers = data.anonymousStrangers ?? false;
+				approachStartsChat = data.approachStartsChat ?? false;
 			}
 		} catch (err) {
 			console.error('Failed to load settings:', err);
@@ -46,13 +48,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -343,6 +345,27 @@
 									>
 										<span
 											class="inline-block h-4 w-4 transform rounded-full transition-transform {anonymousStrangers ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
+										></span>
+									</button>
+								</label>
+
+								<label class="flex items-center justify-between p-4 rounded-xl border border-[var(--border-primary)] hover:border-[var(--border-secondary)] transition cursor-pointer">
+									<div>
+										<p class="font-medium text-[var(--text-primary)]">Pulled Into Conversation</p>
+										<p class="text-sm text-[var(--text-muted)] mt-1">
+											When someone comes over to you, the chat opens straight away instead of offering Engage or Ignore
+										</p>
+									</div>
+									<button
+										type="button"
+										role="switch"
+										aria-checked={approachStartsChat}
+										aria-label="Toggle pulled into conversation"
+										onclick={() => approachStartsChat = !approachStartsChat}
+										class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors {approachStartsChat ? 'bg-[var(--accent-primary)]' : 'bg-[var(--bg-tertiary)]'}"
+									>
+										<span
+											class="inline-block h-4 w-4 transform rounded-full transition-transform {approachStartsChat ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
 										></span>
 									</button>
 								</label>
