@@ -51,6 +51,12 @@ function getProviderConfig(provider: string): ProviderConfig {
 				baseUrl: 'https://api.featherless.ai/v1',
 				name: 'Featherless'
 			};
+		case 'nanogpt':
+			return {
+				apiKey: env.NANOGPT_API_KEY,
+				baseUrl: 'https://nano-gpt.com/api/v1',
+				name: 'NanoGPT'
+			};
 		case 'openrouter':
 		default:
 			return {
@@ -81,7 +87,7 @@ function sleep(ms: number): Promise<void> {
 /**
  * Shared LLM call function used by all LLM services
  * Handles: request building, reasoning parameter, queueing, response processing, logging, error handling
- * Supports both OpenRouter and Featherless providers
+ * Supports OpenRouter, Featherless and NanoGPT
  */
 export async function callLlm({
 	messages,
@@ -115,8 +121,8 @@ export async function callLlm({
 		};
 	}
 
-	// Add Featherless-specific parameters
-	if (provider === 'featherless') {
+	// Add extended sampling parameters (Featherless and NanoGPT)
+	if (provider === 'featherless' || provider === 'nanogpt') {
 		requestBody.repetition_penalty = settings.repetitionPenalty ?? 1.0;
 		requestBody.top_k = settings.topK ?? -1;
 		requestBody.min_p = settings.minP ?? 0.0;

@@ -48,6 +48,7 @@
 		>
 			<option value="openrouter">OpenRouter</option>
 			<option value="featherless">Featherless</option>
+			<option value="nanogpt">NanoGPT</option>
 		</select>
 	</div>
 
@@ -86,7 +87,6 @@
 			type="number"
 			bind:value={settings.maxTokens}
 			min="50"
-			max="4000"
 			step="50"
 			class="w-full px-4 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 		/>
@@ -128,10 +128,10 @@
 		</div>
 	{/if}
 
-	<!-- Featherless-specific Settings -->
-	{#if settings.provider === 'featherless'}
+	<!-- Extended Sampling Parameters (Featherless and NanoGPT) -->
+	{#if settings.provider === 'featherless' || settings.provider === 'nanogpt'}
 		<div class="border border-[var(--border-primary)] rounded-xl p-4 space-y-4">
-			<h3 class="font-medium text-[var(--text-primary)]">Featherless Parameters</h3>
+			<h3 class="font-medium text-[var(--text-primary)]">Extended Sampling Parameters</h3>
 
 			<!-- Top K -->
 			<div>

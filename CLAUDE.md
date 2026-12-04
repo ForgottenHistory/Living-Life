@@ -44,7 +44,7 @@ Same as every sibling project, which is what makes porting between them cheap:
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS 4 with CSS custom properties in `src/app.css`
 - **Database**: SQLite with Drizzle ORM
-- **LLM Providers**: OpenRouter & Featherless
+- **LLM Providers**: OpenRouter, Featherless & NanoGPT (any of the four LLM configs)
 - **Real-time**: Socket.IO (custom Vite plugin)
 - **Images**: Stable Diffusion via `sdService` (chat images), NanoGPT (scene art, planned)
 
@@ -273,6 +273,18 @@ Ported from Tenants' scene flow, on the template's chat engine.
 - **The template's default model (`anthropic/claude-3.5-sonnet`) is retired on
   OpenRouter** — pick models in Settings (Chat and Content) before chatting.
 
+### LLM providers
+
+Picked per config (Chat, Decision, Content, Image) in `LLMSettingsForm`:
+OpenRouter, Featherless, NanoGPT. NanoGPT was ported from Tenants
+(`https://nano-gpt.com/api/v1`, OpenAI-compatible): a case in both
+`llmService` and `llmCallService`, queue concurrency 50, the model list in
+`/api/llm/models`, and it shares Featherless' extended sampling parameters
+(top-k, min-p, repetition penalty). **Its key is read via
+`$env/dynamic/private`**, not `static` like the other two — a static import
+fails the build when the variable is missing from `.env`, and NanoGPT is
+optional. Reasoning stays OpenRouter-only.
+
 ### Database
 
 **`PRAGMA foreign_keys = ON`** is set in `db/index.ts`. SQLite disables
@@ -404,5 +416,5 @@ npm run db:studio     # Open Drizzle Studio
 OPENROUTER_API_KEY=sk-or-v1-...
 FEATHERLESS_API_KEY=...             # optional
 SD_SERVER_URL=http://127.0.0.1:7860 # Stable Diffusion (chat images)
-NANOGPT_API_KEY=...                 # planned: scene backgrounds
+NANOGPT_API_KEY=...                 # optional: NanoGPT LLM provider; planned scene backgrounds
 ```

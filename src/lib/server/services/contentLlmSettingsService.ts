@@ -45,6 +45,12 @@ class ContentLlmSettingsService {
 		userId: number,
 		settings: Partial<Omit<ContentLlmSettings, 'id' | 'userId'>>
 	): Promise<ContentLlmSettings> {
+		// The page sends the whole settings object back, including the placeholder
+		// id (0) the defaults carry before a first save. Never write id or userId
+		// from the client: the first save would claim id 0, and every other user's
+		// first save would then fail on it.
+		const { id: _id, userId: _userId, ...fields } = settings as typeof settings & { id?: unknown; userId?: unknown };
+
 		const existing = await db
 			.select()
 			.from(contentLlmSettings)
@@ -54,7 +60,7 @@ class ContentLlmSettingsService {
 		if (existing[0]) {
 			const updated = await db
 				.update(contentLlmSettings)
-				.set(settings)
+				.set(fields)
 				.where(eq(contentLlmSettings.userId, userId))
 				.returning();
 			return updated[0];
@@ -64,7 +70,7 @@ class ContentLlmSettingsService {
 				.values({
 					userId,
 					...DEFAULT_SETTINGS,
-					...settings
+					...fields
 				})
 				.returning();
 			return created[0];

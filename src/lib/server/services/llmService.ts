@@ -2,6 +2,9 @@ import axios from 'axios';
 import { llmSettingsService } from './llmSettingsService';
 import { queueService } from './queueService';
 import { OPENROUTER_API_KEY, FEATHERLESS_API_KEY } from '$env/static/private';
+// Dynamic, not static: static imports fail the build when the variable is
+// missing from .env, and NanoGPT is optional.
+import { env } from '$env/dynamic/private';
 
 interface Message {
 	role: 'system' | 'user' | 'assistant';
@@ -41,12 +44,14 @@ class LlmService {
 	private featherlessApiKey: string;
 	private openrouterBaseUrl: string;
 	private featherlessBaseUrl: string;
+	private nanogptBaseUrl: string;
 
 	constructor() {
 		this.openrouterApiKey = OPENROUTER_API_KEY || '';
 		this.featherlessApiKey = FEATHERLESS_API_KEY || '';
 		this.openrouterBaseUrl = 'https://openrouter.ai/api/v1';
 		this.featherlessBaseUrl = 'https://api.featherless.ai/v1';
+		this.nanogptBaseUrl = 'https://nano-gpt.com/api/v1';
 
 		if (!this.openrouterApiKey) {
 			console.warn('⚠️  OPENROUTER_API_KEY not found in environment variables');
@@ -68,6 +73,12 @@ class LlmService {
 					apiKey: this.featherlessApiKey,
 					baseUrl: this.featherlessBaseUrl,
 					name: 'Featherless'
+				};
+			case 'nanogpt':
+				return {
+					apiKey: env.NANOGPT_API_KEY || '',
+					baseUrl: this.nanogptBaseUrl,
+					name: 'NanoGPT'
 				};
 			case 'openrouter':
 			default:
@@ -145,8 +156,8 @@ class LlmService {
 			};
 		}
 
-		// Add Featherless-specific parameters
-		if (provider === 'featherless') {
+		// Add extended sampling parameters (Featherless and NanoGPT)
+		if (provider === 'featherless' || provider === 'nanogpt') {
 			requestBody.repetition_penalty = userSettings.repetitionPenalty ?? 1.0;
 			requestBody.top_k = userSettings.topK ?? -1;
 			requestBody.min_p = userSettings.minP ?? 0.0;
