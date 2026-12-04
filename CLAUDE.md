@@ -19,7 +19,7 @@ chosen hour; **random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it.
 
-**Known baseline:** `npm run check` reports 14 errors / 62 warnings, all
+**Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
 runs). Compare against this count; anything above it is a regression.
 
@@ -292,6 +292,20 @@ transcript via `{{history}}`, not as separate chat messages.
   the length and formatting rules and overrode them.
 - The template's `system.txt` / `impersonate.txt` are gone; the Prompts page
   always edited the `chat_*` files, which chat never read.
+
+### Message formatting (`ChatMessage.svelte`, ported from Tenants)
+
+`*actions*` render as muted italics, `"speech"` brighter, `*emphasis*` inside
+either as bold. Two per-user toggles in General settings → Text Processing
+(`users.textCleanupEnabled`, default on; `users.autoWrapActions`, default off):
+
+- **Text Cleanup** — straight quotes, dashes to `-`, a space between
+  `*action*"speech"`, and odd asterisks balanced per line.
+- **Auto-wrap Plain Text** (only with cleanup) — bare text outside quotes and
+  asterisks becomes an action. Applies to your own messages too.
+
+Display only: the stored message is never changed. Tenants' name highlighting
+was not ported.
 
 ### LLM providers
 

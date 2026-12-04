@@ -10,6 +10,8 @@
 		isLast: boolean;
 		charName: string | undefined;
 		userName: string | undefined;
+		textCleanupEnabled?: boolean;
+		autoWrapActions?: boolean;
 		generating: boolean;
 		onSwipe: (direction: 'left' | 'right') => void;
 		onSaveEdit: (content: string) => void;
@@ -17,7 +19,7 @@
 		onBranch?: () => void;
 	}
 
-	let { message, index, isLast, charName, userName, generating, onSwipe, onSaveEdit, onDelete, onBranch }: Props = $props();
+	let { message, index, isLast, charName, userName, textCleanupEnabled = true, autoWrapActions = false, generating, onSwipe, onSaveEdit, onDelete, onBranch }: Props = $props();
 
 	// Reasoning modal state
 	let showReasoningModal = $state(false);
@@ -154,6 +156,8 @@
 				</div>
 			{:else}
 				<ChatMessage
+					{textCleanupEnabled}
+					{autoWrapActions}
 					content={message.content}
 					role={message.role as 'user' | 'assistant'}
 					{charName}

@@ -6,9 +6,11 @@
 		role: 'user' | 'assistant';
 		charName?: string;
 		userName?: string;
+		textCleanupEnabled?: boolean;
+		autoWrapActions?: boolean;
 	}
 
-	let { content, role, charName = 'Character', userName = 'User' }: Props = $props();
+	let { content, role, charName = 'Character', userName = 'User', textCleanupEnabled = true, autoWrapActions = false }: Props = $props();
 
 	// Check if this is an SD image message (reactive to content changes)
 	let sdImageMatch = $derived(content.match(/^\[SD_IMAGE\](.+?)\|(.+?)\[\/SD_IMAGE\]$/s));
@@ -19,6 +21,140 @@
 	// Lightbox state
 	let showLightbox = $state(false);
 
+	// Normalize asterisks per line - ensure balanced pairs
+	function normalizeAsterisks(line: string): string {
+		// Count asterisks (not inside quotes)
+		let inQuote = false;
+		let asteriskCount = 0;
+		for (let i = 0; i < line.length; i++) {
+			if (line[i] === '"' && (i === 0 || line[i-1] !== '\\')) {
+				inQuote = !inQuote;
+			} else if (line[i] === '*' && !inQuote) {
+				asteriskCount++;
+			}
+		}
+
+		// If odd number of asterisks, we need to fix it
+		if (asteriskCount % 2 !== 0) {
+			// Check if line starts or ends with asterisk
+			const startsWithAsterisk = /^\*+/.test(line);
+			const endsWithAsterisk = /\*+$/.test(line);
+
+			if (endsWithAsterisk && !startsWithAsterisk) {
+				// Remove trailing asterisk
+				line = line.replace(/\*+$/, (match) => {
+					return match.length > 1 ? '*'.repeat(match.length - 1) : '';
+				});
+			} else if (startsWithAsterisk && !endsWithAsterisk) {
+				// Add closing asterisk
+				line = line + '*';
+			} else if (startsWithAsterisk && endsWithAsterisk) {
+				// Both ends have asterisks but count is odd - normalize ending
+				line = line.replace(/\*+$/, (match) => {
+					const startMatch = line.match(/^\*+/);
+					const startCount = startMatch ? startMatch[0].length : 0;
+					// Match the start count
+					return '*'.repeat(startCount);
+				});
+			}
+		}
+
+		return line;
+	}
+
+	// Auto-wrap plain text with asterisks
+	// Plain text = text not inside quotes or asterisks
+	function autoWrapPlainText(text: string): string {
+		const lines = text.split('\n');
+		return lines.map(line => {
+			// Skip empty lines
+			if (!line.trim()) return line;
+
+			let result = '';
+			let i = 0;
+			let plainTextStart = -1;
+
+			while (i < line.length) {
+				const char = line[i];
+
+				// Check for quote start
+				if (char === '"') {
+					// Flush any accumulated plain text
+					if (plainTextStart !== -1) {
+						const plainText = line.slice(plainTextStart, i).trim();
+						if (plainText) {
+							result += `*${plainText}* `;
+						}
+						plainTextStart = -1;
+					}
+					// Find matching quote
+					const endQuote = line.indexOf('"', i + 1);
+					if (endQuote !== -1) {
+						result += line.slice(i, endQuote + 1);
+						i = endQuote + 1;
+					} else {
+						result += line.slice(i);
+						break;
+					}
+					continue;
+				}
+
+				// Check for asterisk start
+				if (char === '*') {
+					// Flush any accumulated plain text
+					if (plainTextStart !== -1) {
+						const plainText = line.slice(plainTextStart, i).trim();
+						if (plainText) {
+							result += `*${plainText}* `;
+						}
+						plainTextStart = -1;
+					}
+					// Find matching asterisk(s)
+					// Check for double asterisk
+					if (line[i + 1] === '*') {
+						const endDouble = line.indexOf('**', i + 2);
+						if (endDouble !== -1) {
+							result += line.slice(i, endDouble + 2);
+							i = endDouble + 2;
+						} else {
+							result += line.slice(i);
+							break;
+						}
+					} else {
+						const endSingle = line.indexOf('*', i + 1);
+						if (endSingle !== -1) {
+							result += line.slice(i, endSingle + 1);
+							i = endSingle + 1;
+						} else {
+							result += line.slice(i);
+							break;
+						}
+					}
+					continue;
+				}
+
+				// Start tracking plain text if not already
+				if (plainTextStart === -1 && char !== ' ') {
+					plainTextStart = i;
+				} else if (plainTextStart === -1 && char === ' ') {
+					result += char;
+				}
+
+				i++;
+			}
+
+			// Flush remaining plain text
+			if (plainTextStart !== -1) {
+				const plainText = line.slice(plainTextStart).trim();
+				if (plainText) {
+					result += `*${plainText}*`;
+				}
+			}
+
+			return result;
+		}).join('\n');
+	}
+
 	// Custom renderer for RP-style formatting
 	function renderMessage(text: string): string {
 		// Replace template variables (case-insensitive)
@@ -26,23 +162,114 @@
 			.replace(/\{\{char\}\}/gi, charName)
 			.replace(/\{\{user\}\}/gi, userName);
 
-		// Normalize curly/smart quotes to straight quotes
-		processed = processed
-			.replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '"')  // Various double quotes
-			.replace(/[\u2018\u2019\u201A\u201B\u2032\u2035]/g, "'"); // Various single quotes
+		// Apply text cleanup if enabled
+		if (textCleanupEnabled) {
+			// Normalize curly/smart quotes to straight quotes
+			processed = processed
+				.replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '"')  // Various double quotes
+				.replace(/[\u2018\u2019\u201A\u201B\u2032\u2035]/g, "'") // Various single quotes
+				.replace(/[\u2014]/g, '-')  // Em dash
+				.replace(/[\u2013]/g, '-'); // En dash
 
-		// Step 1: Protect quoted dialogue by replacing with placeholders
-		// Match opening quote, then everything until closing quote (including newlines, asterisks, etc.)
+			// Insert a space where action/dialogue segments abut each other with
+			// no whitespace. Without this, *action*"dialogue"*action* renders as
+			// `action"dialogue"action` because the * markers vanish during styling.
+			//
+			// Only when the characters are genuinely adjacent — a blanket replace
+			// also rewrites `*emphasis*" ` inside dialogue, which shifts the quote
+			// and makes the pairing below span across an action block.
+			processed = processed
+				.replace(/\*"(?=\S)/g, '* "')
+				.replace(/(?<=\S)"\*/g, '" *');
+
+			// Normalize asterisks per line
+			processed = processed.split('\n').map(normalizeAsterisks).join('\n');
+
+			// Auto-wrap plain text with asterisks if enabled
+			if (autoWrapActions) {
+				processed = autoWrapPlainText(processed);
+			}
+		}
+
+		// Step 1: Handle double-asterisk dialogue (e.g., **"text"** or **text**)
+		// Convert to dialogue style instead of bold
+		const boldDialogues: string[] = [];
+
+		// Helper to process asterisks in dialogue content (bold emphasis, not action style)
+		const processAsterisksInDialogue = (content: string): string => {
+			let result = content;
+			let prev = '';
+			while (prev !== result) {
+				prev = result;
+				result = result.replace(/\*([^*]+)\*/g, (m, c) => {
+					return `<span class="rp-dialogue-emphasis">${c.trim()}</span>`;
+				});
+			}
+			return result;
+		};
+
+		// Helper to process asterisks in action content (bold emphasis within italic actions)
+		const processAsterisksInAction = (content: string): string => {
+			let result = content;
+			let prev = '';
+			while (prev !== result) {
+				prev = result;
+				result = result.replace(/\*([^*]+)\*/g, (m, c) => {
+					return `<span class="rp-action-emphasis">${c.trim()}</span>`;
+				});
+			}
+			return result;
+		};
+
+		processed = processed.replace(/\*\*"([^"]+)"\*\*/g, (match, content) => {
+			boldDialogues.push(processAsterisksInDialogue(content));
+			return `%%BOLD_DIALOGUE_${boldDialogues.length - 1}%%`;
+		});
+		// Also handle **text** without quotes as dialogue (non-greedy, allows internal asterisks)
+		processed = processed.replace(/\*\*(.+?)\*\*/g, (match, content) => {
+			boldDialogues.push(processAsterisksInDialogue(content));
+			return `%%BOLD_DIALOGUE_${boldDialogues.length - 1}%%`;
+		});
+
+		// Step 2: Protect regular quoted dialogue by replacing with placeholders
+		// Process asterisks within dialogue content NOW, before markdown parsing
 		const dialogues: string[] = [];
 		processed = processed.replace(/"([^"]*)"/g, (match, content) => {
-			dialogues.push(content);
+			dialogues.push(processAsterisksInDialogue(content));
 			return `%%DIALOGUE_${dialogues.length - 1}%%`;
 		});
 
-		// Step 2: Normalize and process asterisks for actions (outside of dialogue)
-		processed = processed.replace(/\*(\s*)([^*]+?)(\s*)\*/g, (match, leadingSpace, content, trailingSpace) => {
-			return `%%ACTION_START%%${content.trim()}%%ACTION_END%%`;
-		});
+		// Step 3: Process single asterisks for actions (outside of dialogue)
+		// Handle action blocks that may contain inner *emphasis* asterisks
+		// Process line by line to handle full-line action blocks correctly
+		processed = processed.split('\n').map(line => {
+			// Check if line is EXACTLY one action block (starts with *, ends with *, no other * pairs inside)
+			// Use a non-greedy match that ensures there's no closing * followed by space and opening *
+			const fullActionMatch = line.match(/^\*([^*]+(?:\*[^*]+\*[^*]*)*[^*]*)\*$/);
+			// A line is ONE action only if nothing sits between its action blocks.
+			// The old check looked for `* *` (whitespace only), so a line like
+			// `*action* "speech" *action*` slipped through and collapsed into a
+			// single action with the dialogue nested inside — which is what removed
+			// the space after `ya."`. Dialogue is a placeholder by this point, so
+			// splitting on `*` and inspecting the gaps catches speech and plain
+			// text alike, and is far easier to reason about than a regex.
+			// Two separate actions on one line, rather than one action containing
+			// *emphasis*. Whitespace between them (`* *`) was already handled; a
+			// dialogue placeholder between them was not, so a line like
+			// `*action* "speech" *action*` collapsed into a single action with the
+			// speech nested inside — which is what removed the space after `ya."`.
+			const separateActions = /\*\s+\*/.test(line) || /\*[^*]*%%DIALOGUE_\d+%%[^*]*\*/.test(line);
+			if (fullActionMatch && !separateActions) {
+				const content = fullActionMatch[1];
+				// Process any inner asterisks as emphasis
+				const processedContent = processAsterisksInAction(content);
+				return `%%ACTION_START%%${processedContent}%%ACTION_END%%`;
+			}
+			// For inline actions (including multiple on same line), use simple matching
+			return line.replace(/\*([^*]+)\*/g, (match, content) => {
+				return `%%ACTION_START%%${content}%%ACTION_END%%`;
+			});
+		}).join('\n');
 
 		// Configure marked for safe rendering
 		marked.setOptions({
@@ -53,23 +280,25 @@
 		// Parse markdown
 		let html = marked.parse(processed, { async: false }) as string;
 
-		// Step 3: Restore dialogues - process any asterisks inside them too
-		dialogues.forEach((content, i) => {
-			// Process asterisks within dialogue
-			let processedContent = content.replace(/\*(\s*)([^*]+?)(\s*)\*/g, (m, ls, c, ts) => {
-				return `<span class="rp-action">${c.trim()}</span>`;
-			});
-			// Use regex to ensure we find the placeholder even if marked modified surrounding text
-			const placeholder = new RegExp(`%%DIALOGUE_${i}%%`, 'g');
-			html = html.replace(placeholder, `<span class="rp-dialogue">"${processedContent}"</span>`);
+		// Step 4: Restore bold dialogues as dialogue style (asterisks already processed)
+		boldDialogues.forEach((content, i) => {
+			const placeholder = new RegExp(`%%BOLD_DIALOGUE_${i}%%`, 'g');
+			html = html.replace(placeholder, `<span class="rp-dialogue">"${content}"</span>`);
 		});
 
-		// Step 4: Convert action placeholders to styled spans
+		// Step 5: Restore regular dialogues (asterisks already processed)
+		dialogues.forEach((content, i) => {
+			const placeholder = new RegExp(`%%DIALOGUE_${i}%%`, 'g');
+			html = html.replace(placeholder, `<span class="rp-dialogue">"${content}"</span>`);
+		});
+
+		// Step 6: Convert action placeholders to styled spans
 		html = html.replace(/%%ACTION_START%%/g, '<span class="rp-action">');
 		html = html.replace(/%%ACTION_END%%/g, '</span>');
 
-		// Clean up any leftover <em> tags from markdown that weren't caught
+		// Clean up any leftover <em> or <strong> tags from markdown
 		html = html.replace(/<em>([^<]+)<\/em>/g, '<span class="rp-action">$1</span>');
+		html = html.replace(/<strong>([^<]+)<\/strong>/g, '<span class="rp-dialogue">"$1"</span>');
 
 		return html;
 	}
@@ -84,7 +313,7 @@
 		class="sd-image-thumbnail"
 		onclick={() => showLightbox = true}
 	>
-		<img src={imageSrc} alt="Generated image" />
+		<img src={imageSrc} alt="" />
 	</button>
 
 	<!-- Lightbox -->
@@ -101,12 +330,13 @@
 				type="button"
 				class="lightbox-close"
 				onclick={() => showLightbox = false}
+				aria-label="Close image"
 			>
 				<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
 				</svg>
 			</button>
-			<img src={imageSrc} alt="Generated image full size" class="lightbox-image" />
+			<img src={imageSrc} alt="" class="lightbox-image" />
 			<p class="lightbox-prompt">{imagePrompt}</p>
 		</div>
 	{/if}
@@ -137,6 +367,19 @@
 	.chat-message :global(.rp-dialogue) {
 		color: var(--accent-hover);
 	}
+
+	.chat-message :global(.rp-dialogue-emphasis) {
+		color: var(--accent-hover);
+		font-weight: 600;
+	}
+
+	.chat-message :global(.rp-action-emphasis) {
+		color: var(--text-secondary);
+		font-weight: 600;
+		font-style: italic;
+	}
+
+
 
 	.chat-message :global(strong) {
 		font-weight: 700;

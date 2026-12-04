@@ -33,6 +33,8 @@
 	let error = $state<string | null>(null);
 	let chatLayout = $state<'bubbles' | 'discord'>('bubbles');
 	let avatarStyle = $state<'circle' | 'rounded'>('circle');
+	let textCleanupEnabled = $state(true);
+	let autoWrapActions = $state(false);
 	let userAvatar = $state<string | null>(null);
 	let userName = $state<string | null>(null);
 	let chatMessages: ChatMessages;
@@ -71,6 +73,8 @@
 				const result = await response.json();
 				chatLayout = result.chatLayout || 'bubbles';
 				avatarStyle = result.avatarStyle || 'circle';
+				textCleanupEnabled = result.textCleanupEnabled ?? true;
+				autoWrapActions = result.autoWrapActions ?? false;
 				userAvatar = result.userAvatar || null;
 				userName = result.userName || null;
 			}
@@ -320,6 +324,8 @@
 				{userAvatar}
 				{chatLayout}
 				{avatarStyle}
+				{textCleanupEnabled}
+				{autoWrapActions}
 				onSwipe={swipeMessage}
 				onSaveEdit={saveMessageEdit}
 				onDelete={deleteMessageAndBelow}

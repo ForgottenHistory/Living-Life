@@ -41,6 +41,8 @@
 	let isTyping = $state(false);
 	let chatLayout = $state<'bubbles' | 'discord'>('bubbles');
 	let avatarStyle = $state<'circle' | 'rounded'>('circle');
+	let textCleanupEnabled = $state(true);
+	let autoWrapActions = $state(false);
 	let userAvatar = $state<string | null>(null);
 	let userName = $state<string | null>(null);
 
@@ -107,9 +109,18 @@
 		window.addEventListener('keydown', handleKeydown);
 
 		// Listen for settings updates from the general settings page
-		const handleSettingsUpdate = (e: CustomEvent<{ chatLayout: 'bubbles' | 'discord'; avatarStyle: 'circle' | 'rounded' }>) => {
+		const handleSettingsUpdate = (
+			e: CustomEvent<{
+				chatLayout: 'bubbles' | 'discord';
+				avatarStyle: 'circle' | 'rounded';
+				textCleanupEnabled?: boolean;
+				autoWrapActions?: boolean;
+			}>
+		) => {
 			chatLayout = e.detail.chatLayout;
 			if (e.detail.avatarStyle) avatarStyle = e.detail.avatarStyle;
+			if (e.detail.textCleanupEnabled !== undefined) textCleanupEnabled = e.detail.textCleanupEnabled;
+			if (e.detail.autoWrapActions !== undefined) autoWrapActions = e.detail.autoWrapActions;
 		};
 		window.addEventListener('settingsUpdated', handleSettingsUpdate as EventListener);
 
@@ -152,6 +163,8 @@
 				const result = await response.json();
 				chatLayout = result.chatLayout || 'bubbles';
 				avatarStyle = result.avatarStyle || 'circle';
+				textCleanupEnabled = result.textCleanupEnabled ?? true;
+				autoWrapActions = result.autoWrapActions ?? false;
 				userAvatar = result.userAvatar || null;
 				userName = result.userName || null;
 			}
@@ -724,6 +737,8 @@
 				{userAvatar}
 				{chatLayout}
 				{avatarStyle}
+				{textCleanupEnabled}
+				{autoWrapActions}
 				onSwipe={swipeMessage}
 				onSaveEdit={saveMessageEdit}
 				onDelete={deleteMessageAndBelow}

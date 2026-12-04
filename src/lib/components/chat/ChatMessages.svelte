@@ -14,13 +14,15 @@
 		userAvatar?: string | null;
 		chatLayout?: 'bubbles' | 'discord';
 		avatarStyle?: 'circle' | 'rounded';
+		textCleanupEnabled?: boolean;
+		autoWrapActions?: boolean;
 		onSwipe: (messageId: number, direction: 'left' | 'right') => void;
 		onSaveEdit: (messageId: number, index: number, content: string) => void;
 		onDelete: (messageId: number, index: number) => void;
 		onBranch?: (messageId: number) => void;
 	}
 
-	let { messages, loading, isTyping, generating, charName, userName, charAvatar, userAvatar, chatLayout = 'bubbles', avatarStyle = 'circle', onSwipe, onSaveEdit, onDelete, onBranch }: Props = $props();
+	let { messages, loading, isTyping, generating, charName, userName, charAvatar, userAvatar, chatLayout = 'bubbles', avatarStyle = 'circle', textCleanupEnabled = true, autoWrapActions = false, onSwipe, onSaveEdit, onDelete, onBranch }: Props = $props();
 
 	let container: HTMLDivElement | undefined = $state();
 
@@ -52,6 +54,8 @@
 			{#each messages as message, index (message.id)}
 				{#if chatLayout === 'discord'}
 					<MessageRow
+						{textCleanupEnabled}
+						{autoWrapActions}
 						{message}
 						{index}
 						isLast={index === messages.length - 1}
@@ -68,6 +72,8 @@
 					/>
 				{:else}
 					<MessageBubble
+						{textCleanupEnabled}
+						{autoWrapActions}
 						{message}
 						{index}
 						isLast={index === messages.length - 1}

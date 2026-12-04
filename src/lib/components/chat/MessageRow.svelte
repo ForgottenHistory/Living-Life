@@ -13,6 +13,8 @@
 		charAvatar: string | null | undefined;
 		userAvatar: string | null | undefined;
 		avatarStyle?: 'circle' | 'rounded';
+		textCleanupEnabled?: boolean;
+		autoWrapActions?: boolean;
 		generating: boolean;
 		onSwipe: (direction: 'left' | 'right') => void;
 		onSaveEdit: (content: string) => void;
@@ -20,7 +22,7 @@
 		onBranch?: () => void;
 	}
 
-	let { message, index, isLast, charName, userName, charAvatar, userAvatar, avatarStyle = 'circle', generating, onSwipe, onSaveEdit, onDelete, onBranch }: Props = $props();
+	let { message, index, isLast, charName, userName, charAvatar, userAvatar, avatarStyle = 'circle', textCleanupEnabled = true, autoWrapActions = false, generating, onSwipe, onSaveEdit, onDelete, onBranch }: Props = $props();
 
 	// Reasoning modal state
 	let showReasoningModal = $state(false);
@@ -193,6 +195,8 @@
 		{:else}
 			<div class="text-[var(--text-primary)]">
 				<ChatMessage
+					{textCleanupEnabled}
+					{autoWrapActions}
 					content={message.content}
 					role={message.role as 'user' | 'assistant'}
 					{charName}
