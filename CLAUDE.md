@@ -279,6 +279,14 @@ Ported from Tenants' scene flow, on the template's chat engine.
   every message and passed to `generateChatCompletion(…, scenarioOverride)`,
   replacing the card's own scenario. Regenerate/swipe endpoints pass
   `conversation.scenario` too.
+- **First meetings are between strangers.** Cards are often written as if the
+  player were already a friend or partner, and the chat prompt names the
+  player. So when `encounterService.hasMet()` finds no earlier encounter with
+  them in this life, `buildScenario` adds a line: first meeting, strangers,
+  they don't know your name unless you say it, and their background's history
+  with you doesn't apply. Both intro prompts have a matching rule (no
+  recognition; a stranger comes over for an ordinary reason). Later
+  encounters drop the line and rely on memory.
 - **Narration in the history** appears in the transcript as `Narrator: …`
   (see Chat prompts).
 - **Time:** each message you send moves the clock `CHAT_MINUTES` (random 1–2)

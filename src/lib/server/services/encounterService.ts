@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, conversations, games, users } from '../db/schema';
 import type { Game } from '../db/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, lt } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { memoryService } from './memoryService';
 import { getLocation } from '$lib/game/city';
@@ -108,12 +108,27 @@ class EncounterService {
 			.limit(1);
 		if (!user?.anonymous) return false;
 
+		return !(await this.hasMet(game.id, characterId));
+	}
+
+	/**
+	 * Whether you've engaged them before in this life: any encounter conversation
+	 * with them in this game. Pass `beforeConversationId` to ask about the time
+	 * before that encounter, so the current one doesn't count as having met.
+	 */
+	async hasMet(gameId: number, characterId: number, beforeConversationId?: number): Promise<boolean> {
 		const [met] = await db
 			.select({ id: conversations.id })
 			.from(conversations)
-			.where(and(eq(conversations.gameId, game.id), eq(conversations.characterId, characterId)))
+			.where(
+				and(
+					eq(conversations.gameId, gameId),
+					eq(conversations.characterId, characterId),
+					beforeConversationId !== undefined ? lt(conversations.id, beforeConversationId) : undefined
+				)
+			)
 			.limit(1);
-		return !met;
+		return !!met;
 	}
 
 	/** Walk on by. Takes no time. */

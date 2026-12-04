@@ -5,7 +5,7 @@ import { characters, conversations, games, messages } from '../db/schema';
 import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, eq } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
-import { NO_ENCOUNTER } from './encounterService';
+import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { personaService } from './personaService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
@@ -71,6 +71,19 @@ class SceneService {
 				place.description
 			].join(' ')
 		];
+
+		// Cards are often written as if {{user}} were already a friend, partner or
+		// colleague, and the chat prompt names the player outright. The first
+		// encounter in a life has to override all of that: they've never met.
+		if (!(await encounterService.hasMet(game.id, character.id, conversationId))) {
+			lines.push(
+				'',
+				`This is the first time ${character.name} and ${userName} have met: they are strangers. ` +
+					`${character.name} doesn't know ${userName}, and doesn't know their name unless ${userName} says it. ` +
+					`Anything in ${character.name}'s own background that describes a history or relationship with ` +
+					`${userName} does not apply here.`
+			);
+		}
 
 		const recall = await memoryService.recallFor(game.id, character.id, userId, conversationId);
 		if (recall.length > 0) {
