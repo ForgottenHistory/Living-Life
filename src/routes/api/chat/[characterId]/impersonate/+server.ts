@@ -3,10 +3,11 @@ import { db } from '$lib/server/db';
 import { conversations, messages, characters, llmSettings } from '$lib/server/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { generateImpersonation } from '$lib/server/llm';
+import { isImpersonateStyle } from '$lib/types/chat';
 
 // POST - Generate a message as the user (impersonation)
 // Returns the generated text for the user to review before sending
-export const POST: RequestHandler = async ({ params, cookies }) => {
+export const POST: RequestHandler = async ({ params, cookies, request }) => {
 	const userId = cookies.get('userId');
 	if (!userId) {
 		return json({ error: 'Not authenticated' }, { status: 401 });
@@ -15,6 +16,12 @@ export const POST: RequestHandler = async ({ params, cookies }) => {
 	const characterId = parseInt(params.characterId);
 	if (isNaN(characterId)) {
 		return json({ error: 'Invalid character ID' }, { status: 400 });
+	}
+
+	const body = await request.json().catch(() => ({}));
+	const style = body?.style ?? 'impersonate';
+	if (!isImpersonateStyle(style)) {
+		return json({ error: 'Invalid impersonation style' }, { status: 400 });
 	}
 
 	try {
@@ -69,7 +76,9 @@ export const POST: RequestHandler = async ({ params, cookies }) => {
 		const impersonatedMessage = await generateImpersonation(
 			conversationHistory,
 			character,
-			settings
+			settings,
+			style,
+			conversation.scenario
 		);
 
 		// Return the generated text for the user to review

@@ -1,0 +1,20 @@
+{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a SERIOUS tone. Be direct, thoughtful, and measured. Avoid jokes or playful language. Focus on the matter at hand with sincerity and gravity.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: 

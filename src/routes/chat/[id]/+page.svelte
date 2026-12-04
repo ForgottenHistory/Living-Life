@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ImpersonateStyle } from '$lib/types/chat';
 	import type { PageData } from './$types';
 	import type { Character, Message } from '$lib/server/db/schema';
 	import MainLayout from '$lib/components/MainLayout.svelte';
@@ -324,13 +325,15 @@
 		}
 	}
 
-	async function impersonate() {
+	async function impersonate(style: ImpersonateStyle) {
 		if (sending || impersonating) return;
 		impersonating = true;
 
 		try {
 			const response = await fetch(`/api/chat/${data.characterId}/impersonate`, {
-				method: 'POST'
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ style })
 			});
 
 			if (response.ok) {

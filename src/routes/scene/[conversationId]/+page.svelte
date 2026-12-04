@@ -6,6 +6,7 @@
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import ChatMessages from '$lib/components/chat/ChatMessages.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
+	import type { ImpersonateStyle } from '$lib/types/chat';
 	import { timeLabel, weekdayLabel } from '$lib/game/clock';
 	import {
 		initSocket,
@@ -27,6 +28,8 @@
 
 	let character = $derived(data.character);
 	let sending = $state(false);
+	let impersonating = $state(false);
+	let chatInput: ChatInput | undefined = $state();
 	let regenerating = $state(false);
 	let leaving = $state(false);
 	let isTyping = $state(false);
@@ -106,6 +109,31 @@
 			error = 'Failed to send message';
 		} finally {
 			sending = false;
+		}
+	}
+
+	// Your next line, written for you in a tone. Goes into the input for review;
+	// never sent, and takes no time.
+	async function impersonate(style: ImpersonateStyle) {
+		if (sending || impersonating) return;
+		impersonating = true;
+		error = null;
+		try {
+			const response = await fetch(`/api/scenes/${data.conversationId}/impersonate`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ style })
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to impersonate';
+				return;
+			}
+			chatInput?.setInput(result.content);
+		} catch {
+			error = 'Failed to impersonate';
+		} finally {
+			impersonating = false;
 		}
 	}
 
@@ -334,12 +362,14 @@
 
 		{#if data.isLive}
 			<ChatInput
-				disabled={sending || regenerating || leaving}
+				bind:this={chatInput}
+				disabled={sending || regenerating || leaving || impersonating}
 				{hasAssistantMessages}
-				impersonating={false}
+				{impersonating}
 				generatingImage={false}
 				onSend={sendMessage}
 				onRegenerate={regenerateLastMessage}
+				onImpersonate={impersonate}
 			/>
 		{/if}
 	</div>

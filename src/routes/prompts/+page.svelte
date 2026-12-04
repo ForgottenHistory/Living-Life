@@ -8,7 +8,7 @@
 	let { data }: { data: PageData } = $props();
 
 	// Tab state
-	type PromptsTab = 'chat' | 'decision' | 'content' | 'image';
+	type PromptsTab = 'chat' | 'impersonate' | 'decision' | 'content' | 'image';
 	let activeTab = $state<PromptsTab>('chat');
 
 	let prompts = $state<Record<string, Record<string, string>>>({});
@@ -25,6 +25,7 @@
 
 	const tabs = [
 		{ id: 'chat' as const, label: 'Chat', description: 'Prompts for character conversations' },
+		{ id: 'impersonate' as const, label: 'Impersonate', description: 'Prompts for AI-generated user messages in different tones' },
 		{ id: 'decision' as const, label: 'Decision', description: 'Prompts for decision-making before sending content' },
 		{ id: 'content' as const, label: 'Content', description: 'Prompts for content creation and generation' },
 		{ id: 'image' as const, label: 'Image', description: 'Prompts for image generation' }
@@ -302,6 +303,80 @@ Follow your own wants, not just theirs.
 - Saying no makes you real and interesting, not boring.`
 			}
 		},
+		impersonate: {
+			serious: {
+				title: 'Serious Tone',
+				description: 'Impersonation prompt for serious, measured responses',
+				default: `{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a SERIOUS tone. Be direct, thoughtful, and measured. Avoid jokes or playful language. Focus on the matter at hand with sincerity and gravity.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: `
+			},
+			sarcastic: {
+				title: 'Sarcastic Tone',
+				description: 'Impersonation prompt for witty, ironic responses',
+				default: `{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a SARCASTIC tone. Use dry wit, irony, and subtle mockery. Be clever and sharp-tongued while still engaging with the conversation.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: `
+			},
+			flirty: {
+				title: 'Flirty Tone',
+				description: 'Impersonation prompt for playful, charming responses',
+				default: `{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a FLIRTY tone. Be playful, charming, and subtly suggestive. Use teasing language, compliments, and show romantic interest in {{char}}.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: `
+			}
+		},
 		decision: {
 			system: {
 				title: 'Decision Engine Prompt',
@@ -484,6 +559,15 @@ Output ONLY comma-separated tags, no explanations.`
 			{ name: '{{history}}', description: 'Conversation history' },
 			{ name: '{{writing_style}}', description: 'Global writing style guide' },
 			{ name: '{{#if name}}…{{/if}}', description: 'Kept only when the variable is filled' }
+		],
+		impersonate: [
+			{ name: '{{char}}', description: 'Character name' },
+			{ name: '{{user}}', description: 'Your display name' },
+			{ name: '{{user_description}}', description: 'Your persona or profile bio' },
+			{ name: '{{description}}', description: 'Character description' },
+			{ name: '{{scenario}}', description: 'Scenario (in encounters: the place, time and memories)' },
+			{ name: '{{history}}', description: 'Conversation history' },
+			{ name: '{{writing_style}}', description: 'Global writing style guide' }
 		],
 		decision: [],
 		content: [

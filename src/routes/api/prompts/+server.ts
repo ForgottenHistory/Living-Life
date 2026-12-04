@@ -264,6 +264,68 @@ Follow your own wants, not just theirs.
 - Not in the mood? "not feeling it right now."
 - Saying no makes you real and interesting, not boring.`
 	},
+	impersonate: {
+		serious: `{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a SERIOUS tone. Be direct, thoughtful, and measured. Avoid jokes or playful language. Focus on the matter at hand with sincerity and gravity.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: `,
+		sarcastic: `{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a SARCASTIC tone. Use dry wit, irony, and subtle mockery. Be clever and sharp-tongued while still engaging with the conversation.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: `,
+		flirty: `{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a FLIRTY tone. Be playful, charming, and subtly suggestive. Use teasing language, compliments, and show romantic interest in {{char}}.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: `
+	},
 	decision: {
 		system: `You are a decision engine that analyzes roleplay conversations to determine if the character should send an image.
 

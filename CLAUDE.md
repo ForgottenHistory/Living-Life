@@ -147,6 +147,7 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/games/[gameId]/encounter/dismiss`,
 `POST /api/games/[gameId]/encounter/engage` (→ `{ conversationId }`),
 `POST /api/scenes/[conversationId]/send` (`{ message }`),
+`POST /api/scenes/[conversationId]/impersonate` (`{ style }`),
 `POST /api/scenes/[conversationId]/leave`. Page: `/scene/[conversationId]`.
 
 ### The City (`src/lib/game/city.ts`)
@@ -301,7 +302,15 @@ Ported from Tenants' scene flow, on the template's chat engine.
   when unsaved), not a raw select like the template's send endpoint. A failed
   reply is a 502 naming the reason; your line stays, as in the library chat.
 - `ChatInput`'s `onGenerate`, `onImpersonate`, `onGenerateImage` are optional;
-  their buttons hide when absent. Scenes don't have impersonate or images yet.
+  their buttons hide when absent. Scenes don't have images yet.
+- **Impersonate** (ported from Tenants): the person button opens Serious /
+  Sarcastic / Flirty / Impersonate (`ImpersonateStyle`, `$lib/types/chat.ts`).
+  Plain Impersonate uses `chat_impersonate`; the tones use
+  `impersonate_<style>.txt` (Prompts page → Impersonate tab; Tenants' text minus
+  `{{world}}`). The line fills the input for review: never sent, and it takes
+  no time. In encounters it's `POST /api/scenes/[conversationId]/impersonate`
+  (`{ style }`, 409 once the scene has ended) with the encounter's scenario, so
+  it knows the place, time and memories. Library chat passes its style too.
 - **The template's default model (`anthropic/claude-3.5-sonnet`) is retired on
   OpenRouter** — pick models in Settings (Chat and Content) before chatting.
 

@@ -10,7 +10,8 @@ import { personaService } from './personaService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { llmSettingsService } from './llmSettingsService';
 import { callLlm } from './llmCallService';
-import { generateChatCompletion } from '../llm';
+import { generateChatCompletion, generateImpersonation } from '../llm';
+import type { ImpersonateStyle } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { addMinutes, CHAT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation } from '$lib/game/city';
@@ -309,6 +310,27 @@ class SceneService {
 		emitMessage(conversationId, assistantMessage);
 
 		return { messages: await this.getMessages(conversationId), game: updatedGame };
+	}
+
+	/**
+	 * Write your next line for you, in a tone. Takes no time and sends nothing:
+	 * the text goes into the input for you to edit or discard. Uses the
+	 * encounter's scenario, so it knows the place, the time and what you remember.
+	 */
+	async impersonate(conversationId: number, userId: number, style: ImpersonateStyle): Promise<string | null> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		const settings = await llmSettingsService.getUserSettings(userId);
+		const history = await this.getMessages(conversationId);
+		try {
+			return await generateImpersonation(history, scene.character, settings, style, scene.conversation.scenario);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			throw new GameActionError(`Couldn't write your line: ${reason}`, 502);
+		}
 	}
 
 	/** Walk away. Ends the encounter; takes no time. */

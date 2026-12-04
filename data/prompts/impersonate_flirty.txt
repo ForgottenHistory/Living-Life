@@ -1,0 +1,20 @@
+{{writing_style}}
+
+Write the next message as {{user}} in this roleplay chat with {{char}}.
+
+{{description}}
+
+{{#if user_description}}You are writing as {{user}}:
+{{user_description}}
+
+{{/if}}Situation:
+{{scenario}}
+
+Conversation so far:
+{{history}}
+
+Write {{user}}'s response in a FLIRTY tone. Be playful, charming, and subtly suggestive. Use teasing language, compliments, and show romantic interest in {{char}}.
+
+Write 2-6 sentences. Stay in character as {{user}}.
+
+{{user}}: 

@@ -5,6 +5,7 @@ import { lorebookService } from './services/lorebookService';
 import { logger } from './utils/logger';
 import type { Message, Character, LlmSettings } from './db/schema';
 import { readPrompt } from './prompts';
+import type { ImpersonateStyle } from '$lib/types/chat';
 
 /**
  * Fallbacks for when the prompt files are missing. The real prompts live in
@@ -276,12 +277,17 @@ export async function generateChatCompletion(
  * @param conversationHistory - Array of previous messages in the conversation
  * @param character - Character card data
  * @param settings - User's LLM settings
+ * @param style - Tone: 'impersonate' uses chat_impersonate, the others impersonate_<style> (Tenants)
+ * @param scenarioOverride - The conversation's own scenario (an encounter's place,
+ *   time and memories), used instead of the card's
  * @returns Generated user message content
  */
 export async function generateImpersonation(
 	conversationHistory: Message[],
 	character: Character,
-	settings: LlmSettings
+	settings: LlmSettings,
+	style: ImpersonateStyle = 'impersonate',
+	scenarioOverride?: string | null
 ): Promise<string> {
 	// Parse character card data
 	let characterData: any = {};
@@ -300,7 +306,10 @@ export async function generateImpersonation(
 	const userInfo = await personaService.getActiveUserInfo(settings.userId);
 	const userName = userInfo.name;
 
-	const basePrompt = await readPromptFile(IMPERSONATE_PROMPT_KEY, DEFAULT_IMPERSONATE_PROMPT);
+	const basePrompt = await readPromptFile(
+		style === 'impersonate' ? IMPERSONATE_PROMPT_KEY : `impersonate_${style}`,
+		DEFAULT_IMPERSONATE_PROMPT
+	);
 
 	let impersonatePrompt = buildPrompt(
 		basePrompt,
@@ -310,7 +319,7 @@ export async function generateImpersonation(
 			// Impersonation writes AS the player, so who they are matters most here
 			user_description: userInfo.description || '',
 			personality: characterData.personality || '',
-			scenario: characterData.scenario || '',
+			scenario: scenarioOverride || characterData.scenario || '',
 			// The profile saves edits to the description column, so it wins over the card
 			description: character.description || characterData.description || '',
 			writing_style: await readPromptFile(WRITING_STYLE_KEY, '')
@@ -342,8 +351,9 @@ export async function generateImpersonation(
 		userName
 	);
 
-	logger.info(`Generating impersonation`, {
+	logger.info(`Generating impersonation (${style})`, {
 		character: character.name,
+		style,
 		user: userName,
 		model: settings.model,
 		messageCount: formattedMessages.length
