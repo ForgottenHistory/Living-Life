@@ -10,10 +10,24 @@ import { getLocation } from '$lib/game/city';
  */
 export const ENCOUNTER_CHANCE = 0.33;
 
+/** Of those encounters, the share where they come over to you rather than you to them. */
+export const CHARACTER_APPROACH_CHANCE = 0.5;
+
+export type EncounterApproach = 'player' | 'character';
+
+/** The encounter columns, all cleared: what every clock-moving action that doesn't roll sets. */
+export const NO_ENCOUNTER = {
+	encounterCharacterId: null,
+	encounterApproach: null,
+	encounterConversationId: null
+} as const;
+
 export interface Encounter {
 	characterId: number;
 	name: string;
 	image: string | null;
+	/** 'player': you spot them. 'character': they come over to you. */
+	approach: EncounterApproach;
 }
 
 /**
@@ -26,24 +40,34 @@ export interface Encounter {
  */
 class EncounterService {
 	/**
-	 * Roll for an encounter at a location. Returns a character id or null.
-	 * Never rolls at private places, and needs someone in the library.
+	 * Roll for an encounter at a location: the encounter columns to set, either
+	 * someone (and who made the move) or nobody. Never rolls at private places,
+	 * and needs someone in the library.
 	 */
-	async roll(userId: number, locationId: string): Promise<number | null> {
-		if (!getLocation(locationId).isPublic) return null;
-		if (Math.random() >= ENCOUNTER_CHANCE) return null;
+	async roll(userId: number, locationId: string) {
+		if (!getLocation(locationId).isPublic) return NO_ENCOUNTER;
+		if (Math.random() >= ENCOUNTER_CHANCE) return NO_ENCOUNTER;
 
 		const pool = await db
 			.select({ id: characters.id })
 			.from(characters)
 			.where(eq(characters.userId, userId));
-		if (pool.length === 0) return null;
+		if (pool.length === 0) return NO_ENCOUNTER;
 
-		return pool[Math.floor(Math.random() * pool.length)].id;
+		const approach: EncounterApproach = Math.random() < CHARACTER_APPROACH_CHANCE ? 'character' : 'player';
+		return {
+			encounterCharacterId: pool[Math.floor(Math.random() * pool.length)].id,
+			encounterApproach: approach,
+			encounterConversationId: null
+		};
 	}
 
 	/** Who you've run into right now, if anyone. */
-	async getCurrent(encounterCharacterId: number | null, userId: number): Promise<Encounter | null> {
+	async getCurrent(
+		encounterCharacterId: number | null,
+		userId: number,
+		approach: EncounterApproach | null = 'player'
+	): Promise<Encounter | null> {
 		if (encounterCharacterId === null) return null;
 		const [character] = await db
 			.select({
@@ -59,7 +83,8 @@ class EncounterService {
 		return {
 			characterId: character.id,
 			name: character.name,
-			image: character.imageData || character.thumbnailData
+			image: character.imageData || character.thumbnailData,
+			approach: approach ?? 'player'
 		};
 	}
 
@@ -77,7 +102,7 @@ class EncounterService {
 
 		const [updated] = await db
 			.update(games)
-			.set({ encounterCharacterId: null, encounterConversationId: null, updatedAt: new Date() })
+			.set({ ...NO_ENCOUNTER, updatedAt: new Date() })
 			.where(eq(games.id, gameId))
 			.returning();
 		return updated;

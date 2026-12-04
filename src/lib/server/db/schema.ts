@@ -308,6 +308,9 @@ export const games = sqliteTable('games', {
 	encounterCharacterId: integer('encounter_character_id').references(() => characters.id, {
 		onDelete: 'set null'
 	}),
+	// Who made the move: 'player' (you spot them) or 'character' (they come over
+	// to you). Rolled with the encounter, so a reload can't change it.
+	encounterApproach: text('encounter_approach').$type<'player' | 'character'>(),
 	// The conversation with them, once you've chosen to engage. Cleared together
 	// with the encounter — leaving, or anything that moves the clock, ends it.
 	encounterConversationId: integer('encounter_conversation_id').references(

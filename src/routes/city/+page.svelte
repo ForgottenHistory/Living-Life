@@ -284,10 +284,12 @@
 						{/if}
 						<div class="flex-1 min-w-0">
 							<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">
-								You run into someone
+								{encounter.approach === 'character' ? 'Someone comes over' : 'You run into someone'}
 							</p>
 							<p class="text-lg font-semibold text-[var(--text-primary)] mt-1 truncate">
-								{encounter.name} is here.
+								{encounter.approach === 'character'
+									? `${encounter.name} comes over to you.`
+									: `${encounter.name} is here.`}
 							</p>
 						</div>
 						<div class="flex items-center gap-2 flex-shrink-0">

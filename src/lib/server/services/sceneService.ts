@@ -5,6 +5,7 @@ import { characters, conversations, games, messages } from '../db/schema';
 import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, eq } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
+import { NO_ENCOUNTER } from './encounterService';
 import { personaService } from './personaService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { llmSettingsService } from './llmSettingsService';
@@ -14,7 +15,9 @@ import { emitMessage, emitTyping } from '../socket';
 import { addMinutes, CHAT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation } from '$lib/game/city';
 
+// You spot them / they come over to you
 const INTRO_PROMPT_FILE = path.join(process.cwd(), 'data', 'prompts', 'encounter_intro.txt');
+const APPROACH_INTRO_PROMPT_FILE = path.join(process.cwd(), 'data', 'prompts', 'encounter_approach_intro.txt');
 
 export interface Scene {
 	conversation: Conversation;
@@ -132,10 +135,13 @@ class SceneService {
 			.set({ encounterConversationId: conversation.id, updatedAt: new Date() })
 			.where(eq(games.id, game.id));
 
-		// The narrator sets the scene; then the player speaks first. If narration
-		// fails the scene still opens — it just starts without an introduction.
+		const theyApproach = game.encounterApproach === 'character';
+
+		// The narrator sets the scene. If you spotted them, you speak first; if they
+		// came over to you, they do. If narration fails the scene still opens — it
+		// just starts without an introduction.
 		try {
-			const intro = await this.narrateIntro(userId, character, userInfo, scenario);
+			const intro = await this.narrateIntro(userId, character, userInfo, scenario, theyApproach);
 			if (intro) {
 				await db.insert(messages).values({
 					conversationId: conversation.id,
@@ -148,6 +154,26 @@ class SceneService {
 			console.error('Failed to narrate encounter intro:', error);
 		}
 
+		// They came over to you, so they open. Takes no time — like the intro, it's
+		// part of how the scene starts. If it fails, you simply speak first.
+		if (theyApproach) {
+			try {
+				const settings = await llmSettingsService.getUserSettings(userId);
+				const history = await this.getMessages(conversation.id);
+				const opener = await generateChatCompletion(history, character, settings, 'chat', scenario);
+				await db.insert(messages).values({
+					conversationId: conversation.id,
+					role: 'assistant',
+					content: opener.content,
+					senderName: character.name,
+					senderAvatar: character.thumbnailData || character.imageData,
+					reasoning: opener.reasoning
+				});
+			} catch (error) {
+				console.error(`Failed to write ${character.name}'s opening line:`, error);
+			}
+		}
+
 		return conversation.id;
 	}
 
@@ -155,10 +181,11 @@ class SceneService {
 		userId: number,
 		character: Character,
 		userInfo: { name: string; description: string | null },
-		scenario: string
+		scenario: string,
+		theyApproach: boolean
 	): Promise<string> {
 		const card = cardData(character);
-		const template = await fs.readFile(INTRO_PROMPT_FILE, 'utf-8');
+		const template = await fs.readFile(theyApproach ? APPROACH_INTRO_PROMPT_FILE : INTRO_PROMPT_FILE, 'utf-8');
 		const prompt = template
 			.replace(/\{\{scenario\}\}/g, scenario)
 			.replace(/\{\{description\}\}/g, character.description || card.description || '')
@@ -257,7 +284,7 @@ class SceneService {
 
 		const [updated] = await db
 			.update(games)
-			.set({ encounterCharacterId: null, encounterConversationId: null, updatedAt: new Date() })
+			.set({ ...NO_ENCOUNTER, updatedAt: new Date() })
 			.where(eq(games.id, scene.game.id))
 			.returning();
 		return updated;

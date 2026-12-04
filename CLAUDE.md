@@ -122,7 +122,8 @@ the home.
 ### Lives (`games` table)
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
-`encounterCharacterId` (who you've run into, if anyone),
+`encounterCharacterId` (who you've run into, if anyone), `encounterApproach`
+('player' | 'character', who made the move),
 `encounterConversationId` (the live chat with them, once engaged), `day`,
 `hour` (0-23), `minute` (0-59),
 `money`, `isActive`. **One active game per user** — `createGame()` and
@@ -227,6 +228,18 @@ no time. Nothing may open a conversation without the player choosing it.
 - **An encounter belongs to a moment.** Every action that moves the clock
   clears it (they've moved on) — travel/wait/work then roll a fresh one; sleep
   and job applications just clear. Quit (no time) leaves it.
+- **Two kinds, 50/50** (`CHARACTER_APPROACH_CHANCE`), rolled with who it is
+  and stored in `games.encounterApproach`:
+  - **You spot them** (`'player'`): card "Mara is here."; the narrator
+    (`encounter_intro.txt`) sets the scene and you speak first.
+  - **They come over** (`'character'`): card "Mara comes over to you."; the
+    narrator (`encounter_approach_intro.txt`) describes them coming over, then
+    the character opens with a normal chat reply. **The opener takes no time**,
+    like the intro; if it fails, you speak first.
+  Either way it's optional: Engage and Ignore are the same. A null approach
+  (encounters from before it existed) reads as `'player'`. `NO_ENCOUNTER` in
+  `encounterService` is the all-cleared set of columns; `roll()` returns the
+  columns to set.
 - **Stored, not derived** (`games.encounterCharacterId`), so reloading the page
   can't re-roll it. `ON DELETE SET NULL` to `characters` clears it if the
   character is deleted.

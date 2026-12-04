@@ -18,7 +18,7 @@ import {
 	isOpenAt
 } from '$lib/game/city';
 import { GameActionError } from './gameActionError';
-import { encounterService } from './encounterService';
+import { encounterService, NO_ENCOUNTER } from './encounterService';
 
 // Re-exported so endpoints keep importing it from here.
 export { GameActionError };
@@ -152,8 +152,7 @@ class GameService {
 				day: arrival.day,
 				hour: arrival.hour,
 				// Arriving somewhere public may turn up someone.
-				encounterCharacterId: await encounterService.roll(userId, locationId),
-				encounterConversationId: null,
+				...(await encounterService.roll(userId, locationId)),
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
@@ -173,8 +172,7 @@ class GameService {
 				day: next.day,
 				hour: next.hour,
 				// Whoever was here has moved on; spending time may bring someone new.
-				encounterCharacterId: await encounterService.roll(userId, game.locationId),
-				encounterConversationId: null,
+				...(await encounterService.roll(userId, game.locationId)),
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
@@ -208,8 +206,7 @@ class GameService {
 				day: next.day,
 				hour: next.hour,
 				minute: next.minute,
-				encounterCharacterId: null,
-				encounterConversationId: null,
+				...NO_ENCOUNTER,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))

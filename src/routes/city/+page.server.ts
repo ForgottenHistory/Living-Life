@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		throw redirect(303, '/');
 	}
 
-	const encounter = await encounterService.getCurrent(game.encounterCharacterId, user.id);
+	const encounter = await encounterService.getCurrent(game.encounterCharacterId, user.id, game.encounterApproach);
 
 	return { user, game, encounter };
 };

@@ -3,7 +3,7 @@ import { games } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { gameService, GameActionError } from './gameService';
-import { encounterService } from './encounterService';
+import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { addHours, addMinutes, hourLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, isOpenAt } from '$lib/game/city';
 import {
@@ -65,8 +65,7 @@ class EmploymentService {
 				jobId: job.id,
 				day: next.day,
 				hour: next.hour,
-				encounterCharacterId: null,
-				encounterConversationId: null,
+				...NO_ENCOUNTER,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
@@ -127,8 +126,7 @@ class EmploymentService {
 				minute: next.minute,
 				money: Math.round((game.money + earned) * 100) / 100,
 				// The end of a shift may find someone at your workplace.
-				encounterCharacterId: await encounterService.roll(userId, job.locationId),
-				encounterConversationId: null,
+				...(await encounterService.roll(userId, job.locationId)),
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
