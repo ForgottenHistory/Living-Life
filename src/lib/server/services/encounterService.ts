@@ -2,6 +2,7 @@ import { db } from '../db';
 import { characters, games } from '../db/schema';
 import { and, eq } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
+import { memoryService } from './memoryService';
 import { getLocation } from '$lib/game/city';
 
 /**
@@ -105,6 +106,8 @@ class EncounterService {
 			.set({ ...NO_ENCOUNTER, updatedAt: new Date() })
 			.where(eq(games.id, gameId))
 			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
 		return updated;
 	}
 }

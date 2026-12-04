@@ -10,6 +10,7 @@
 	let avatarStyle = $state<'circle' | 'rounded'>('circle');
 	let textCleanupEnabled = $state(true);
 	let autoWrapActions = $state(false);
+	let sceneRecallPercent = $state(15);
 	let loading = $state(true);
 
 	// Load settings on mount
@@ -26,6 +27,7 @@
 				avatarStyle = data.avatarStyle || 'circle';
 				textCleanupEnabled = data.textCleanupEnabled ?? true;
 				autoWrapActions = data.autoWrapActions ?? false;
+				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 			}
 		} catch (err) {
 			console.error('Failed to load settings:', err);
@@ -42,13 +44,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -311,6 +313,56 @@
 										</button>
 									</label>
 								{/if}
+							</div>
+						</div>
+
+						<!-- Scene Memory Section -->
+						<div>
+							<h2 class="text-lg font-semibold text-[var(--text-primary)] mb-4">Scene Memory</h2>
+							<p class="text-sm text-[var(--text-muted)] mb-4">
+								How much of the chat context window is spent reminding characters what
+								happened in earlier encounters
+							</p>
+
+							<div class="space-y-4">
+								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
+									<div class="flex items-center justify-between gap-4 mb-2">
+										<div>
+											<p class="font-medium text-[var(--text-primary)]">Recall budget</p>
+											<p class="text-sm text-[var(--text-muted)] mt-1">
+												A share of the context window, so it scales when you change model.
+												Older encounters drop off first; the most recent is always kept.
+											</p>
+										</div>
+										<span
+											class="text-lg font-semibold text-[var(--accent-primary)] tabular-nums flex-shrink-0"
+										>
+											{sceneRecallPercent}%
+										</span>
+									</div>
+									<input
+										type="range"
+										min="0"
+										max="90"
+										step="5"
+										bind:value={sceneRecallPercent}
+										aria-label="Scene recall budget as a percentage of context window"
+										class="w-full accent-[var(--accent-primary)]"
+									/>
+									<div class="flex justify-between text-xs text-[var(--text-muted)] mt-1">
+										<span>Off</span>
+										<span>90%</span>
+									</div>
+									{#if sceneRecallPercent === 0}
+										<p class="text-xs text-[var(--warning)] mt-2">
+											Characters will not remember anything from earlier encounters.
+										</p>
+									{:else if sceneRecallPercent >= 60}
+										<p class="text-xs text-[var(--warning)] mt-2">
+											Leaves little room for the character card and the conversation itself.
+										</p>
+									{/if}
+								</div>
 							</div>
 						</div>
 

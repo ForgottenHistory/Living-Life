@@ -19,6 +19,7 @@ import {
 } from '$lib/game/city';
 import { GameActionError } from './gameActionError';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
+import { memoryService } from './memoryService';
 
 // Re-exported so endpoints keep importing it from here.
 export { GameActionError };
@@ -157,6 +158,8 @@ class GameService {
 			})
 			.where(eq(games.id, gameId))
 			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
 		return updated;
 	}
 
@@ -177,6 +180,8 @@ class GameService {
 			})
 			.where(eq(games.id, gameId))
 			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
 		return updated;
 	}
 
@@ -211,6 +216,8 @@ class GameService {
 			})
 			.where(eq(games.id, gameId))
 			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
 		return { game: updated, minutes };
 	}
 

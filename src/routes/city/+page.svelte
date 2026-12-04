@@ -40,6 +40,11 @@
 	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== here.id));
 
 	let encounter = $derived(data.encounter);
+	let memories = $derived(data.memories);
+
+	// Summaries are paragraphs, so they stay folded until asked for; clicking a
+	// row opens that one (as in Tenants' Remembered panel).
+	let openMemoryId = $state<number | null>(null);
 
 	let myJob = $derived(getJob(game.jobId));
 	let jobsHere = $derived(jobsAt(here.id));
@@ -418,6 +423,52 @@
 					{/each}
 				</div>
 			</section>
+
+			<!-- What the characters remember: the same summaries their prompts recall -->
+			{#if memories.length > 0}
+				<section class="mt-8">
+					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
+					<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
+						{#each memories as memory (memory.conversationId)}
+							<div class="border-b border-[var(--border-primary)] last:border-b-0">
+								<button
+									type="button"
+									onclick={() =>
+										(openMemoryId = openMemoryId === memory.conversationId ? null : memory.conversationId)}
+									aria-expanded={openMemoryId === memory.conversationId}
+									class="w-full text-left px-4 py-2.5 hover:bg-[var(--bg-tertiary)] transition"
+								>
+									<div class="flex items-start justify-between gap-2">
+										<div class="min-w-0 flex-1">
+											<p class="text-sm text-[var(--text-primary)] truncate">{memory.characterName}</p>
+											<p class="text-xs text-[var(--text-muted)] mt-0.5 truncate">{memory.heading}</p>
+										</div>
+										<span
+											class="text-[var(--text-muted)] text-xs flex-shrink-0 mt-0.5 transition-transform {openMemoryId ===
+											memory.conversationId
+												? 'rotate-90'
+												: ''}"
+										>
+											›
+										</span>
+									</div>
+								</button>
+								{#if openMemoryId === memory.conversationId}
+									<div class="px-4 pb-3">
+										<p class="text-sm text-[var(--text-secondary)] leading-relaxed">{memory.summary}</p>
+										<a
+											href="/scene/{memory.conversationId}"
+											class="inline-block mt-2 text-xs text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition"
+										>
+											Read the conversation →
+										</a>
+									</div>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				</section>
+			{/if}
 		</div>
 	</div>
 

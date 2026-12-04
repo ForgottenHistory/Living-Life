@@ -9,6 +9,7 @@ export type ContentType =
 	| 'description'
 	| 'personality'
 	| 'personality_generate'
+	| 'scene_summary'
 	| 'scenario'
 	| 'message_example'
 	| 'greeting';
@@ -62,6 +63,51 @@ class ContentLlmService {
 
 		console.log(`📝 Content LLM finished writing personality`);
 		return response.trim();
+	}
+
+	/**
+	 * Condense an ended encounter into what the character will remember of it.
+	 * Ported from Tenants' summariseScene, without its threads and rumours: one
+	 * paragraph, plain text.
+	 */
+	async summariseScene({
+		userId,
+		place,
+		weekday,
+		day,
+		time,
+		participants,
+		userName,
+		transcript
+	}: {
+		userId: number;
+		place: string;
+		weekday: string;
+		day: number | null;
+		time: string;
+		participants: string;
+		userName: string;
+		transcript: string;
+	}): Promise<string> {
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const template = await this.loadPrompt('scene_summary');
+		const when = [weekday && day !== null ? `${weekday}, day ${day}` : '', time].filter(Boolean).join(', ');
+
+		const prompt = template
+			.replace(/\{\{place\}\}/gi, () => place)
+			.replace(/\{\{when\}\}/gi, () => when || 'unknown')
+			.replace(/\{\{participants\}\}/gi, () => participants)
+			.replace(/\{\{user\}\}/gi, () => userName)
+			// Last, and as a function: `$` in what people said stays literal
+			.replace(/\{\{transcript\}\}/gi, () => transcript);
+
+		const response = await this.callContentLLM({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			contentType: 'scene_summary'
+		});
+		// Models sometimes label it anyway
+		return response.trim().replace(/^summary\s*:\s*/i, '').trim();
 	}
 
 	/**

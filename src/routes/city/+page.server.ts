@@ -3,6 +3,7 @@ import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
 import { encounterService } from '$lib/server/services/encounterService';
+import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -27,5 +28,13 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	const encounter = await encounterService.getCurrent(game.encounterCharacterId, user.id, game.encounterApproach);
 
-	return { user, game, encounter };
+	// Exactly what characters recall, so a bad summary is visible rather than mysterious
+	const memories = (await memoryService.getMemories(game.id)).map((m) => ({
+		conversationId: m.conversationId,
+		characterName: m.characterName,
+		heading: memoryHeading(m),
+		summary: m.summary
+	}));
+
+	return { user, game, encounter, memories };
 };

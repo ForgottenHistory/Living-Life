@@ -13,6 +13,7 @@ export const users = sqliteTable('users', {
 	avatarStyle: text('avatar_style').notNull().default('circle'), // 'circle' or 'rounded' (rounded square)
 	textCleanupEnabled: integer('text_cleanup_enabled', { mode: 'boolean' }).notNull().default(true), // Enable asterisk normalization and quote cleanup
 	autoWrapActions: integer('auto_wrap_actions', { mode: 'boolean' }).notNull().default(false), // Auto-wrap plain text with asterisks (requires textCleanupEnabled)
+	sceneRecallPercent: integer('scene_recall_percent').notNull().default(15), // Share of the chat context window spent on recalled encounters (0 = off)
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
@@ -263,6 +264,15 @@ export const conversations = sqliteTable('conversations', {
 	// Where and when the scene happens, rebuilt on every message (as in Tenants).
 	// Takes the place of the card's own scenario, which was written for elsewhere.
 	scenario: text('scenario'),
+	// An encounter's place and start time, fixed when it begins: what its memory is
+	// dated and placed by. Null for library chats.
+	encounterLocationId: text('encounter_location_id'),
+	encounterDay: integer('encounter_day'),
+	encounterHour: integer('encounter_hour'),
+	encounterMinute: integer('encounter_minute'),
+	// What the character remembers of it, written once it has ended (memoryService).
+	summary: text('summary'),
+	summarisedAt: integer('summarised_at', { mode: 'timestamp' }),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

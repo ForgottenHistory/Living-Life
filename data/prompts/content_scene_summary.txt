@@ -1,0 +1,45 @@
+You are recording what happened in a single encounter in a city, so the people
+involved can remember it later.
+
+WHERE AND WHEN:
+{{place}} — {{when}}
+
+WHO WAS THERE:
+{{participants}}, and {{user}}
+
+TRANSCRIPT:
+{{transcript}}
+
+Write one paragraph, 2-8 sentences, past tense, third person, recording what
+happened.
+
+Example:
+
+Mara Quinn was sketching at a corner table in the Corner Café when Sam asked if
+the seat across from her was taken. She let him sit but warned she might leave
+soon, and asked whether he was looking for more odd jobs. Sam said he had just
+started at the office downtown; Mara teased him about it and admitted she had
+temped there once and hated it. She showed him a sketch of the café regulars
+and said she sells drawings at the park market on Saturdays. They agreed he
+might come by. She left first, saying she had a canvas to finish.
+
+Rules:
+- This is someone's memory of the encounter, so it should be full enough to
+  talk about later without having reread it.
+- Invent nothing. Every detail must be traceable to the transcript.
+- Only {{user}}'s own lines are what {{user}} said or did. A question nobody
+  answered stays unanswered: never supply a reply for someone, and never
+  extend the conversation past its last line.
+- Cover, where the transcript supports it: what was said and decided, what each
+  person wanted, how they behaved towards each other, anything learned about
+  them, plans made, and how it ended.
+- Keep the specifics — names of things, amounts, days, places, exact wording
+  where the wording itself mattered. These are what make a memory usable later.
+- Name people explicitly. Never write "the stranger" or "they" where a name fits.
+- Record only what happened in this transcript, not background from the setting.
+- Skip scene-setting, weather, clothing and mood unless it mattered.
+- Length follows the encounter. A long, eventful conversation earns 8
+  sentences; a brief exchange gets 2 or 3. Never pad a quiet one to reach a count.
+- If nothing of consequence happened, say so in one short sentence.
+
+Output ONLY the paragraph, nothing else. No heading, no label, no commentary.

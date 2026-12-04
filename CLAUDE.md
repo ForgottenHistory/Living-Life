@@ -289,6 +289,36 @@ Ported from Tenants' scene flow, on the template's chat engine.
 - **The template's default model (`anthropic/claude-3.5-sonnet`) is retired on
   OpenRouter** — pick models in Settings (Chat and Content) before chatting.
 
+### Scene memory (`memoryService.ts`, ported from Tenants)
+
+**Characters remember earlier encounters with you, within one life.** Ported
+from Tenants' `summariseFinishedScenes` / `recallFor`, without threads,
+rumours or satisfaction.
+
+- **Where and when** an encounter began is fixed on its conversation at Engage
+  (`encounterLocationId`, `encounterDay`, `encounterHour`, `encounterMinute`):
+  that's what its memory is dated and placed by.
+- **Summarised once it has ended**: unlike Tenants' rooms, an encounter has a
+  definite end (Leave, Ignore, or any clock-moving action). Each of those calls
+  `memoryService.summariseEnded()`, **not awaited**, which summarises every
+  ended, unsummarised encounter in the life. A failure leaves `summary` null
+  and is retried at the next end. No back-and-forth (no line from both sides)
+  is skipped. An in-flight set stops overlapping calls paying twice.
+- Content LLM, `data/prompts/content_scene_summary.txt`: one plain paragraph,
+  nothing invented. The rule against answering an unanswered question was
+  added after gpt-4o-mini made up a reply for the player.
+- **Recall** goes into the scenario under **"Earlier:"** (`buildScenario`, now
+  async), one line per encounter, `- Monday (day 1), 10:05, Corner Café: …`,
+  oldest first. Only that character's encounters in this game. An encounter
+  never recalls itself.
+- **Budgeted in tokens**: `users.sceneRecallPercent` (default 15, clamped 0-90,
+  0 = off) of the chat settings' `contextWindow`. Walked newest-first, so the
+  oldest drops off; the most recent is always kept. `estimateTokens()` is ~4
+  chars a token. Set in General settings → Scene Memory.
+- **Readable**: the city page's **Remembered** section lists every summary in
+  the life, newest first, folded, with a link to the transcript. It's the same
+  text the characters recall, so a bad summary is visible rather than mysterious.
+
 ### Chat prompts (`llm.ts`, ported from Tenants)
 
 Chat and impersonation send **one system message**: `chat_system.txt` /

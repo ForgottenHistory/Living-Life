@@ -27,6 +27,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		avatarStyle: user.avatarStyle || 'circle',
 		textCleanupEnabled: user.textCleanupEnabled,
 		autoWrapActions: user.autoWrapActions,
+		sceneRecallPercent: user.sceneRecallPercent ?? 15,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -39,7 +40,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -56,13 +57,17 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		avatarStyle?: string;
 		textCleanupEnabled?: boolean;
 		autoWrapActions?: boolean;
+		sceneRecallPercent?: number;
 	} = {};
 	if (chatLayout) updateData.chatLayout = chatLayout;
 	if (avatarStyle) updateData.avatarStyle = avatarStyle;
 	if (typeof textCleanupEnabled === 'boolean') updateData.textCleanupEnabled = textCleanupEnabled;
 	if (typeof autoWrapActions === 'boolean') updateData.autoWrapActions = autoWrapActions;
+	// A share of the context window: 0 is off, and past 90 nothing is left for the chat itself
+	if (typeof sceneRecallPercent === 'number')
+		updateData.sceneRecallPercent = Math.max(0, Math.min(90, Math.round(sceneRecallPercent)));
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent });
 };

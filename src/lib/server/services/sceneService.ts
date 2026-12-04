@@ -6,6 +6,7 @@ import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, eq } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { NO_ENCOUNTER } from './encounterService';
+import { memoryService } from './memoryService';
 import { personaService } from './personaService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { llmSettingsService } from './llmSettingsService';
@@ -51,14 +52,31 @@ function randomChatMinutes(): number {
  * stays only as a transcript.
  */
 class SceneService {
-	/** Where and when — the encounter's `{{scenario}}`. */
-	buildScenario(game: Game, userName: string, characterName: string): string {
+	/**
+	 * Where and when — the encounter's `{{scenario}}` — and what the character
+	 * remembers of earlier encounters with you in this life, under "Earlier:".
+	 */
+	async buildScenario(
+		game: Game,
+		userId: number,
+		userName: string,
+		character: Pick<Character, 'id' | 'name'>,
+		conversationId?: number
+	): Promise<string> {
 		const place = getLocation(game.locationId);
-		return [
-			`${userName} has run into ${characterName} at ${place.name}, in the city of ${game.cityName}.`,
-			`It is ${weekdayLabel(game.day)}, ${timeLabel(game.hour, game.minute)}.`,
-			place.description
-		].join(' ');
+		const lines = [
+			[
+				`${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`,
+				`It is ${weekdayLabel(game.day)}, ${timeLabel(game.hour, game.minute)}.`,
+				place.description
+			].join(' ')
+		];
+
+		const recall = await memoryService.recallFor(game.id, character.id, userId, conversationId);
+		if (recall.length > 0) {
+			lines.push('', 'Earlier:', ...recall);
+		}
+		return lines.join('\n');
 	}
 
 	/** A scene by its conversation, if it belongs to this user and a life. */
@@ -116,7 +134,7 @@ class SceneService {
 		}
 
 		const userInfo = await personaService.getActiveUserInfo(userId);
-		const scenario = this.buildScenario(game, userInfo.name, character.name);
+		const scenario = await this.buildScenario(game, userId, userInfo.name, character);
 
 		const [conversation] = await db
 			.insert(conversations)
@@ -126,7 +144,12 @@ class SceneService {
 				gameId: game.id,
 				// Not the character's library chat — see `conversations.gameId`.
 				isActive: false,
-				scenario
+				scenario,
+				// Where and when it began: what its memory will be dated and placed by
+				encounterLocationId: game.locationId,
+				encounterDay: game.day,
+				encounterHour: game.hour,
+				encounterMinute: game.minute
 			})
 			.returning();
 
@@ -243,7 +266,7 @@ class SceneService {
 			.where(eq(games.id, game.id))
 			.returning();
 
-		const scenario = this.buildScenario(updatedGame, userInfo.name, character.name);
+		const scenario = await this.buildScenario(updatedGame, userId, userInfo.name, character, conversationId);
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversationId));
 
 		const history = await this.getMessages(conversationId);
@@ -287,6 +310,8 @@ class SceneService {
 			.set({ ...NO_ENCOUNTER, updatedAt: new Date() })
 			.where(eq(games.id, scene.game.id))
 			.returning();
+		// It's over, so it can be remembered
+		memoryService.summariseEnded(scene.game.id, userId);
 		return updated;
 	}
 }

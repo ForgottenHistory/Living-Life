@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { gameService, GameActionError } from './gameService';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
+import { memoryService } from './memoryService';
 import { addHours, addMinutes, hourLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, isOpenAt } from '$lib/game/city';
 import {
@@ -70,6 +71,8 @@ class EmploymentService {
 			})
 			.where(eq(games.id, gameId))
 			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
 		return updated;
 	}
 
@@ -131,6 +134,8 @@ class EmploymentService {
 			})
 			.where(eq(games.id, gameId))
 			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
 		return { game: updated, minutes, earned };
 	}
 }
