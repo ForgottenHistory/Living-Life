@@ -248,6 +248,10 @@ Ported from Tenants' scene flow, on the template's chat engine.
   the scene: `data/prompts/encounter_intro.txt`, run on the **Content** LLM
   settings via `callLlm`, saved as a `role: 'narrator'` message. If narration
   fails the scene still opens, just without an intro. The player speaks first.
+  **The narrator never speaks for the character**: the prompt forbids any
+  dialogue or inner thoughts, so reactions show in what they do. Narrator
+  messages render with a book icon and the "Narrator" label (Tenants' styling),
+  never the character's name or avatar.
   Engaging again while it's live resumes it (city card: "Continue talking").
 - **Context in `conversations.scenario`** (Tenants' `buildHouseContext`): who,
   where, city, weekday and `HH:MM`, plus the place description. Rebuilt on
