@@ -4,19 +4,20 @@ import { eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { gameService, GameActionError } from './gameService';
 import { encounterService } from './encounterService';
-import { addHours, hourLabel, weekdayLabel } from '$lib/game/clock';
+import { addHours, addMinutes, hourLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, isOpenAt } from '$lib/game/city';
 import {
 	APPLY_HOURS,
 	getJob,
 	isDuringShift,
-	hoursLeftInShift,
-	nextShift
+	minutesLeftInShift,
+	nextShift,
+	payFor
 } from '$lib/game/jobs';
 
 export interface WorkResult {
 	game: Game;
-	hours: number;
+	minutes: number;
 	earned: number;
 }
 
@@ -65,6 +66,7 @@ class EmploymentService {
 				day: next.day,
 				hour: next.hour,
 				encounterCharacterId: null,
+				encounterConversationId: null,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
@@ -112,23 +114,26 @@ class EmploymentService {
 			throw new GameActionError(`You're not on shift right now.${when}`, 409);
 		}
 
-		const hours = hoursLeftInShift(job, game.hour);
-		const earned = hours * job.hourlyPay;
-		const next = addHours(game.day, game.hour, hours);
+		// Paid by the minute: turning up at 09:40 for a 09:00 shift costs you 40.
+		const minutes = minutesLeftInShift(job, game.hour, game.minute);
+		const earned = payFor(job, minutes);
+		const next = addMinutes(game.day, game.hour, game.minute, minutes);
 
 		const [updated] = await db
 			.update(games)
 			.set({
 				day: next.day,
 				hour: next.hour,
-				money: game.money + earned,
+				minute: next.minute,
+				money: Math.round((game.money + earned) * 100) / 100,
 				// The end of a shift may find someone at your workplace.
 				encounterCharacterId: await encounterService.roll(userId, job.locationId),
+				encounterConversationId: null,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
 			.returning();
-		return { game: updated, hours, earned };
+		return { game: updated, minutes, earned };
 	}
 }
 

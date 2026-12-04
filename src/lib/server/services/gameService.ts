@@ -6,8 +6,9 @@ import {
 	DEFAULT_START_HOUR,
 	DEFAULT_STARTING_MONEY,
 	addHours,
+	addMinutes,
 	hourLabel,
-	hoursUntilWake
+	minutesUntilWake
 } from '$lib/game/clock';
 import {
 	HOME_LOCATION_ID,
@@ -86,6 +87,7 @@ class GameService {
 					isActive: true,
 					day: 1,
 					hour: DEFAULT_START_HOUR,
+				minute: 0,
 					money,
 					createdAt: new Date(),
 					updatedAt: new Date()
@@ -151,6 +153,7 @@ class GameService {
 				hour: arrival.hour,
 				// Arriving somewhere public may turn up someone.
 				encounterCharacterId: await encounterService.roll(userId, locationId),
+				encounterConversationId: null,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
@@ -171,6 +174,7 @@ class GameService {
 				hour: next.hour,
 				// Whoever was here has moved on; spending time may bring someone new.
 				encounterCharacterId: await encounterService.roll(userId, game.locationId),
+				encounterConversationId: null,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
@@ -183,7 +187,7 @@ class GameService {
 		gameId: number,
 		userId: number,
 		wakeHour: number
-	): Promise<{ game: Game; hours: number } | null> {
+	): Promise<{ game: Game; minutes: number } | null> {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
@@ -195,14 +199,22 @@ class GameService {
 			throw new GameActionError('Wake-up time must be a whole hour, 0-23', 400);
 		}
 
-		const hours = hoursUntilWake(game.hour, wakeHour);
-		const next = addHours(game.day, game.hour, hours);
+		// You wake on the hour, so a nap from 22:40 is 9 hours 20 minutes.
+		const minutes = minutesUntilWake(game.hour, game.minute, wakeHour);
+		const next = addMinutes(game.day, game.hour, game.minute, minutes);
 		const [updated] = await db
 			.update(games)
-			.set({ day: next.day, hour: next.hour, encounterCharacterId: null, updatedAt: new Date() })
+			.set({
+				day: next.day,
+				hour: next.hour,
+				minute: next.minute,
+				encounterCharacterId: null,
+				encounterConversationId: null,
+				updatedAt: new Date()
+			})
 			.where(eq(games.id, gameId))
 			.returning();
-		return { game: updated, hours };
+		return { game: updated, minutes };
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

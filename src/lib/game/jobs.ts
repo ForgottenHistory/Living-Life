@@ -75,9 +75,14 @@ export function isDuringShift(job: Job, day: number, hour: number): boolean {
 	return isWorkday(job, day) && hour >= job.shift.start && hour < job.shift.end;
 }
 
-/** Hours left in the shift from `hour` — what a Work click covers and pays. */
-export function hoursLeftInShift(job: Job, hour: number): number {
-	return Math.max(0, job.shift.end - hour);
+/** Minutes left in the shift from `hour:minute` — what a Work click covers. */
+export function minutesLeftInShift(job: Job, hour: number, minute: number): number {
+	return Math.max(0, job.shift.end * 60 - (hour * 60 + minute));
+}
+
+/** Pay for `minutes` of work, to the cent. */
+export function payFor(job: Job, minutes: number): number {
+	return Math.round((minutes / 60) * job.hourlyPay * 100) / 100;
 }
 
 const pad = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;

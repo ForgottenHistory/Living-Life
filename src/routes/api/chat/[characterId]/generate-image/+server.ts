@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { conversations, messages, characters } from '$lib/server/db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, isNull } from 'drizzle-orm';
 import { imageTagGenerationService } from '$lib/server/services/imageTagGenerationService';
 
 // POST - Generate image tags from conversation context
@@ -32,6 +32,7 @@ export const POST: RequestHandler = async ({ params, cookies, request }) => {
 				and(
 					eq(conversations.userId, parseInt(userId)),
 					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId),
 					eq(conversations.isActive, true)
 				)
 			)

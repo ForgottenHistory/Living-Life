@@ -16,8 +16,8 @@ starting money; multiple saves, one active), and **the city view** — prebuilt
 locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
 asking at a workplace, work shifts for pay, quit; **sleep** at home until a
 chosen hour; **random encounters** with library characters in public places
-(shown, can be ignored). **Engaging** — chatting in the world — is the next
-step; the button is there but disabled.
+(shown, can be ignored), and **encounter chat** — engaging opens a scene with
+a narrator intro, each message moves the clock 1–2 minutes, Leave ends it.
 
 **Known baseline:** `npm run check` reports 14 errors / 71 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -56,9 +56,10 @@ Start clean from the template and **port** pieces in, rather than forking
 Tenants and stripping its house layer. Porting keeps only what's understood and
 needed; stripping leaves dead columns and assumptions behind.
 
-### Clock: hour-based
+### Clock: hours and minutes
 
-Not Tenants' 4-phase day. The clock counts hours; **actions cost time**:
+Not Tenants' 4-phase day. The clock is a day counter plus `hour:minute`;
+**actions cost time**:
 
 - travelling between locations
 - a work shift
@@ -67,8 +68,17 @@ Not Tenants' 4-phase day. The clock counts hours; **actions cost time**:
 
 Phases (morning / afternoon / evening / night) can still be *derived* from the
 hour where something needs a coarse bucket — character placement, background
-variants — but the stored truth is the hour. Weekday is derived from the day
-counter, as in Tenants (day 1 = Monday), never stored separately.
+variants — but the stored truth is the hour and minute. Weekday is derived
+from the day counter, as in Tenants (day 1 = Monday), never stored separately.
+
+**Minutes exist for things shorter than an hour** (conversation). Rules about
+the time of day — opening hours, shifts, travel arrival — are judged on the
+**hour** only. Travel, wait and applying for a job add whole hours and keep the
+minute (09:37 → 10:37). Work and sleep end **on the hour** (shift end, wake
+hour), so they take exact minutes: `addMinutes()`, `minutesLeftInShift()`,
+`minutesUntilWake()`. Durations show as "9 hours 20 minutes"
+(`durationLabel`); money as `formatMoney()` in `src/lib/game/money.ts` (cents
+only when there are any).
 
 ### Image generation: two separate paths
 
@@ -112,7 +122,9 @@ the home.
 ### Lives (`games` table)
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
-`encounterCharacterId` (who you've run into, if anyone), `day`, `hour` (0-23),
+`encounterCharacterId` (who you've run into, if anyone),
+`encounterConversationId` (the live chat with them, once engaged), `day`,
+`hour` (0-23), `minute` (0-59),
 `money`, `isActive`. **One active game per user** — `createGame()` and
 `setActiveGame()` deactivate the others in the same transaction
 (`gameService.ts`, ported from Tenants' `houseService`).
@@ -131,7 +143,10 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/games/[gameId]/job/apply` (`{ jobId }`),
 `POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`,
 `POST /api/games/[gameId]/sleep` (`{ wakeHour }`, default `WAKE_HOUR`),
-`POST /api/games/[gameId]/encounter/dismiss`.
+`POST /api/games/[gameId]/encounter/dismiss`,
+`POST /api/games/[gameId]/encounter/engage` (→ `{ conversationId }`),
+`POST /api/scenes/[conversationId]/send` (`{ message }`),
+`POST /api/scenes/[conversationId]/leave`. Page: `/scene/[conversationId]`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -156,7 +171,8 @@ arrive"). Rule violations are `GameActionError`s carrying their HTTP status.
 (`src/lib/components/game/SleepModal.svelte`): a grid of the next 24 hours,
 ordered from the next hour so it reads forward in time, preselected to
 `WAKE_HOUR` (08:00) each time it opens, with a "wake up tomorrow at … · N hours
-of sleep" summary. `hoursUntilWake(hour, wakeHour)` is never zero — picking the
+of sleep" summary. You wake at `wakeHour`:00, so a nap from 22:40 to 08:00 is
+9 hours 20 minutes. `hoursUntilWake(hour, wakeHour)` is never zero — picking the
 current hour means this time tomorrow. The server validates `wakeHour` is an
 integer 0-23.
 
@@ -182,9 +198,9 @@ work means walking the city.
 - **One job at a time.** Applying while employed is a 409 — quit first.
   **Quit** takes no time.
 - **Work runs the rest of the current shift and pays on the spot.** You must be
-  at the workplace, on a workday, inside the shift. Arriving late = fewer hours
-  = less pay, which also means a shift can't be worked twice (you end at its
-  end). The 409 for off-shift names the next shift.
+  at the workplace, on a workday, inside the shift. **Paid by the minute**
+  (`payFor`): arriving at 09:40 for a 09:00 shift = 40 minutes less pay. You end
+  exactly at the shift's end, so a shift can't be worked twice. The 409 for off-shift names the next shift.
 - **Shifts stay inside one day** (`end` <= 24; the bartender's 18:00–24:00 ends
   at midnight and rolls the clock to the next day). Allowing past-midnight
   shifts would mean deciding which day a 01:00 hour belongs to. Each shift must
@@ -216,6 +232,46 @@ no time. Nothing may open a conversation without the player choosing it.
   character is deleted.
 - `GameActionError` lives in `gameActionError.ts` so `gameService` (which rolls)
   and `encounterService` don't import each other; `gameService` re-exports it.
+
+### Encounter chat (`sceneService.ts`, `/scene/[conversationId]`)
+
+Ported from Tenants' scene flow, on the template's chat engine.
+
+- **Keyed on the conversation, never the character.** One character can have
+  many encounters; each is its own `conversations` row with `gameId` set.
+- **Scene conversations stay out of the library.** `conversations.gameId` is
+  null for library chats, and every `/api/chat/[characterId]` lookup filters
+  `isNull(conversations.gameId)` — the template's "find any conversation and
+  make it active" fallback would otherwise hijack a scene. Scenes are also
+  `isActive: false`, as in Tenants. Deleting a life cascades to its scenes.
+- **Engage** creates the conversation (takes no time) and the **narrator** sets
+  the scene: `data/prompts/encounter_intro.txt`, run on the **Content** LLM
+  settings via `callLlm`, saved as a `role: 'narrator'` message. If narration
+  fails the scene still opens, just without an intro. The player speaks first.
+  Engaging again while it's live resumes it (city card: "Continue talking").
+- **Context in `conversations.scenario`** (Tenants' `buildHouseContext`): who,
+  where, city, weekday and `HH:MM`, plus the place description. Rebuilt on
+  every message and passed to `generateChatCompletion(…, scenarioOverride)`,
+  replacing the card's own scenario. Regenerate/swipe endpoints pass
+  `conversation.scenario` too.
+- **Narration in the history** goes to the model as a user-side
+  `[Narration: …]` message — a mid-conversation system message is cleaner but
+  not every provider accepts one.
+- **Time:** each message you send moves the clock `CHAT_MINUTES` (random 1–2)
+  *before* the reply, so the character answers at the new time. Regenerating
+  is a reroll of the same moment and costs nothing.
+- **A scene is live while it's the game's `encounterConversationId`.** Leave
+  clears it (no time); so does every action that clears or re-rolls the
+  encounter (travel, wait, work, sleep, apply, Ignore). After that the page
+  shows the transcript read-only and send is a 409. Leaving the page with the
+  back arrow doesn't end it.
+- **Chat settings** come from `llmSettingsService.getUserSettings()` (defaults
+  when unsaved), not a raw select like the template's send endpoint. A failed
+  reply is a 502 naming the reason; your line stays, as in the library chat.
+- `ChatInput`'s `onGenerate`, `onImpersonate`, `onGenerateImage` are optional;
+  their buttons hide when absent. Scenes don't have impersonate or images yet.
+- **The template's default model (`anthropic/claude-3.5-sonnet`) is retired on
+  OpenRouter** — pick models in Settings (Chat and Content) before chatting.
 
 ### Database
 

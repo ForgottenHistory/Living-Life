@@ -1,0 +1,267 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { db } from '../db';
+import { characters, conversations, games, messages } from '../db/schema';
+import type { Character, Conversation, Game, Message } from '../db/schema';
+import { and, eq } from 'drizzle-orm';
+import { GameActionError } from './gameActionError';
+import { personaService } from './personaService';
+import { contentLlmSettingsService } from './contentLlmSettingsService';
+import { llmSettingsService } from './llmSettingsService';
+import { callLlm } from './llmCallService';
+import { generateChatCompletion } from '../llm';
+import { emitMessage, emitTyping } from '../socket';
+import { addMinutes, CHAT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { getLocation } from '$lib/game/city';
+
+const INTRO_PROMPT_FILE = path.join(process.cwd(), 'data', 'prompts', 'encounter_intro.txt');
+
+export interface Scene {
+	conversation: Conversation;
+	game: Game;
+	character: Character;
+	/** True while you're still with them; false once you've left or time moved on. */
+	isLive: boolean;
+}
+
+function cardData(character: Character): Record<string, any> {
+	try {
+		const parsed = JSON.parse(character.cardData);
+		return parsed.data ?? parsed;
+	} catch {
+		return {};
+	}
+}
+
+function randomChatMinutes(): number {
+	return CHAT_MINUTES.min + Math.floor(Math.random() * (CHAT_MINUTES.max - CHAT_MINUTES.min + 1));
+}
+
+/**
+ * Conversations with people you've run into. Ported from Tenants' scene flow:
+ * the conversation, not the character, is the key; where and when it happens
+ * lives in `conversations.scenario` and is rebuilt on every message so the
+ * character always knows the current time.
+ *
+ * A scene is live while it's the game's `encounterConversationId`. Leaving, or
+ * any action that moves the clock, clears that — the conversation is over and
+ * stays only as a transcript.
+ */
+class SceneService {
+	/** Where and when — the encounter's `{{scenario}}`. */
+	buildScenario(game: Game, userName: string, characterName: string): string {
+		const place = getLocation(game.locationId);
+		return [
+			`${userName} has run into ${characterName} at ${place.name}, in the city of ${game.cityName}.`,
+			`It is ${weekdayLabel(game.day)}, ${timeLabel(game.hour, game.minute)}.`,
+			place.description
+		].join(' ');
+	}
+
+	/** A scene by its conversation, if it belongs to this user and a life. */
+	async get(conversationId: number, userId: number): Promise<Scene | null> {
+		const [conversation] = await db
+			.select()
+			.from(conversations)
+			.where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+			.limit(1);
+		if (!conversation?.gameId) return null;
+
+		const [game] = await db.select().from(games).where(eq(games.id, conversation.gameId)).limit(1);
+		const [character] = await db
+			.select()
+			.from(characters)
+			.where(eq(characters.id, conversation.characterId))
+			.limit(1);
+		if (!game || !character) return null;
+
+		return { conversation, game, character, isLive: game.encounterConversationId === conversation.id };
+	}
+
+	async getMessages(conversationId: number): Promise<Message[]> {
+		return db
+			.select()
+			.from(messages)
+			.where(eq(messages.conversationId, conversationId))
+			.orderBy(messages.createdAt);
+	}
+
+	/**
+	 * Choose to talk to whoever you've run into. Takes no time by itself. If
+	 * you've already engaged (and come back to the city without leaving), this
+	 * returns the same conversation rather than starting another.
+	 */
+	async engage(gameId: number, userId: number): Promise<number | null> {
+		const [game] = await db
+			.select()
+			.from(games)
+			.where(and(eq(games.id, gameId), eq(games.userId, userId)))
+			.limit(1);
+		if (!game) return null;
+		if (game.encounterCharacterId === null) {
+			throw new GameActionError("There's nobody here to talk to", 409);
+		}
+		if (game.encounterConversationId !== null) return game.encounterConversationId;
+
+		const [character] = await db
+			.select()
+			.from(characters)
+			.where(and(eq(characters.id, game.encounterCharacterId), eq(characters.userId, userId)))
+			.limit(1);
+		if (!character) {
+			throw new GameActionError("There's nobody here to talk to", 409);
+		}
+
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const scenario = this.buildScenario(game, userInfo.name, character.name);
+
+		const [conversation] = await db
+			.insert(conversations)
+			.values({
+				userId,
+				characterId: character.id,
+				gameId: game.id,
+				// Not the character's library chat — see `conversations.gameId`.
+				isActive: false,
+				scenario
+			})
+			.returning();
+
+		await db
+			.update(games)
+			.set({ encounterConversationId: conversation.id, updatedAt: new Date() })
+			.where(eq(games.id, game.id));
+
+		// The narrator sets the scene; then the player speaks first. If narration
+		// fails the scene still opens — it just starts without an introduction.
+		try {
+			const intro = await this.narrateIntro(userId, character, userInfo, scenario);
+			if (intro) {
+				await db.insert(messages).values({
+					conversationId: conversation.id,
+					role: 'narrator',
+					content: intro,
+					senderName: 'Narrator'
+				});
+			}
+		} catch (error) {
+			console.error('Failed to narrate encounter intro:', error);
+		}
+
+		return conversation.id;
+	}
+
+	private async narrateIntro(
+		userId: number,
+		character: Character,
+		userInfo: { name: string; description: string | null },
+		scenario: string
+	): Promise<string> {
+		const card = cardData(character);
+		const template = await fs.readFile(INTRO_PROMPT_FILE, 'utf-8');
+		const prompt = template
+			.replace(/\{\{scenario\}\}/g, scenario)
+			.replace(/\{\{description\}\}/g, character.description || card.description || '')
+			.replace(/\{\{personality\}\}/g, card.personality || '')
+			.replace(/\{\{user_description\}\}/g, userInfo.description || '')
+			.replace(/\{\{char\}\}/g, character.name)
+			.replace(/\{\{user\}\}/g, userInfo.name);
+
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const result = await callLlm({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			logType: 'encounter-intro',
+			logCharacterName: 'Narrator',
+			logUserName: userInfo.name
+		});
+		return result.content.trim().replace(/^Narrator\s*:\s*/i, '');
+	}
+
+	/**
+	 * Say something. Moves the clock CHAT_MINUTES, rebuilds the scenario for the
+	 * new time, then the character answers.
+	 */
+	async send(conversationId: number, userId: number, text: string): Promise<{ messages: Message[]; game: Game } | null> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		const { game, character } = scene;
+
+		// Defaults until the user saves their own, same as llmService.
+		const settings = await llmSettingsService.getUserSettings(userId);
+
+		const userInfo = await personaService.getActiveUserInfo(userId);
+
+		const [userMessage] = await db
+			.insert(messages)
+			.values({
+				conversationId,
+				role: 'user',
+				content: text,
+				senderName: userInfo.name,
+				senderAvatar: userInfo.avatarData
+			})
+			.returning();
+		emitMessage(conversationId, userMessage);
+
+		// Talking takes time. The reply is generated at the new time, so the
+		// character sees the clock it's actually answering at.
+		const next = addMinutes(game.day, game.hour, game.minute, randomChatMinutes());
+		const [updatedGame] = await db
+			.update(games)
+			.set({ day: next.day, hour: next.hour, minute: next.minute, updatedAt: new Date() })
+			.where(eq(games.id, game.id))
+			.returning();
+
+		const scenario = this.buildScenario(updatedGame, userInfo.name, character.name);
+		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversationId));
+
+		const history = await this.getMessages(conversationId);
+
+		emitTyping(conversationId, true);
+		let reply: { content: string; reasoning: string | null };
+		try {
+			reply = await generateChatCompletion(history, character, settings, 'chat', scenario);
+		} catch (error) {
+			// Your line stays (as in the library chat); say why there's no answer.
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
+		} finally {
+			emitTyping(conversationId, false);
+		}
+
+		const [assistantMessage] = await db
+			.insert(messages)
+			.values({
+				conversationId,
+				role: 'assistant',
+				content: reply.content,
+				senderName: character.name,
+				senderAvatar: character.thumbnailData || character.imageData,
+				reasoning: reply.reasoning
+			})
+			.returning();
+		emitMessage(conversationId, assistantMessage);
+
+		return { messages: await this.getMessages(conversationId), game: updatedGame };
+	}
+
+	/** Walk away. Ends the encounter; takes no time. */
+	async leave(conversationId: number, userId: number): Promise<Game | null> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) return scene.game;
+
+		const [updated] = await db
+			.update(games)
+			.set({ encounterCharacterId: null, encounterConversationId: null, updatedAt: new Date() })
+			.where(eq(games.id, scene.game.id))
+			.returning();
+		return updated;
+	}
+}
+
+export const sceneService = new SceneService();

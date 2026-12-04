@@ -84,13 +84,16 @@ interface ChatCompletionResult {
  * @param character - Character card data
  * @param settings - User's LLM settings
  * @param messageType - Type of message for logging ('chat', 'regenerate', 'swipe')
+ * @param scenarioOverride - The conversation's own scenario (an encounter's place
+ *   and time), used instead of the card's. Null/undefined keeps the card's.
  * @returns Generated assistant message content and reasoning
  */
 export async function generateChatCompletion(
 	conversationHistory: Message[],
 	character: Character,
 	settings: LlmSettings,
-	messageType: string = 'chat'
+	messageType: string = 'chat',
+	scenarioOverride?: string | null
 ): Promise<ChatCompletionResult> {
 	// Parse character card data
 	let characterData: any = {};
@@ -117,7 +120,7 @@ export async function generateChatCompletion(
 		char: character.name || 'Character',
 		user: userName,
 		personality: characterData.personality || '',
-		scenario: characterData.scenario || '',
+		scenario: scenarioOverride || characterData.scenario || '',
 		description: characterData.description || ''
 	};
 
@@ -154,8 +157,15 @@ export async function generateChatCompletion(
 		content: finalSystemPrompt.trim()
 	});
 
-	// Add conversation history
+	// Add conversation history. Narration isn't anyone's line: it's sent on the
+	// user side, marked, so the character reads it as what's happening rather
+	// than as something {{user}} said. (A mid-conversation system message would
+	// be cleaner, but not every provider accepts one.)
 	for (const msg of conversationHistory) {
+		if (msg.role === 'narrator') {
+			formattedMessages.push({ role: 'user', content: `[Narration: ${msg.content}]` });
+			continue;
+		}
 		formattedMessages.push({
 			role: msg.role as 'user' | 'assistant',
 			content: msg.content
@@ -266,8 +276,15 @@ export async function generateImpersonation(
 		content: impersonatePrompt.trim()
 	});
 
-	// Add conversation history
+	// Add conversation history. Narration isn't anyone's line: it's sent on the
+	// user side, marked, so the character reads it as what's happening rather
+	// than as something {{user}} said. (A mid-conversation system message would
+	// be cleaner, but not every provider accepts one.)
 	for (const msg of conversationHistory) {
+		if (msg.role === 'narrator') {
+			formattedMessages.push({ role: 'user', content: `[Narration: ${msg.content}]` });
+			continue;
+		}
 		formattedMessages.push({
 			role: msg.role as 'user' | 'assistant',
 			content: msg.content

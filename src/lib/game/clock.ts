@@ -1,12 +1,16 @@
 /**
  * The game clock. Shared by client and server.
  *
- * Stored as `games.day` + `games.hour` (0-23). The weekday is derived from the
- * day counter — day 1 is a Monday — so there is no column for it and no way for
+ * Stored as `games.day` + `games.hour` (0-23) + `games.minute` (0-59). Rules
+ * that care about the time of day (opening hours, shifts) look at the hour;
+ * minutes come from things that take less than an hour, like conversation.
+ * The weekday is derived from the day counter — day 1 is a Monday — so there is no column for it and no way for
  * the two to drift apart.
  */
 
 export const HOURS_PER_DAY = 24;
+export const MINUTES_PER_HOUR = 60;
+export const MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
 
 /** Hour a new life starts at. */
 export const DEFAULT_START_HOUR = 8;
@@ -16,6 +20,12 @@ export const WAKE_HOUR = 8;
 
 /** Hours that pass when the player chooses to wait. */
 export const WAIT_HOURS = 1;
+
+/**
+ * Minutes that pass each time you say something in a conversation, picked at
+ * random in this range (inclusive) so time doesn't tick in lockstep.
+ */
+export const CHAT_MINUTES = { min: 1, max: 2 } as const;
 
 /** Money a new life starts with, unless the setup form says otherwise. */
 export const DEFAULT_STARTING_MONEY = 1000;
@@ -55,9 +65,24 @@ export function hourLabel(hour: number): string {
 	return `${String(hour).padStart(2, '0')}:00`;
 }
 
-/** "Monday · Day 1 · 08:00" — weekday reads naturally, the day number orders. */
-export function clockLabel(day: number, hour: number): string {
-	return `${weekdayLabel(day)} · Day ${day} · ${hourLabel(hour)}`;
+/** 24-hour clock face with minutes: (8, 5) → "08:05". */
+export function timeLabel(hour: number, minute: number = 0): string {
+	return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** "Monday · Day 1 · 08:05" — weekday reads naturally, the day number orders. */
+export function clockLabel(day: number, hour: number, minute: number = 0): string {
+	return `${weekdayLabel(day)} · Day ${day} · ${timeLabel(hour, minute)}`;
+}
+
+/** 560 → "9 hours 20 minutes", 60 → "1 hour", 45 → "45 minutes". */
+export function durationLabel(minutes: number): string {
+	const h = Math.floor(minutes / MINUTES_PER_HOUR);
+	const m = minutes % MINUTES_PER_HOUR;
+	const parts: string[] = [];
+	if (h > 0) parts.push(`${h} ${h === 1 ? 'hour' : 'hours'}`);
+	if (m > 0 || h === 0) parts.push(`${m} ${m === 1 ? 'minute' : 'minutes'}`);
+	return parts.join(' ');
 }
 
 /**
@@ -69,7 +94,36 @@ export function hoursUntilWake(hour: number, wakeHour: number = WAKE_HOUR): numb
 	return diff === 0 ? HOURS_PER_DAY : diff;
 }
 
-/** Move the clock forward, rolling over midnight into the next day. */
+/**
+ * Minutes of sleep from `hour:minute` until the next `wakeHour`:00. Always
+ * positive, for the same reason as `hoursUntilWake`.
+ */
+export function minutesUntilWake(hour: number, minute: number, wakeHour: number = WAKE_HOUR): number {
+	return hoursUntilWake(hour, wakeHour) * MINUTES_PER_HOUR - minute;
+}
+
+/**
+ * Move the clock forward by minutes, rolling over the hour and midnight.
+ */
+export function addMinutes(
+	day: number,
+	hour: number,
+	minute: number,
+	minutes: number
+): { day: number; hour: number; minute: number } {
+	const total = hour * MINUTES_PER_HOUR + minute + minutes;
+	const inDay = ((total % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+	return {
+		day: day + Math.floor(total / MINUTES_PER_DAY),
+		hour: Math.floor(inDay / MINUTES_PER_HOUR),
+		minute: inDay % MINUTES_PER_HOUR
+	};
+}
+
+/**
+ * Move the clock forward whole hours, rolling over midnight into the next day.
+ * Minutes don't change, so callers leave the minute as it is.
+ */
 export function addHours(day: number, hour: number, hours: number): { day: number; hour: number } {
 	const total = hour + hours;
 	return {

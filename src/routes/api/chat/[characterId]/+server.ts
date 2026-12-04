@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { conversations, messages, characters } from '$lib/server/db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, isNull } from 'drizzle-orm';
 
 // GET - Get or create conversation and fetch messages
 export const GET: RequestHandler = async ({ params, cookies }) => {
@@ -24,6 +24,7 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 				and(
 					eq(conversations.userId, parseInt(userId)),
 					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId),
 					eq(conversations.isActive, true)
 				)
 			)
@@ -37,7 +38,8 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 				.where(
 					and(
 						eq(conversations.userId, parseInt(userId)),
-						eq(conversations.characterId, characterId)
+						eq(conversations.characterId, characterId),
+						isNull(conversations.gameId)
 					)
 				)
 				.limit(1);
@@ -108,7 +110,8 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 			.where(
 				and(
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			)
 			.orderBy(desc(conversations.createdAt));

@@ -77,7 +77,7 @@ class EncounterService {
 
 		const [updated] = await db
 			.update(games)
-			.set({ encounterCharacterId: null, updatedAt: new Date() })
+			.set({ encounterCharacterId: null, encounterConversationId: null, updatedAt: new Date() })
 			.where(eq(games.id, gameId))
 			.returning();
 		return updated;

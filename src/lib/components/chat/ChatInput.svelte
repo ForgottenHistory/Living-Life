@@ -5,10 +5,12 @@
 		impersonating: boolean;
 		generatingImage: boolean;
 		onSend: (message: string) => void;
-		onGenerate: () => void;
+		// Optional: a chat that doesn't offer one of these leaves it out, and its
+		// button isn't shown (encounter scenes have no impersonate or images yet).
+		onGenerate?: () => void;
 		onRegenerate: () => void;
-		onImpersonate: () => void;
-		onGenerateImage: (type: 'character' | 'user' | 'scene' | 'raw') => void;
+		onImpersonate?: () => void;
+		onGenerateImage?: (type: 'character' | 'user' | 'scene' | 'raw') => void;
 	}
 
 	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage }: Props = $props();
@@ -35,13 +37,13 @@
 			onSend(message);
 			input = '';
 		} else {
-			onGenerate();
+			onGenerate?.();
 		}
 	}
 
 	function handleImageGenerate(type: 'character' | 'user' | 'scene' | 'raw') {
 		showImageDropdown = false;
-		onGenerateImage(type);
+		onGenerateImage?.(type);
 	}
 
 	function handleClickOutside(e: MouseEvent) {
@@ -57,6 +59,7 @@
 <div class="bg-[var(--bg-secondary)] border-t border-[var(--border-primary)] px-6 py-4">
 	<div class="max-w-4xl mx-auto flex items-end gap-3">
 		<div class="flex items-center">
+			{#if onImpersonate}
 			<button
 				onclick={onImpersonate}
 				{disabled}
@@ -67,6 +70,8 @@
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
 				</svg>
 			</button>
+			{/if}
+			{#if onGenerateImage}
 			<!-- Image Generation Button with Dropdown -->
 			<div class="relative image-dropdown-container">
 				<button
@@ -126,6 +131,7 @@
 					</div>
 				{/if}
 			</div>
+			{/if}
 			<button
 				onclick={onRegenerate}
 				disabled={disabled || !hasAssistantMessages}
@@ -149,9 +155,9 @@
 			onclick={handleSubmit}
 			{disabled}
 			class="px-6 py-3 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
-			title={input.trim() ? 'Send message' : 'Generate bot response'}
+			title={input.trim() || !onGenerate ? 'Send message' : 'Generate bot response'}
 		>
-			{#if input.trim()}
+			{#if input.trim() || !onGenerate}
 				Send
 			{:else}
 				Generate

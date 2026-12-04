@@ -2,9 +2,11 @@
 	import {
 		HOURS_PER_DAY,
 		WAKE_HOUR,
-		addHours,
+		addMinutes,
+		durationLabel,
 		hourLabel,
-		hoursUntilWake,
+		minutesUntilWake,
+		timeLabel,
 		weekdayLabel
 	} from '$lib/game/clock';
 
@@ -12,12 +14,14 @@
 		show = $bindable(false),
 		day,
 		hour,
+		minute,
 		sleeping = false,
 		onSleep
 	}: {
 		show: boolean;
 		day: number;
 		hour: number;
+		minute: number;
 		sleeping?: boolean;
 		onSleep: (wakeHour: number) => void;
 	} = $props();
@@ -36,8 +40,8 @@
 		Array.from({ length: HOURS_PER_DAY }, (_, i) => (hour + 1 + i) % HOURS_PER_DAY)
 	);
 
-	let hours = $derived(hoursUntilWake(hour, wakeHour));
-	let wakeAt = $derived(addHours(day, hour, hours));
+	let minutes = $derived(minutesUntilWake(hour, minute, wakeHour));
+	let wakeAt = $derived(addMinutes(day, hour, minute, minutes));
 	let whenLabel = $derived(
 		wakeAt.day === day ? 'today' : wakeAt.day === day + 1 ? 'tomorrow' : weekdayLabel(wakeAt.day)
 	);
@@ -66,7 +70,7 @@
 		>
 			<h3 id="sleep-title" class="text-xl font-bold text-[var(--text-primary)]">Sleep</h3>
 			<p class="text-sm text-[var(--text-secondary)] mt-1">
-				It's {hourLabel(hour)}. When do you want to wake up?
+				It's {timeLabel(hour, minute)}. When do you want to wake up?
 			</p>
 
 			<div class="grid grid-cols-6 gap-2 mt-5">
@@ -86,7 +90,7 @@
 
 			<p class="text-sm text-[var(--text-primary)] mt-5 tabular-nums">
 				Wake up {whenLabel} at {hourLabel(wakeHour)}
-				<span class="text-[var(--text-muted)]">· {hours} {hours === 1 ? 'hour' : 'hours'} of sleep</span>
+				<span class="text-[var(--text-muted)]">· {durationLabel(minutes)} of sleep</span>
 			</p>
 
 			<div class="flex items-center gap-3 justify-end mt-6">

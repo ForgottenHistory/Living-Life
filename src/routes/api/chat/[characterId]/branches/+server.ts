@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { conversations, messages } from '$lib/server/db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, isNull } from 'drizzle-orm';
 
 // GET - List all branches for a character
 export const GET: RequestHandler = async ({ params, cookies }) => {
@@ -22,7 +22,8 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 			.where(
 				and(
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			)
 			.orderBy(desc(conversations.createdAt));
@@ -101,7 +102,8 @@ export const POST: RequestHandler = async ({ params, request, cookies }) => {
 			.where(
 				and(
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			);
 

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
@@ -253,6 +253,13 @@ export const conversations = sqliteTable('conversations', {
 	parentConversationId: integer('parent_conversation_id'), // ID of conversation this branched from
 	branchPointMessageId: integer('branch_point_message_id'), // Message ID where branch was created
 	isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true), // Currently active branch for this character
+	// Set for conversations that happen inside a life (encounters); null for
+	// library chats. Library lookups filter on null so a scene never turns up as
+	// someone's "active" chat. Deleting the life deletes its conversations.
+	gameId: integer('game_id').references((): AnySQLiteColumn => games.id, { onDelete: 'cascade' }),
+	// Where and when the scene happens, rebuilt on every message (as in Tenants).
+	// Takes the place of the card's own scenario, which was written for elsewhere.
+	scenario: text('scenario'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
@@ -298,8 +305,15 @@ export const games = sqliteTable('games', {
 	encounterCharacterId: integer('encounter_character_id').references(() => characters.id, {
 		onDelete: 'set null'
 	}),
+	// The conversation with them, once you've chosen to engage. Cleared together
+	// with the encounter — leaving, or anything that moves the clock, ends it.
+	encounterConversationId: integer('encounter_conversation_id').references(
+		(): AnySQLiteColumn => conversations.id,
+		{ onDelete: 'set null' }
+	),
 	day: integer('day').notNull().default(1),
 	hour: integer('hour').notNull().default(8), // 0-23
+	minute: integer('minute').notNull().default(0), // 0-59
 	money: real('money').notNull().default(1000),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()

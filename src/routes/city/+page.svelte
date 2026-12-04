@@ -1,11 +1,13 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import SleepModal from '$lib/components/game/SleepModal.svelte';
 	import {
 		addHours,
+		durationLabel,
 		hourLabel,
+		timeLabel,
 		weekdayLabel,
 		isWeekend,
 		WAIT_HOURS
@@ -23,11 +25,13 @@
 		getJob,
 		jobsAt,
 		isDuringShift,
-		hoursLeftInShift,
+		minutesLeftInShift,
+		payFor,
 		nextShift,
 		shiftLabel,
 		workdaysLabel
 	} from '$lib/game/jobs';
+	import { formatMoney } from '$lib/game/money';
 
 	let { data }: { data: PageData } = $props();
 
@@ -117,8 +121,15 @@
 		const result = await act('sleep', `/api/games/${game.id}/sleep`, { wakeHour });
 		sleepOpen = false;
 		if (result) {
-			notice = `You slept ${result.hours} ${result.hours === 1 ? 'hour' : 'hours'}. Good morning.`;
+			notice = `You slept ${durationLabel(result.minutes)}. Good morning.`;
 		}
+	}
+
+	// Talk to them. The narrator sets the scene before the page opens, so this
+	// waits on one LLM call. Engaging again resumes the same conversation.
+	async function engage() {
+		const result = await act('engage', `/api/games/${game.id}/encounter/engage`);
+		if (result) await goto(`/scene/${result.conversationId}`);
 	}
 
 	function ignoreEncounter() {
@@ -128,7 +139,7 @@
 	async function work() {
 		const result = await act('work', `/api/games/${game.id}/work`);
 		if (result) {
-			notice = `You worked ${result.hours} ${result.hours === 1 ? 'hour' : 'hours'} and earned $${result.earned.toLocaleString()}.`;
+			notice = `You worked ${durationLabel(result.minutes)} and earned ${formatMoney(result.earned)}.`;
 		}
 	}
 </script>
@@ -185,7 +196,7 @@
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Time</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
-							{hourLabel(game.hour)}
+							{timeLabel(game.hour, game.minute)}
 						</p>
 					</div>
 					<div>
@@ -197,7 +208,7 @@
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Money</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
-							${game.money.toLocaleString()}
+							{formatMoney(game.money)}
 						</p>
 					</div>
 				</div>
@@ -281,11 +292,14 @@
 						</div>
 						<div class="flex items-center gap-2 flex-shrink-0">
 							<button
-								disabled
-								title="Talking to people comes in the next step"
-								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium opacity-40 cursor-not-allowed whitespace-nowrap"
+								onclick={engage}
+								disabled={busy !== null}
+								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center gap-2"
 							>
-								Engage
+								{#if busy === 'engage'}
+									<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+								{/if}
+								{game.encounterConversationId ? 'Continue talking' : 'Engage'}
 							</button>
 							<button
 								onclick={ignoreEncounter}
@@ -330,7 +344,7 @@
 												class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap tabular-nums"
 											>
 												{#if onShift}
-													{busy === 'work' ? 'Working…' : `Work until ${hourLabel(job.shift.end)} · +$${(hoursLeftInShift(job, game.hour) * job.hourlyPay).toLocaleString()}`}
+													{busy === 'work' ? 'Working…' : `Work until ${hourLabel(job.shift.end)} · +${formatMoney(payFor(job, minutesLeftInShift(job, game.hour, game.minute)))}`}
 												{:else}
 													Not on shift
 												{/if}
@@ -409,6 +423,7 @@
 		bind:show={sleepOpen}
 		day={game.day}
 		hour={game.hour}
+		minute={game.minute}
 		sleeping={busy === 'sleep'}
 		onSleep={sleep}
 	/>

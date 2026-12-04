@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { conversations, messages } from '$lib/server/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 
 // PUT - Switch to this branch (make it active)
 export const PUT: RequestHandler = async ({ params, cookies }) => {
@@ -25,7 +25,8 @@ export const PUT: RequestHandler = async ({ params, cookies }) => {
 				and(
 					eq(conversations.id, branchId),
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			)
 			.limit(1);
@@ -41,7 +42,8 @@ export const PUT: RequestHandler = async ({ params, cookies }) => {
 			.where(
 				and(
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			);
 
@@ -82,7 +84,8 @@ export const PATCH: RequestHandler = async ({ params, request, cookies }) => {
 				and(
 					eq(conversations.id, branchId),
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			)
 			.returning();
@@ -119,7 +122,8 @@ export const DELETE: RequestHandler = async ({ params, cookies }) => {
 			.where(
 				and(
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			);
 
@@ -135,7 +139,8 @@ export const DELETE: RequestHandler = async ({ params, cookies }) => {
 				and(
 					eq(conversations.id, branchId),
 					eq(conversations.userId, parseInt(userId)),
-					eq(conversations.characterId, characterId)
+					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId)
 				)
 			)
 			.limit(1);
@@ -155,7 +160,8 @@ export const DELETE: RequestHandler = async ({ params, cookies }) => {
 				.where(
 					and(
 						eq(conversations.userId, parseInt(userId)),
-						eq(conversations.characterId, characterId)
+						eq(conversations.characterId, characterId),
+						isNull(conversations.gameId)
 					)
 				)
 				.limit(1);

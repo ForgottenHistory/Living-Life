@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { characters, conversations, messages } from '$lib/server/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { sdService } from '$lib/server/services/sdService';
 import { sdSettingsService } from '$lib/server/services/sdSettingsService';
 import { getSocketServer } from '$lib/server/socket';
@@ -48,6 +48,7 @@ export const POST: RequestHandler = async ({ params, cookies, request }) => {
 				and(
 					eq(conversations.userId, parseInt(userId)),
 					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId),
 					eq(conversations.isActive, true)
 				)
 			)

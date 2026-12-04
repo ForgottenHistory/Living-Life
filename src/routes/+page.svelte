@@ -3,6 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import { clockLabel } from '$lib/game/clock';
+	import { formatMoney } from '$lib/game/money';
 	import { getLocation } from '$lib/game/city';
 
 	let { data }: { data: PageData } = $props();
@@ -13,9 +14,7 @@
 	let busyId = $state<number | null>(null);
 	let error = $state<string | null>(null);
 
-	function money(amount: number): string {
-		return `$${amount.toLocaleString()}`;
-	}
+	const money = formatMoney;
 
 	async function switchTo(gameId: number) {
 		if (busyId !== null) return;
@@ -77,7 +76,7 @@
 							{game.cityName}
 						</h1>
 						<p class="text-sm text-[var(--text-muted)] mt-1.5 tabular-nums">
-							{clockLabel(game.day, game.hour)}
+							{clockLabel(game.day, game.hour, game.minute)}
 						</p>
 					</div>
 
@@ -164,7 +163,7 @@
 									<div class="flex-1 min-w-0">
 										<p class="font-medium text-[var(--text-primary)] truncate">{other.cityName}</p>
 										<p class="text-xs text-[var(--text-muted)] tabular-nums">
-											{clockLabel(other.day, other.hour)} · {money(other.money)}
+											{clockLabel(other.day, other.hour, other.minute)} · {money(other.money)}
 										</p>
 									</div>
 									<button

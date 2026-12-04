@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { conversations, messages, characters, llmSettings } from '$lib/server/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { generateImpersonation } from '$lib/server/llm';
 
 // POST - Generate a message as the user (impersonation)
@@ -26,6 +26,7 @@ export const POST: RequestHandler = async ({ params, cookies }) => {
 				and(
 					eq(conversations.userId, parseInt(userId)),
 					eq(conversations.characterId, characterId),
+					isNull(conversations.gameId),
 					eq(conversations.isActive, true)
 				)
 			)
