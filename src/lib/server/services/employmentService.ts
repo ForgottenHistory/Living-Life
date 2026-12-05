@@ -2,10 +2,11 @@ import { db } from '../db';
 import { games } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
-import { gameService, GameActionError } from './gameService';
+import { gameService, GameActionError, type ActionResult } from './gameService';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
-import { addHours, addMinutes, hourLabel, weekdayLabel } from '$lib/game/clock';
+import { MINUTES_PER_HOUR, hourLabel, weekdayLabel } from '$lib/game/clock';
+import { STARVING_AT, spendTime } from '$lib/game/needs';
 import { getLocation, isOpenAt } from '$lib/game/city';
 import {
 	APPLY_HOURS,
@@ -16,8 +17,7 @@ import {
 	payFor
 } from '$lib/game/jobs';
 
-export interface WorkResult {
-	game: Game;
+export interface WorkResult extends ActionResult {
 	minutes: number;
 	earned: number;
 }
@@ -31,7 +31,7 @@ class EmploymentService {
 	 * Ask about work and get hired. You have to be at the job's location while
 	 * it's open, and not already employed. Costs APPLY_HOURS.
 	 */
-	async apply(gameId: number, userId: number, jobId: string): Promise<Game | null> {
+	async apply(gameId: number, userId: number, jobId: string): Promise<ActionResult | null> {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
 
@@ -58,22 +58,21 @@ class EmploymentService {
 			throw new GameActionError(`${place.name} is closed — there's nobody to ask`, 409);
 		}
 
-		const next = addHours(game.day, game.hour, APPLY_HOURS);
+		const spent = spendTime(game, APPLY_HOURS * MINUTES_PER_HOUR);
 		const [updated] = await db
 			.update(games)
 			// An hour passes asking around; whoever was here has moved on.
 			.set({
 				jobId: job.id,
-				day: next.day,
-				hour: next.hour,
 				...NO_ENCOUNTER,
+				...spent.set,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
-		return updated;
+		return { game: updated, passedOut: spent.passedOut };
 	}
 
 	/** Leave your job. Takes no time. */
@@ -115,28 +114,29 @@ class EmploymentService {
 				: '';
 			throw new GameActionError(`You're not on shift right now.${when}`, 409);
 		}
+		if (game.hunger >= STARVING_AT) {
+			throw new GameActionError("You're too hungry to work. Eat something first.", 409);
+		}
 
 		// Paid by the minute: turning up at 09:40 for a 09:00 shift costs you 40.
 		const minutes = minutesLeftInShift(job, game.hour, game.minute);
 		const earned = payFor(job, minutes);
-		const next = addMinutes(game.day, game.hour, game.minute, minutes);
+		const spent = spendTime(game, minutes);
 
 		const [updated] = await db
 			.update(games)
 			.set({
-				day: next.day,
-				hour: next.hour,
-				minute: next.minute,
 				money: Math.round((game.money + earned) * 100) / 100,
-				// The end of a shift may find someone at your workplace.
-				...(await encounterService.roll(userId, job.locationId)),
+				// The end of a shift may find someone at your workplace (not if you passed out).
+				...(spent.passedOut === null ? await encounterService.roll(userId, job.locationId) : NO_ENCOUNTER),
+				...spent.set,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
-		return { game: updated, minutes, earned };
+		return { game: updated, passedOut: spent.passedOut, minutes, earned };
 	}
 }
 

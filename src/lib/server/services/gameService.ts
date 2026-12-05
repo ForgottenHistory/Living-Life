@@ -5,11 +5,14 @@ import type { Game } from '../db/schema';
 import {
 	DEFAULT_START_HOUR,
 	DEFAULT_STARTING_MONEY,
+	MINUTES_PER_HOUR,
 	addHours,
-	addMinutes,
 	hourLabel,
 	minutesUntilWake
 } from '$lib/game/clock';
+import { STARTING_NEEDS, spendTime } from '$lib/game/needs';
+import { MEAL_MINUTES, getMeal } from '$lib/game/meals';
+import { formatMoney } from '$lib/game/money';
 import {
 	HOME_LOCATION_ID,
 	TRAVEL_HOURS,
@@ -23,6 +26,14 @@ import { memoryService } from './memoryService';
 
 // Re-exported so endpoints keep importing it from here.
 export { GameActionError };
+export { spendTime };
+
+/** The outcome of an action that moves the clock. */
+export interface ActionResult {
+	game: Game;
+	/** Minutes spent passed out from exhaustion afterwards, or null if you didn't. */
+	passedOut: number | null;
+}
 
 export interface CreateGameInput {
 	cityName: string;
@@ -90,6 +101,7 @@ class GameService {
 					hour: DEFAULT_START_HOUR,
 				minute: 0,
 					money,
+					...STARTING_NEEDS,
 					createdAt: new Date(),
 					updatedAt: new Date()
 				})
@@ -125,7 +137,7 @@ class GameService {
 	 * Go somewhere else in the city. Costs TRAVEL_HOURS, and the destination
 	 * must be open when you arrive, not when you leave.
 	 */
-	async travel(gameId: number, userId: number, locationId: string): Promise<Game | null> {
+	async travel(gameId: number, userId: number, locationId: string): Promise<ActionResult | null> {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
@@ -146,43 +158,82 @@ class GameService {
 			);
 		}
 
+		const spent = spendTime(game, TRAVEL_HOURS * MINUTES_PER_HOUR);
 		const [updated] = await db
 			.update(games)
 			.set({
 				locationId,
-				day: arrival.day,
-				hour: arrival.hour,
-				// Arriving somewhere public may turn up someone.
-				...(await encounterService.roll(userId, locationId)),
+				// Arriving somewhere public may turn up someone (not if you passed out)
+				...(spent.passedOut === null ? await encounterService.roll(userId, locationId) : NO_ENCOUNTER),
+				...spent.set,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
-		return updated;
+		return { game: updated, passedOut: spent.passedOut };
 	}
 
 	/** Let time pass where you are. */
-	async wait(gameId: number, userId: number, hours: number): Promise<Game | null> {
+	async wait(gameId: number, userId: number, hours: number): Promise<ActionResult | null> {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
-		const next = addHours(game.day, game.hour, hours);
+		const spent = spendTime(game, hours * MINUTES_PER_HOUR);
 		const [updated] = await db
 			.update(games)
 			.set({
-				day: next.day,
-				hour: next.hour,
 				// Whoever was here has moved on; spending time may bring someone new.
-				...(await encounterService.roll(userId, game.locationId)),
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId) : NO_ENCOUNTER),
+				...spent.set,
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, gameId))
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
-		return updated;
+		return { game: updated, passedOut: spent.passedOut };
+	}
+
+	/**
+	 * Eat a meal where you are: the place must serve it and be open, and you
+	 * must afford it. Takes MEAL_MINUTES and empties hunger. Time spent in
+	 * public, so it rolls for an encounter like waiting does.
+	 */
+	async eat(gameId: number, userId: number, mealId: string): Promise<ActionResult | null> {
+		const game = await this.getGameById(gameId, userId);
+		if (!game) return null;
+
+		const meal = getMeal(mealId);
+		if (!meal) {
+			throw new GameActionError('No such meal', 400);
+		}
+		const place = getLocation(meal.locationId);
+		if (game.locationId !== meal.locationId) {
+			throw new GameActionError(`You need to be at ${place.name} to eat that`, 400);
+		}
+		if (!isOpenAt(place, game.hour)) {
+			throw new GameActionError(`${place.name} is closed`, 409);
+		}
+		if (game.money < meal.price) {
+			throw new GameActionError(`You can't afford that (${formatMoney(meal.price)})`, 409);
+		}
+
+		const spent = spendTime(game, MEAL_MINUTES, 'eating');
+		const [updated] = await db
+			.update(games)
+			.set({
+				money: Math.round((game.money - meal.price) * 100) / 100,
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId) : NO_ENCOUNTER),
+				...spent.set,
+				updatedAt: new Date()
+			})
+			.where(eq(games.id, gameId))
+			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
+		return { game: updated, passedOut: spent.passedOut };
 	}
 
 	/** Sleep until the next `wakeHour` (0-23). Only at home. */
@@ -204,13 +255,10 @@ class GameService {
 
 		// You wake on the hour, so a nap from 22:40 is 9 hours 20 minutes.
 		const minutes = minutesUntilWake(game.hour, game.minute, wakeHour);
-		const next = addMinutes(game.day, game.hour, game.minute, minutes);
 		const [updated] = await db
 			.update(games)
 			.set({
-				day: next.day,
-				hour: next.hour,
-				minute: next.minute,
+				...spendTime(game, minutes, 'asleep').set,
 				...NO_ENCOUNTER,
 				updatedAt: new Date()
 			})

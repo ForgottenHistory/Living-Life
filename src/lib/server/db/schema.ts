@@ -333,6 +333,9 @@ export const games = sqliteTable('games', {
 	hour: integer('hour').notNull().default(8), // 0-23
 	minute: integer('minute').notNull().default(0), // 0-59
 	money: real('money').notNull().default(1000),
+	// Needs, 0 (fine) to 100 (the limit); rates live in $lib/game/needs.ts.
+	hunger: real('hunger').notNull().default(20),
+	fatigue: real('fatigue').notNull().default(10),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date()),

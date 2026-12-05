@@ -21,11 +21,11 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	}
 
 	try {
-		const game = await employmentService.apply(gameId, parseInt(userId), data.jobId);
-		if (!game) {
+		const result = await employmentService.apply(gameId, parseInt(userId), data.jobId);
+		if (!result) {
 			return json({ error: 'Game not found' }, { status: 404 });
 		}
-		return json({ game });
+		return json(result);
 	} catch (error) {
 		if (error instanceof GameActionError) {
 			return json({ error: error.message }, { status: error.status });

@@ -20,11 +20,11 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	}
 
 	try {
-		const game = await gameService.travel(gameId, parseInt(userId), data.locationId);
-		if (!game) {
+		const result = await gameService.travel(gameId, parseInt(userId), data.locationId);
+		if (!result) {
 			return json({ error: 'Game not found' }, { status: 404 });
 		}
-		return json({ game });
+		return json(result);
 	} catch (error) {
 		if (error instanceof GameActionError) {
 			return json({ error: error.message }, { status: error.status });

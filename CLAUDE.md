@@ -15,7 +15,8 @@ far: monochrome theme, renamed to Living Life, **game setup** (city name,
 starting money; multiple saves, one active), and **the city view** — prebuilt
 locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
 asking at a workplace, work shifts for pay, quit; **sleep** at home until a
-chosen hour; **random encounters** with library characters in public places
+chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
+**random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it.
 
@@ -129,7 +130,7 @@ One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
 ('player' | 'character', who made the move),
 `encounterConversationId` (the live chat with them, once engaged), `day`,
 `hour` (0-23), `minute` (0-59),
-`money`, `isActive`. **One active game per user** — `createGame()` and
+`money`, `hunger`, `fatigue` (0-100), `isActive`. **One active game per user** — `createGame()` and
 `setActiveGame()` deactivate the others in the same transaction
 (`gameService.ts`, ported from Tenants' `houseService`).
 
@@ -147,6 +148,7 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/games/[gameId]/job/apply` (`{ jobId }`),
 `POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`,
 `POST /api/games/[gameId]/sleep` (`{ wakeHour }`, default `WAKE_HOUR`),
+`POST /api/games/[gameId]/eat` (`{ mealId }`),
 `POST /api/games/[gameId]/encounter/dismiss`,
 `POST /api/games/[gameId]/encounter/engage` (→ `{ conversationId }`),
 `POST /api/scenes/[conversationId]/send` (`{ message }`),
@@ -192,7 +194,9 @@ waiting in the café past 19:00 leaves you there. Undecided.
 
 Layout follows Tenants' `/house`: header (back, name, the clock-moving action,
 then Day / Time / Job / Money), "You are at" (with a **Work here** panel when
-the place has jobs), then the other locations as cards.
+the place has jobs) with **Remembered** in a fixed `lg:w-80` column to its right
+(Tenants' side-panel layout; stacks below on narrow screens), then the other
+locations as cards, full width.
 
 ### Employment (`src/lib/game/jobs.ts`, `employmentService.ts`)
 
@@ -218,6 +222,34 @@ work means walking the city.
   also fit inside its location's opening hours.
 - **Missed shifts have no consequence** yet — deliberately, until the basics
   feel right.
+
+### Needs (`src/lib/game/needs.ts`, `meals.ts`)
+
+**Hunger and fatigue**, ported from Housemates' `systems/needs.ts` for the
+player. Stored on the life (`games.hunger`, `games.fatigue`, 0-100, **higher is
+more pressing**). Rates are per in-game minute; the tuning is Housemates'.
+
+- **Everything that moves the clock goes through `spendTime(game, minutes,
+  activity)`** (`'awake' | 'asleep' | 'eating'`), which returns the new clock
+  and needs to set. New clock-moving actions must use it too, or needs freeze.
+- **Hunger** fills in 12 waking hours, at half rate asleep
+  (`ASLEEP_HUNGER_FACTOR`), and empties during a meal. **At 100 you can't
+  work** (409, "Too hungry to work" on the button).
+- **Fatigue** fills in 16 waking hours (eating counts as awake) and empties
+  over 8 hours of sleep. **At 100 you pass out**: you wake up at home once it's
+  cleared (`minutesToRest`), the encounter is cleared instead of rolled, and the
+  action returns `passedOut` (minutes) for the city page's notice. Judged at the
+  **end** of an action, so a shift that exhausts you is still paid. **Not
+  mid-chat**: chat moves needs but fatigue stops at 100, and the next action
+  outside it passes you out.
+- **Meals** (`MEALS`) belong to a location like jobs: café and bar. **No food at
+  home**, on purpose, so hunger sends you out. Eating needs the place open and
+  the money, takes `MEAL_MINUTES` (30), and rolls an encounter like waiting.
+- Clock-moving actions return `{ game, passedOut }` (work adds `minutes`,
+  `earned`; sleep returns `{ game, minutes }`).
+- Labels (`hungerLevel`, `fatigueLevel`, Housemates' thresholds) show in the
+  city header: `--warning` when pressing, `--error` at the limit.
+- Characters don't see your needs yet (not in the scenario).
 
 ### Encounters (`encounterService.ts`)
 

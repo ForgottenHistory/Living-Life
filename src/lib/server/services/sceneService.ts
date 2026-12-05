@@ -13,8 +13,9 @@ import { callLlm } from './llmCallService';
 import { generateChatCompletion, generateImpersonation } from '../llm';
 import type { ImpersonateStyle } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
-import { addMinutes, CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
+import { spendTime } from '$lib/game/needs';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -273,10 +274,19 @@ class SceneService {
 
 		// Talking takes time. The reply is generated at the new time, so the
 		// character sees the clock it's actually answering at.
-		const next = addMinutes(game.day, game.hour, game.minute, randomChatMinutes());
+		// Needs move with the clock, but you don't pass out mid-conversation:
+		// fatigue stops at the limit and the next action outside the chat does it.
+		const { set: next } = spendTime(game, randomChatMinutes());
 		const [updatedGame] = await db
 			.update(games)
-			.set({ day: next.day, hour: next.hour, minute: next.minute, updatedAt: new Date() })
+			.set({
+				day: next.day,
+				hour: next.hour,
+				minute: next.minute,
+				hunger: next.hunger,
+				fatigue: next.fatigue,
+				updatedAt: new Date()
+			})
 			.where(eq(games.id, game.id))
 			.returning();
 

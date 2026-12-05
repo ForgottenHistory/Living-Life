@@ -16,11 +16,11 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 	}
 
 	try {
-		const game = await gameService.wait(gameId, parseInt(userId), WAIT_HOURS);
-		if (!game) {
+		const result = await gameService.wait(gameId, parseInt(userId), WAIT_HOURS);
+		if (!result) {
 			return json({ error: 'Game not found' }, { status: 404 });
 		}
-		return json({ game });
+		return json(result);
 	} catch (error) {
 		console.error('Failed to wait:', error);
 		return json({ error: 'Failed to wait' }, { status: 500 });
