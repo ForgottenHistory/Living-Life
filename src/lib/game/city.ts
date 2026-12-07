@@ -109,6 +109,34 @@ export const LOCATIONS: readonly Location[] = [
 			evening: 'Filling up: after-work drinks at the counter, the jukebox low, the booths still free.',
 			night: 'Loud and crowded: the jukebox turned up, every booth full, people shouting orders over each other.'
 		}
+	},
+	{
+		id: 'club',
+		name: 'The Brass Monkey',
+		description:
+			'A night club: a dark dance floor under a rig of coloured lights, a DJ booth at one end, a long bar along the side, a few booths and tables round the edge, and a bouncer at the door.',
+		hours: { open: 21, close: 4 },
+		isPublic: true,
+		atPhase: {
+			morning: 'Closed. The doors are locked; inside, the cleaners sweep a sticky floor under the plain white work lights.',
+			afternoon: 'Closed. The bar staff restock the fridges under the work lights while someone tests the sound system.',
+			evening: 'Doors open at nine: a queue along the pavement, the bouncer checking IDs, inside the floor still half-empty while the DJ warms up.',
+			night: 'Packed and deafening: the dance floor heaving under the lights, the bar three deep, people shouting into each other\'s ears.'
+		}
+	},
+	{
+		id: 'gym',
+		name: 'City Gym',
+		description:
+			'A 24-hour gym on the first floor above a supermarket: rows of treadmills facing tall windows onto the street, a free-weights area along a mirrored wall, racks and benches, and a front desk by the stairs.',
+		hours: null,
+		isPublic: true,
+		atPhase: {
+			morning: 'Early risers before work: every treadmill running, people waiting for the squat racks, gym bags and coffee cups by the desk.',
+			afternoon: 'Quiet: a few regulars working through their sets, a personal trainer with a client, sunlight across the treadmills.',
+			evening: 'The after-work rush: every rack and bench taken, music up, the windows dark and full of reflections.',
+			night: 'Nearly empty under the fluorescent lights: one or two late lifters with headphones in, the desk unstaffed, the street outside asleep.'
+		}
 	}
 ];
 

@@ -224,7 +224,7 @@ greyed when closed on arrival) and **Remembered**.
 
 ### Location art (`scripts/gen_scene.py`, `static/scenes/`)
 
-One image per location **and phase** (20 for 5 places), anime background
+One image per location **and phase** (28 for 7 places), anime background
 style, **`bytedance/seedream-v5.5`** on NanoGPT (~$0.02-0.03 each, ~35 s).
 nano-banana-2.1 was tried and looked more anime and followed text more closely,
 but the user preferred Seedream.
