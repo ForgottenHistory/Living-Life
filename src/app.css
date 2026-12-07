@@ -2,6 +2,7 @@
 
 /* Monochrome Theme - black and white, no hue accent.
  * The location art carries the colour; the UI stays out of its way.
+ * Hue only where it means something: status, phases of the day, need levels.
  * The accent is white, so anything drawn ON an accent fill must use
  * --on-accent for its text, never text-white. */
 :root {
@@ -40,6 +41,19 @@
 	--success: #22c55e;
 	--warning: #f59e0b;
 	--error: #ef4444;
+
+	/* Phases of the day - the time reads in its phase's colour (clock.ts PHASES) */
+	--phase-morning: #fcd34d;
+	--phase-afternoon: #7dd3fc;
+	--phase-evening: #fb923c;
+	--phase-night: #a5b4fc;
+
+	/* Need levels, calm to alarming (needs.ts NeedTone). Critical matches --error. */
+	--need-fine: #86efac;
+	--need-mild: #fde047;
+	--need-moderate: #fdba74;
+	--need-pressing: #f97316;
+	--need-critical: #ef4444;
 
 	/* Sidebar */
 	--sidebar-bg: #000000;

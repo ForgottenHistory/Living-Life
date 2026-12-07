@@ -16,6 +16,7 @@ starting money; multiple saves, one active), and **the city view** — prebuilt
 locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
 asking at a workplace, work shifts for pay, quit; **sleep** at home until a
 chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
+**location art** (one image per place and phase of the day);
 **random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it.
@@ -88,8 +89,8 @@ only when there are any).
 
 - **Chat images keep `sdService`** (Stable Diffusion, from the template). Don't
   remove or replace it.
-- **Location/scene backgrounds** are a candidate for **NanoGPT**, following
-  Housemates' approach (see below). Not built yet.
+- **Location art** uses **NanoGPT**, following Housemates' approach (see
+  Location art below).
 
 ### Theme: black and white
 
@@ -105,7 +106,11 @@ avatar placeholders, `group-hover:bg-[var(--accent-*)]`) must use
 The template used `text-white` there; all 58 were switched.
 
 Status colours (`--success`, `--warning`, `--error`) keep their hue on purpose:
-they carry meaning, not decoration.
+they carry meaning, not decoration. So do **phases** (`--phase-<id>`: the time
+and its phase label are written in the phase's colour, both headers and the
+time-passing screen) and **need levels** (`--need-<tone>`, fine → critical,
+`NeedLevel.tone`). Tailwind needs whole class strings, so the class maps live in
+`src/lib/components/game/tones.ts`.
 
 `src/routes/hero/` is the template's standalone GitHub banner and doesn't use
 `app.css` — ignore it for theming.
@@ -180,6 +185,13 @@ destination must be open at the new hour, or it's refused with a 409 naming
 when it opens. The city view mirrors that (cards greyed "Closed when you'd
 arrive"). Rule violations are `GameActionError`s carrying their HTTP status.
 
+**Time passing is shown, not just applied.** Travel, wait, eat, apply, work
+and sleep cover the city page with `TimePassing.svelte` (`passTime()` in the
+page): it shows the clock and needs as they were, then runs both to the
+server's result (~1.6 s, instant with reduced motion). Afterwards the notice
+adds what changed: "1 hour passed · Hunger 20 → 28 · Fatigue 10 → 16" (no
+duration for work and sleep, whose notice already says it).
+
 **Sleep** is only possible in the apartment. **Sleep…** opens `SleepModal`
 (`src/lib/components/game/SleepModal.svelte`): a grid of the next 24 hours,
 ordered from the next hour so it reads forward in time, preselected to
@@ -197,6 +209,34 @@ then Day / Time / Job / Money), "You are at" (with a **Work here** panel when
 the place has jobs) with **Remembered** in a fixed `lg:w-80` column to its right
 (Tenants' side-panel layout; stacks below on narrow screens), then the other
 locations as cards, full width.
+
+### Location art (`scripts/gen_scene.py`, `static/scenes/`)
+
+One image per location **and phase** (20 for 5 places), anime background
+style, **`bytedance/seedream-v5.5`** on NanoGPT (~$0.02-0.03 each, ~35 s).
+nano-banana-2.1 was tried and looked more anime and followed text more closely,
+but the user preferred Seedream.
+
+- `python scripts/gen_scene.py <locationId> <phase> [--ref img] [--extra "…"]`
+  builds the prompt from the location's `description` + `atPhase` line in
+  `city.ts`, plus one STYLE suffix. Candidates go to
+  `art/scenes/<loc>_<phase>_<i>.png` (gitignored); `manifest.jsonl` logs
+  model, prompt, refs and cost.
+- **Workflow:** one hero per place in an open phase, then the other phases with
+  `--ref <hero> --extra "The same room as the reference image, same layout and
+  furniture, only the time of day has changed"`. Seedream keeps the room very
+  consistent this way, but also keeps the hero's crowd and light: phases that
+  differ a lot (empty mornings, closed nights) need the difference spelled out
+  in `--extra` (who's there, lights off, cool early light).
+- Closed phases (`atPhase` starting "Closed") get "nobody except anyone this
+  description mentions" — without it the closed café filled with customers.
+- `art/scenes/chosen.json` picks a candidate per location and phase;
+  `python scripts/publish_scenes.py` writes them as WebP to
+  `static/scenes/<loc>_<phase>.webp` (~100 KB each). `sceneImage(location,
+  hour)` in `city.ts` gives the path. **A new location needs its four images.**
+- Shown as the banner of the city page's "You are at" card (21:9 crop; hides
+  itself if the file is missing), and behind the time-passing screen, fading
+  from where you were to where you end up under a 70% black scrim.
 
 ### Employment (`src/lib/game/jobs.ts`, `employmentService.ts`)
 
@@ -248,7 +288,8 @@ more pressing**). Rates are per in-game minute; the tuning is Housemates'.
 - Clock-moving actions return `{ game, passedOut }` (work adds `minutes`,
   `earned`; sleep returns `{ game, minutes }`).
 - Labels (`hungerLevel`, `fatigueLevel`, Housemates' thresholds) show in the
-  city header: `--warning` when pressing, `--error` at the limit.
+  city header as `NeedMeter`: the word in its tone's colour over a bar, since
+  the word only changes at thresholds.
 - Characters don't see your needs yet (not in the scenario).
 
 ### Encounters (`encounterService.ts`)
@@ -615,5 +656,5 @@ npm run db:studio     # Open Drizzle Studio
 OPENROUTER_API_KEY=sk-or-v1-...
 FEATHERLESS_API_KEY=...             # optional
 SD_SERVER_URL=http://127.0.0.1:7860 # Stable Diffusion (chat images)
-NANOGPT_API_KEY=...                 # optional: NanoGPT LLM provider; planned scene backgrounds
+NANOGPT_API_KEY=...                 # optional: NanoGPT LLM provider; location art scripts
 ```

@@ -37,3 +37,7 @@ data/*
 !data/prompts/
 # Your own prompt versions, used instead of the defaults (see src/lib/server/prompts.ts)
 data/prompts/personal/
+
+# Location art: raw candidates from scripts/gen_scene.py. The manifest and
+# chosen.json stay tracked; publish_scenes.py writes the picks to static/scenes/.
+/art/scenes/*.png

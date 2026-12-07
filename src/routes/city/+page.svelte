@@ -3,6 +3,9 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import SleepModal from '$lib/components/game/SleepModal.svelte';
+	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
+	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
+	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import {
 		addHours,
 		durationLabel,
@@ -11,6 +14,8 @@
 		weekdayLabel,
 		isWeekend,
 		WAIT_HOURS,
+		MINUTES_PER_DAY,
+		MINUTES_PER_HOUR,
 		phaseAt
 	} from '$lib/game/clock';
 	import {
@@ -20,7 +25,8 @@
 		getLocation,
 		isOpenAt,
 		hoursLabel,
-		placeAt
+		placeAt,
+		sceneImage
 	} from '$lib/game/city';
 	import {
 		APPLY_HOURS,
@@ -35,7 +41,7 @@
 	} from '$lib/game/jobs';
 	import { formatMoney } from '$lib/game/money';
 	import { MEAL_MINUTES, mealsAt } from '$lib/game/meals';
-	import { STARVING_AT, fatigueLevel, hungerLevel, type NeedLevel } from '$lib/game/needs';
+	import { STARVING_AT, fatigueLevel, hungerLevel } from '$lib/game/needs';
 
 	let { data }: { data: PageData } = $props();
 
@@ -66,13 +72,8 @@
 	let hunger = $derived(hungerLevel(game.hunger));
 	let fatigue = $derived(fatigueLevel(game.fatigue));
 	let tooHungryToWork = $derived(game.hunger >= STARVING_AT);
-
-	// Status colours carry meaning: warning when a need is pressing, error once it stops you.
-	function needClass(level: NeedLevel): string {
-		if (level.critical) return 'text-[var(--error)]';
-		if (level.pressing) return 'text-[var(--warning)]';
-		return 'text-[var(--text-primary)]';
-	}
+	let phase = $derived(phaseAt(game.hour));
+	let hereScene = $derived(sceneImage(here, game.hour));
 	let sleepOpen = $state(false);
 
 	function whenLabel(at: { day: number; hour: number }): string {
@@ -90,12 +91,15 @@
 	let error = $state<string | null>(null);
 	// What the last action produced, e.g. a shift's pay.
 	let notice = $state<string | null>(null);
+	// What the last clock-moving action did to the clock and needs.
+	let changes = $state<string | null>(null);
 
 	async function act(key: string, url: string, body?: object) {
 		if (busy) return null;
 		busy = key;
 		error = null;
 		notice = null;
+		changes = null;
 
 		try {
 			const response = await fetch(url, {
@@ -119,6 +123,72 @@
 		}
 	}
 
+	// Actions that move the clock cover the page with the time-passing screen:
+	// it shows the clock before, then runs it to where the server says it ended.
+	let passing = $state<{
+		label: string;
+		place: string;
+		from: TimeSnapshot;
+		to: TimeSnapshot | null;
+		fromScene: string;
+		toScene: string | null;
+	} | null>(null);
+	let finishPassing: (() => void) | null = null;
+
+	function snapshot(g: TimeSnapshot): TimeSnapshot {
+		return { day: g.day, hour: g.hour, minute: g.minute, hunger: g.hunger, fatigue: g.fatigue };
+	}
+
+	const absoluteMinutes = (t: TimeSnapshot) =>
+		(t.day - 1) * MINUTES_PER_DAY + t.hour * MINUTES_PER_HOUR + t.minute;
+
+	/**
+	 * "1 hour passed · Hunger 31 → 39 · Fatigue 12 → 18". The level words only
+	 * change at thresholds, so this shows what each action actually cost.
+	 * `withTime` is off where the notice already says how long it took.
+	 */
+	function changeSummary(from: TimeSnapshot, to: TimeSnapshot, withTime: boolean): string {
+		const parts: string[] = [];
+		if (withTime) parts.push(`${durationLabel(absoluteMinutes(to) - absoluteMinutes(from))} passed`);
+		for (const [label, before, after] of [
+			['Hunger', from.hunger, to.hunger],
+			['Fatigue', from.fatigue, to.fatigue]
+		] as const) {
+			if (Math.round(before) !== Math.round(after)) parts.push(`${label} ${Math.round(before)} → ${Math.round(after)}`);
+		}
+		return parts.join(' · ');
+	}
+
+	async function passTime(
+		key: string,
+		label: string,
+		place: string,
+		url: string,
+		options: { body?: object; withTime?: boolean } = {}
+	) {
+		if (busy) return null;
+		const from = snapshot(game);
+		const fromScene = hereScene;
+		passing = { label, place, from, to: null, fromScene, toScene: null };
+		const result = await act(key, url, options.body);
+		if (!result?.game) {
+			passing = null;
+			return null;
+		}
+		// Hold other actions until the clock has finished running.
+		busy = key;
+		const to = snapshot(result.game);
+		// Where you ended up: the destination, or home if you passed out.
+		const toScene = sceneImage(getLocation(result.game.locationId), result.game.hour);
+		passing = { label, place, from, to, fromScene, toScene };
+		await new Promise<void>((resolve) => (finishPassing = resolve));
+		finishPassing = null;
+		passing = null;
+		busy = null;
+		changes = changeSummary(from, to, options.withTime ?? true);
+		return result;
+	}
+
 	// Any action that moves the clock can end with you passing out from exhaustion.
 	function passedOutNotice(result: { passedOut?: number | null } | null): string | null {
 		if (!result?.passedOut) return null;
@@ -126,23 +196,30 @@
 	}
 
 	async function travel(locationId: string) {
-		const result = await act(`travel:${locationId}`, `/api/games/${game.id}/travel`, { locationId });
+		const place = getLocation(locationId).name;
+		const result = await passTime(`travel:${locationId}`, `Heading to ${place}…`, `From ${here.name}`, `/api/games/${game.id}/travel`, {
+			body: { locationId }
+		});
 		notice = passedOutNotice(result);
 	}
 
 	async function wait() {
-		const result = await act('wait', `/api/games/${game.id}/wait`);
+		const result = await passTime('wait', 'Waiting…', here.name, `/api/games/${game.id}/wait`);
 		notice = passedOutNotice(result);
 	}
 
 	async function eat(mealId: string, name: string) {
-		const result = await act(`eat:${mealId}`, `/api/games/${game.id}/eat`, { mealId });
+		const result = await passTime(`eat:${mealId}`, `Eating: ${name.toLowerCase()}…`, here.name, `/api/games/${game.id}/eat`, {
+			body: { mealId }
+		});
 		if (result) notice = passedOutNotice(result) ?? `You ate: ${name.toLowerCase()}.`;
 	}
 
 	async function apply(jobId: string) {
 		const title = getJob(jobId)?.title ?? 'the job';
-		const result = await act(`apply:${jobId}`, `/api/games/${game.id}/job/apply`, { jobId });
+		const result = await passTime(`apply:${jobId}`, `Asking about the ${title} job…`, here.name, `/api/games/${game.id}/job/apply`, {
+			body: { jobId }
+		});
 		if (result) notice = [`You're hired as a ${title}.`, passedOutNotice(result)].filter(Boolean).join(' ');
 	}
 
@@ -154,8 +231,11 @@
 	}
 
 	async function sleep(wakeHour: number) {
-		const result = await act('sleep', `/api/games/${game.id}/sleep`, { wakeHour });
 		sleepOpen = false;
+		const result = await passTime('sleep', 'Sleeping…', here.name, `/api/games/${game.id}/sleep`, {
+			body: { wakeHour },
+			withTime: false
+		});
 		if (result) {
 			notice = `You slept ${durationLabel(result.minutes)}. Good morning.`;
 		}
@@ -201,7 +281,9 @@
 	}
 
 	async function work() {
-		const result = await act('work', `/api/games/${game.id}/work`);
+		const result = await passTime('work', `Working as a ${myJob?.title ?? 'worker'}…`, here.name, `/api/games/${game.id}/work`, {
+			withTime: false
+		});
 		if (result) {
 			notice = [
 				`You worked ${durationLabel(result.minutes)} and earned ${formatMoney(result.earned)}.`,
@@ -249,7 +331,7 @@
 					Wait {WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}
 				</button>
 
-				<div class="flex items-center gap-8">
+				<div class="flex items-start gap-8">
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">
 							Day {game.day}
@@ -263,8 +345,8 @@
 						</p>
 					</div>
 					<div>
-						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">{phaseAt(game.hour).label}</p>
-						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
+						<p class="text-[0.7rem] uppercase tracking-wider {PHASE_TEXT[phase.id]}">{phase.label}</p>
+						<p class="text-xl font-semibold tabular-nums {PHASE_TEXT[phase.id]}">
 							{timeLabel(game.hour, game.minute)}
 						</p>
 					</div>
@@ -280,14 +362,8 @@
 							{formatMoney(game.money)}
 						</p>
 					</div>
-					<div title="Hunger {Math.round(game.hunger)}/100">
-						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Hunger</p>
-						<p class="text-xl font-semibold {needClass(hunger)}">{hunger.label}</p>
-					</div>
-					<div title="Fatigue {Math.round(game.fatigue)}/100">
-						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Fatigue</p>
-						<p class="text-xl font-semibold {needClass(fatigue)}">{fatigue.label}</p>
-					</div>
+					<NeedMeter label="Hunger" value={game.hunger} level={hunger} />
+					<NeedMeter label="Fatigue" value={game.fatigue} level={fatigue} />
 				</div>
 			</div>
 
@@ -302,11 +378,14 @@
 				</p>
 			{/if}
 
-			{#if notice}
+			{#if notice || changes}
 				<div
 					class="mt-6 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm"
 				>
-					{notice}
+					{#if notice}<p>{notice}</p>{/if}
+					{#if changes}
+						<p class="tabular-nums {notice ? 'mt-1 text-[var(--text-secondary)]' : ''}">{changes}</p>
+					{/if}
 				</div>
 			{/if}
 
@@ -325,23 +404,35 @@
 				<section class="flex-1 min-w-0 w-full">
 					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">You are at</h2>
 					<div
-						class="max-w-3xl p-6 rounded-2xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)]"
+						class="max-w-3xl rounded-2xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] overflow-hidden"
 					>
-						<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
-						<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
-						<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
+						<!-- The place at this phase of the day. Keyed so a missing image
+						     (a location without art yet) only hides itself. -->
+						{#key hereScene}
+							<img
+								src={hereScene}
+								alt="{here.name}, {phase.label.toLowerCase()}"
+								class="w-full aspect-[21/9] object-cover"
+								onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
+							/>
+						{/key}
+						<div class="p-6">
+							<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
+							<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
+							<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
 
-						{#if atHome}
-							<div class="mt-5 flex items-center gap-3 flex-wrap">
-								<button
-									onclick={() => (sleepOpen = true)}
-									disabled={busy !== null}
-									class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-								>
-									Sleep…
-								</button>
-							</div>
-						{/if}
+							{#if atHome}
+								<div class="mt-5 flex items-center gap-3 flex-wrap">
+									<button
+										onclick={() => (sleepOpen = true)}
+										disabled={busy !== null}
+										class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+									>
+										Sleep…
+									</button>
+								</div>
+							{/if}
+						</div>
 					</div>
 
 					<!-- Someone you've run into. Optional: it's shown, never forced (unless
@@ -596,6 +687,18 @@
 		sleeping={busy === 'sleep'}
 		onSleep={sleep}
 	/>
+
+	{#if passing}
+		<TimePassing
+			label={passing.label}
+			place={passing.place}
+			from={passing.from}
+			to={passing.to}
+			fromScene={passing.fromScene}
+			toScene={passing.toScene}
+			onDone={() => finishPassing?.()}
+		/>
+	{/if}
 
 	<!-- Loading screen while the scene is set: stays up until the scene page opens -->
 	{#if entering}

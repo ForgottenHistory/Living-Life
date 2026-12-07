@@ -133,6 +133,15 @@ export function placeAt(location: Location, hour: number): string {
 	return location.atPhase[phaseAt(hour).id];
 }
 
+/**
+ * The place's art at a given hour: one image per location and phase, made with
+ * scripts/gen_scene.py and published by scripts/publish_scenes.py. A new
+ * location needs its four images there too.
+ */
+export function sceneImage(location: Location, hour: number): string {
+	return `/scenes/${location.id}_${phaseAt(hour).id}.webp`;
+}
+
 /** "07:00–19:00", or "Always open". */
 export function hoursLabel(location: Location): string {
 	if (!location.hours) return 'Always open';

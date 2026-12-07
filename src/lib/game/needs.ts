@@ -81,8 +81,15 @@ export function minutesToRest(fatigue: number): number {
 	return Math.ceil(fatigue / RELIEF.fatigue);
 }
 
+/**
+ * How bad a level is, calm to alarming. Each has its own colour
+ * (`--need-<tone>` in app.css), so a need changes colour as it climbs.
+ */
+export type NeedTone = 'fine' | 'mild' | 'moderate' | 'pressing' | 'critical';
+
 export interface NeedLevel {
 	label: string;
+	tone: NeedTone;
 	/** The need is at a point where it stops you (can't work, passing out). */
 	critical: boolean;
 	/** Loud enough to deal with soon. */
@@ -91,19 +98,19 @@ export interface NeedLevel {
 
 /** Housemates' wording thresholds. */
 export function hungerLevel(hunger: number): NeedLevel {
-	if (hunger >= STARVING_AT) return { label: 'Starving', critical: true, pressing: true };
-	if (hunger >= 85) return { label: 'Ravenous', critical: false, pressing: true };
-	if (hunger >= 60) return { label: 'Hungry', critical: false, pressing: false };
-	if (hunger >= 35) return { label: 'Peckish', critical: false, pressing: false };
-	return { label: 'Fed', critical: false, pressing: false };
+	if (hunger >= STARVING_AT) return { label: 'Starving', tone: 'critical', critical: true, pressing: true };
+	if (hunger >= 85) return { label: 'Ravenous', tone: 'pressing', critical: false, pressing: true };
+	if (hunger >= 60) return { label: 'Hungry', tone: 'moderate', critical: false, pressing: false };
+	if (hunger >= 35) return { label: 'Peckish', tone: 'mild', critical: false, pressing: false };
+	return { label: 'Fed', tone: 'fine', critical: false, pressing: false };
 }
 
 export function fatigueLevel(fatigue: number): NeedLevel {
-	if (fatigue >= PASS_OUT_AT) return { label: 'Collapsing', critical: true, pressing: true };
-	if (fatigue >= 90) return { label: 'Exhausted', critical: false, pressing: true };
-	if (fatigue >= 65) return { label: 'Tired', critical: false, pressing: false };
-	if (fatigue >= 40) return { label: 'Flagging', critical: false, pressing: false };
-	return { label: 'Rested', critical: false, pressing: false };
+	if (fatigue >= PASS_OUT_AT) return { label: 'Collapsing', tone: 'critical', critical: true, pressing: true };
+	if (fatigue >= 90) return { label: 'Exhausted', tone: 'pressing', critical: false, pressing: true };
+	if (fatigue >= 65) return { label: 'Tired', tone: 'moderate', critical: false, pressing: false };
+	if (fatigue >= 40) return { label: 'Flagging', tone: 'mild', critical: false, pressing: false };
+	return { label: 'Rested', tone: 'fine', critical: false, pressing: false };
 }
 
 interface Clock {

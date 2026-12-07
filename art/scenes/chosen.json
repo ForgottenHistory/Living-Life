@@ -1,0 +1,7 @@
+{
+	"apartment": { "morning": 2, "afternoon": 3, "evening": 1, "night": 1 },
+	"cafe": { "morning": 1, "afternoon": 2, "evening": 1, "night": 3 },
+	"park": { "morning": 2, "afternoon": 1, "evening": 1, "night": 1 },
+	"office": { "morning": 1, "afternoon": 1, "evening": 1, "night": 2 },
+	"bar": { "morning": 1, "afternoon": 1, "evening": 2, "night": 1 }
+}
