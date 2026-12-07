@@ -9,6 +9,7 @@
 	import type { ImpersonateStyle } from '$lib/types/chat';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
+	import { getLocation, sceneImage } from '$lib/game/city';
 	import {
 		initSocket,
 		joinConversation,
@@ -44,6 +45,12 @@
 	let chatMessages: ChatMessages;
 
 	let hasAssistantMessages = $derived(messages.some((m) => m.role === 'assistant'));
+
+	// Scene Stage (General settings): the place's art behind the conversation,
+	// at the phase the clock is in, so it changes as the chat moves time on.
+	// Off gives the plain chat.
+	let stage = $derived(data.user.sceneStageChat);
+	let sceneSrc = $derived(sceneImage(getLocation(data.locationId), clock.hour));
 
 	onMount(() => {
 		initSocket();
@@ -270,9 +277,27 @@
 </svelte:head>
 
 <MainLayout user={data.user} currentPath="/city">
-	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
-		<!-- Header, as in the city view: back, where and who, the action, the clock. -->
-		<div class="flex items-center gap-10 flex-wrap px-6 py-4 border-b border-[var(--border-primary)]">
+	<div class="relative h-full flex flex-col bg-[var(--bg-primary)] overflow-hidden">
+		{#if stage}
+			<!-- Keyed so a missing image (a location without art yet) only hides itself. -->
+			{#key sceneSrc}
+				<img
+					src={sceneSrc}
+					alt=""
+					class="absolute inset-0 w-full h-full object-cover"
+					onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
+				/>
+			{/key}
+			<div class="absolute inset-0 bg-[var(--bg-primary)]/20"></div>
+		{/if}
+
+		<!-- Header, as in the city view: back, where and who, the action, the clock.
+		     On the stage it's shaded over the art instead of ruled off. -->
+		<div
+			class="relative flex items-center gap-10 flex-wrap px-6 py-4 {stage
+				? 'pb-10 bg-gradient-to-b from-[var(--bg-primary)]/90 via-[var(--bg-primary)]/60 to-transparent'
+				: 'border-b border-[var(--border-primary)]'}"
+		>
 			<div class="flex items-center gap-4 min-w-0">
 				<a
 					href="/city"
@@ -318,7 +343,7 @@
 
 		{#if !data.isLive}
 			<div
-				class="mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-sm"
+				class="relative mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-sm"
 			>
 				This conversation is over. You can read it, but not add to it.
 			</div>
@@ -326,13 +351,20 @@
 
 		{#if error}
 			<div
-				class="mx-6 mt-4 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm"
+				class="relative mx-6 mt-4 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--bg-secondary)] text-[var(--error)] text-sm"
 			>
 				{error}
 			</div>
 		{/if}
 
-		<div class="flex-1 flex min-h-0 gap-4 p-4">
+		<!-- On the stage: three columns, portrait | conversation | open, so the
+		     conversation sits in the middle of the screen with the room showing on
+		     both sides. The plain chat keeps its row. -->
+		<div
+			class="relative flex-1 min-h-0 gap-4 p-4 {stage
+				? 'grid grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(20rem,1fr)_minmax(0,64rem)_minmax(0,1fr)]'
+				: 'flex'}"
+		>
 			{#if character.imageData}
 				<div
 					class="relative w-80 flex-shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-primary)] hidden lg:block"
@@ -341,6 +373,13 @@
 				</div>
 			{/if}
 
+			<!-- On the stage the conversation sits on a dark glass panel over the art,
+			     always in the middle column (even with no portrait beside it). -->
+			<div
+				class="min-w-0 flex {stage
+					? 'min-h-0 lg:col-start-2 rounded-2xl bg-[var(--bg-primary)]/75 backdrop-blur-md border border-[var(--border-primary)]'
+					: 'flex-1'}"
+			>
 			<ChatMessages
 				bind:this={chatMessages}
 				{messages}
@@ -359,9 +398,11 @@
 				onSaveEdit={saveMessageEdit}
 				onDelete={deleteMessageAndBelow}
 			/>
+			</div>
 		</div>
 
 		{#if data.isLive}
+			<div class="relative">
 			<ChatInput
 				bind:this={chatInput}
 				disabled={sending || regenerating || leaving || impersonating}
@@ -371,7 +412,9 @@
 				onSend={sendMessage}
 				onRegenerate={regenerateLastMessage}
 				onImpersonate={impersonate}
+				translucent={stage}
 			/>
+			</div>
 		{/if}
 	</div>
 </MainLayout>

@@ -13,9 +13,11 @@
 		onRegenerate: () => void;
 		onImpersonate?: (style: ImpersonateStyle) => void;
 		onGenerateImage?: (type: 'character' | 'user' | 'scene' | 'raw') => void;
+		/** See-through bar, for pages with art behind the chat (encounter scene stage). */
+		translucent?: boolean;
 	}
 
-	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage }: Props = $props();
+	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, translucent = false }: Props = $props();
 
 	let input = $state('');
 	let showImageDropdown = $state(false);
@@ -120,7 +122,11 @@
 
 <svelte:window onclick={handleClickOutside} />
 
-<div class="bg-[var(--bg-secondary)] border-t border-[var(--border-primary)] px-6 py-4">
+<div
+	class="border-t px-6 py-4 {translucent
+		? 'bg-[var(--bg-primary)]/60 backdrop-blur border-[var(--border-primary)]/60'
+		: 'bg-[var(--bg-secondary)] border-[var(--border-primary)]'}"
+>
 	<div class="max-w-4xl mx-auto flex items-end gap-3">
 		<div class="flex items-center">
 			<!-- Impersonate Dropdown -->

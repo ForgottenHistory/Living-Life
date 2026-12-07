@@ -238,9 +238,10 @@ but the user preferred Seedream.
   `python scripts/publish_scenes.py` writes them as WebP to
   `static/scenes/<loc>_<phase>.webp` (~100 KB each). `sceneImage(location,
   hour)` in `city.ts` gives the path. **A new location needs its four images.**
-- Shown as the banner of the city page's "You are at" card (21:9 crop; hides
-  itself if the file is missing), and behind the time-passing screen, fading
-  from where you were to where you end up under a 70% black scrim.
+- Shown as the city page's stage (hides itself if the file is missing), as the
+  Go somewhere thumbnails, behind the time-passing screen (fading from where
+  you were to where you end up, under a 70% black scrim) and behind encounter
+  chats when Scene Stage is on.
 
 ### Employment (`src/lib/game/jobs.ts`, `employmentService.ts`)
 
@@ -397,6 +398,14 @@ Ported from Tenants' scene flow, on the template's chat engine.
   encounter (travel, wait, work, sleep, apply, Ignore). After that the page
   shows the transcript read-only and send is a 409. Leaving the page with the
   back arrow doesn't end it.
+- **Scene Stage** (General settings → Encounters, `users.sceneStageChat`,
+  **default on**): the encounter page shows the place's art (`sceneImage` of the
+  encounter's `encounterLocationId` at the *current* clock hour, so it changes
+  phase as the chat moves time) behind everything: the header shaded over it,
+  portrait | conversation | open space as three grid columns, so the conversation
+  (a dark glass panel up to 64rem) sits in the middle of the screen with the
+  room showing on both sides and the centred `ChatInput translucent` under it. Off is the plain chat,
+  kept because it has its own charm.
 - **Chat settings** come from `llmSettingsService.getUserSettings()` (defaults
   when unsaved), not a raw select like the template's send endpoint. A failed
   reply is a 502 naming the reason; your line stays, as in the library chat.

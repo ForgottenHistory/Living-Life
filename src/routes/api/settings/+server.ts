@@ -30,6 +30,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		sceneRecallPercent: user.sceneRecallPercent ?? 15,
 		anonymousStrangers: user.anonymousStrangers,
 		approachStartsChat: user.approachStartsChat,
+		sceneStageChat: user.sceneStageChat,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -42,7 +43,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -62,6 +63,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		sceneRecallPercent?: number;
 		anonymousStrangers?: boolean;
 		approachStartsChat?: boolean;
+		sceneStageChat?: boolean;
 	} = {};
 	if (chatLayout) updateData.chatLayout = chatLayout;
 	if (avatarStyle) updateData.avatarStyle = avatarStyle;
@@ -72,8 +74,9 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		updateData.sceneRecallPercent = Math.max(0, Math.min(90, Math.round(sceneRecallPercent)));
 	if (typeof anonymousStrangers === 'boolean') updateData.anonymousStrangers = anonymousStrangers;
 	if (typeof approachStartsChat === 'boolean') updateData.approachStartsChat = approachStartsChat;
+	if (typeof sceneStageChat === 'boolean') updateData.sceneStageChat = sceneStageChat;
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat });
 };

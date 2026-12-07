@@ -46,7 +46,10 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 			hour: scene.game.hour,
 			minute: scene.game.minute
 		},
-		placeName: getLocation(scene.game.locationId).name,
+		// Where the encounter happened: fixed at Engage, so an ended scene read
+		// later still names (and shows) the right place.
+		locationId: scene.conversation.encounterLocationId ?? scene.game.locationId,
+		placeName: getLocation(scene.conversation.encounterLocationId ?? scene.game.locationId).name,
 		isLive: scene.isLive
 	};
 };

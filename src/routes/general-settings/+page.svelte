@@ -13,6 +13,7 @@
 	let sceneRecallPercent = $state(15);
 	let anonymousStrangers = $state(false);
 	let approachStartsChat = $state(false);
+	let sceneStageChat = $state(true);
 	let loading = $state(true);
 
 	// Load settings on mount
@@ -32,6 +33,7 @@
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 				anonymousStrangers = data.anonymousStrangers ?? false;
 				approachStartsChat = data.approachStartsChat ?? false;
+				sceneStageChat = data.sceneStageChat ?? true;
 			}
 		} catch (err) {
 			console.error('Failed to load settings:', err);
@@ -48,13 +50,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -366,6 +368,27 @@
 									>
 										<span
 											class="inline-block h-4 w-4 transform rounded-full transition-transform {approachStartsChat ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
+										></span>
+									</button>
+								</label>
+
+								<label class="flex items-center justify-between p-4 rounded-xl border border-[var(--border-primary)] hover:border-[var(--border-secondary)] transition cursor-pointer">
+									<div>
+										<p class="font-medium text-[var(--text-primary)]">Scene Stage</p>
+										<p class="text-sm text-[var(--text-muted)] mt-1">
+											Encounter chats show the place behind the conversation. Off gives the plain chat
+										</p>
+									</div>
+									<button
+										type="button"
+										role="switch"
+										aria-checked={sceneStageChat}
+										aria-label="Toggle scene stage"
+										onclick={() => sceneStageChat = !sceneStageChat}
+										class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors {sceneStageChat ? 'bg-[var(--accent-primary)]' : 'bg-[var(--bg-tertiary)]'}"
+									>
+										<span
+											class="inline-block h-4 w-4 transform rounded-full transition-transform {sceneStageChat ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
 										></span>
 									</button>
 								</label>
