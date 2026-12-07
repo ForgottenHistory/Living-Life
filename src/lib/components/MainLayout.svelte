@@ -1,7 +1,9 @@
 <script lang="ts">
-	import type { User, Character } from '$lib/server/db/schema';
+	import type { User } from '$lib/server/db/schema';
 	import { onMount } from 'svelte';
-	import { getCharactersCache, setCharactersCache, isCharactersCacheLoaded } from '$lib/stores/characters';
+	import { getEncountersCache, setEncountersCache, type EncounterList, type EncounterListItem } from '$lib/stores/encounters';
+	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+	import { PHASE_TEXT } from '$lib/components/game/tones';
 
 	interface Props {
 		// getUserById strips the hash before anything reaches the client
@@ -19,20 +21,39 @@
 	let { user, currentPath }: Props = $props();
 
 	let sidebarCollapsed = $state(false);
-	let characters = $state<Character[]>(getCharactersCache());
+	// The sidebar lists the active life's encounters (as Tenants lists the
+	// house's scenes): the last list at once, then refetched (see the store).
+	let list = $state<EncounterList>(getEncountersCache());
+	let encounters = $derived(list.encounters);
 	let activePersona = $state<ActivePersonaInfo | null>(null);
 	let searchQuery = $state('');
 	let isSearching = $state(false);
 	let searchInputRef = $state<HTMLInputElement | null>(null);
 
-	let filteredCharacters = $derived(
-		searchQuery.trim()
-			? characters.filter(c =>
-				c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-				(c.description?.toLowerCase().includes(searchQuery.toLowerCase()))
-			)
-			: characters
-	);
+	// Who and where: what you'd remember about an encounter you're looking for
+	let filtered = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return encounters;
+		return encounters.filter(
+			(e) => e.characterName.toLowerCase().includes(q) || (e.place ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	// Grouped by day, newest first (the list already is), as in Tenants
+	let byDay = $derived.by(() => {
+		const groups: { day: number | null; items: EncounterListItem[] }[] = [];
+		for (const e of filtered) {
+			const last = groups.at(-1);
+			if (last && last.day === e.day) last.items.push(e);
+			else groups.push({ day: e.day, items: [e] });
+		}
+		return groups;
+	});
+
+	function dayHeading(day: number | null): string {
+		if (day === null) return 'Earlier';
+		return day === list.day ? 'Today' : weekdayLabel(day);
+	}
 
 	function startSearch() {
 		isSearching = true;
@@ -57,19 +78,10 @@
 			sidebarCollapsed = savedState === 'true';
 		}
 
-		// Only fetch if not already loaded, otherwise use cache
-		if (!isCharactersCacheLoaded()) {
-			loadCharacters();
-		}
+		loadEncounters();
 
 		// Load active persona
 		loadActivePersona();
-
-		// Listen for character updates from other components
-		const handleCharacterUpdate = () => {
-			loadCharacters();
-		};
-		window.addEventListener('characterUpdated', handleCharacterUpdate);
 
 		// Listen for persona updates
 		const handlePersonaUpdate = () => {
@@ -78,7 +90,6 @@
 		window.addEventListener('personaUpdated', handlePersonaUpdate);
 
 		return () => {
-			window.removeEventListener('characterUpdated', handleCharacterUpdate);
 			window.removeEventListener('personaUpdated', handlePersonaUpdate);
 		};
 	});
@@ -99,14 +110,15 @@
 		localStorage.setItem('sidebarCollapsed', sidebarCollapsed.toString());
 	});
 
-	async function loadCharacters() {
+	async function loadEncounters() {
 		try {
-			const response = await fetch('/api/characters');
+			const response = await fetch('/api/encounters');
+			if (!response.ok) return;
 			const result = await response.json();
-			characters = result.characters || [];
-			setCharactersCache(characters);
+			list = { day: result.day ?? null, encounters: result.encounters ?? [] };
+			setEncountersCache(list);
 		} catch (error) {
-			console.error('Failed to load characters:', error);
+			console.error('Failed to load encounters:', error);
 		}
 	}
 
@@ -133,10 +145,10 @@
 			</h1>
 		</div>
 
-		<!-- Characters List -->
+		<!-- Encounters: everyone you've talked to in this life (Tenants' scene list) -->
 		<div class="flex-1 overflow-y-auto">
 			<div class="p-5">
-				<!-- Characters Header / Search Toggle -->
+				<!-- Header / Search Toggle -->
 				<div class="mb-4">
 					{#if isSearching}
 						<div class="relative">
@@ -149,13 +161,15 @@
 								bind:value={searchQuery}
 								onblur={endSearch}
 								onkeydown={(e) => e.key === 'Escape' && clearSearch()}
-								placeholder="Search characters..."
+								placeholder="Search by name or place..."
+								aria-label="Search encounters"
 								class="w-full pl-10 pr-8 py-2 bg-[var(--accent-primary)]/10 border border-[var(--accent-primary)]/30 rounded-xl text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-transparent transition"
 							/>
 							<button
 								onmousedown={(e) => e.preventDefault()}
 								onclick={clearSearch}
 								class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition"
+								aria-label="Clear search"
 							>
 								<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -169,7 +183,7 @@
 						>
 							<div class="flex items-center justify-between">
 								<h2 class="text-xs font-bold text-[var(--accent-primary)] uppercase tracking-wider">
-									Characters ({characters.length})
+									Encounters ({encounters.length})
 								</h2>
 								<svg class="w-4 h-4 text-[var(--accent-primary)] opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -179,29 +193,24 @@
 					{/if}
 				</div>
 
-				{#if characters.length === 0}
+				{#if encounters.length === 0}
 					<div class="text-center py-12 px-4">
 						<div
 							class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-[var(--accent-primary)]/20 to-[var(--accent-secondary)]/20 flex items-center justify-center shadow-lg"
 						>
-							<svg
-								class="w-10 h-10 text-[var(--accent-primary)]"
-								fill="none"
-								stroke="currentColor"
-								viewBox="0 0 24 24"
-							>
-								<path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									stroke-width="2"
-									d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-								/>
+							<svg class="w-10 h-10 text-[var(--accent-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
 							</svg>
 						</div>
-						<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No characters yet</p>
-						<p class="text-[var(--text-muted)] text-xs">Import characters to get started!</p>
+						{#if list.day !== null}
+							<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No encounters yet</p>
+							<p class="text-[var(--text-muted)] text-xs">Go out into the city and talk to someone.</p>
+						{:else}
+							<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No life yet</p>
+							<p class="text-[var(--text-muted)] text-xs">Start one from Home to begin!</p>
+						{/if}
 					</div>
-				{:else if filteredCharacters.length === 0}
+				{:else if filtered.length === 0}
 					<div class="text-center py-8 px-4">
 						<svg class="w-12 h-12 mx-auto mb-3 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -210,65 +219,42 @@
 						<p class="text-[var(--text-muted)] text-xs">Try a different search term</p>
 					</div>
 				{:else}
-					<div class="space-y-2">
-						{#each filteredCharacters as character}
-							<a
-								href="/chat/{character.id}"
-								class="group relative flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50 hover:shadow-lg hover:scale-[1.02] cursor-pointer transition-all duration-300"
-							>
-								<!-- Avatar -->
-								<div class="relative flex-shrink-0">
-									<div
-										class="absolute inset-0 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-xl blur-md opacity-40 group-hover:opacity-60 transition-opacity"
-									></div>
-									<div class="relative bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-xl p-0.5">
-										{#if character.thumbnailData || character.imageData}
-											<img
-												src={character.thumbnailData || character.imageData}
-												alt={character.name}
-												class="w-16 h-20 rounded-lg object-cover"
-											/>
-										{:else}
-											<div
-												class="w-16 h-20 rounded-lg bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] flex items-center justify-center text-[var(--on-accent)] font-bold text-xl"
-											>
-												{character.name.charAt(0).toUpperCase()}
-											</div>
-										{/if}
-									</div>
-								</div>
+					{#each byDay as group, i (i)}
+						<section class="mb-5">
+							<h3 class="text-xs uppercase tracking-[0.15em] mb-2 px-1">
+								<span class="text-[var(--text-secondary)]">{dayHeading(group.day)}</span>
+								{#if group.day !== null}<span class="text-[var(--text-muted)]"> · Day {group.day}</span>{/if}
+							</h3>
 
-								<!-- Content -->
-								<div class="flex-1 min-w-0">
-									<div class="flex items-center justify-between mb-0.5">
-										<h3 class="font-bold text-[var(--text-primary)] truncate">
-											{character.name}
-										</h3>
-									</div>
-									{#if character.description}
-										<p class="text-xs text-[var(--text-muted)] truncate">
-											{character.description}
+							<div class="space-y-2">
+								{#each group.items as encounter (encounter.conversationId)}
+									<a
+										href="/scene/{encounter.conversationId}"
+										aria-current={currentPath === `/scene/${encounter.conversationId}` ? 'page' : undefined}
+										class="group relative block p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 hover:shadow-lg {currentPath ===
+										`/scene/${encounter.conversationId}`
+											? 'border-[var(--accent-primary)]/60'
+											: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
+									>
+										<div class="flex items-center justify-between gap-2 mb-0.5">
+											<h4 class="font-bold text-[var(--text-primary)] truncate">{encounter.characterName}</h4>
+											{#if encounter.hour !== null}
+												<span class="text-xs tabular-nums flex-shrink-0 {PHASE_TEXT[phaseAt(encounter.hour).id]}">
+													{timeLabel(encounter.hour, encounter.minute ?? 0)}
+												</span>
+											{/if}
+										</div>
+										<p class="text-xs text-[var(--text-secondary)] truncate">
+											{encounter.place ?? 'Somewhere in the city'}{#if encounter.isLive}{' · '}<span class="text-[var(--text-primary)] font-medium">Still talking</span>{/if}
 										</p>
-									{/if}
-								</div>
-
-								<!-- Chevron indicator -->
-								<svg
-									class="w-5 h-5 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] group-hover:translate-x-1 transition-all opacity-0 group-hover:opacity-100"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										stroke-width="2"
-										d="M9 5l7 7-7 7"
-									/>
-								</svg>
-							</a>
-						{/each}
-					</div>
+										{#if encounter.summary}
+											<p class="text-xs text-[var(--text-muted)] truncate mt-0.5">{encounter.summary}</p>
+										{/if}
+									</a>
+								{/each}
+							</div>
+						</section>
+					{/each}
 				{/if}
 			</div>
 		</div>
@@ -364,7 +350,7 @@
 		class="fixed left-{sidebarCollapsed
 			? '0'
 			: '[312px]'} top-1/2 -translate-y-1/2 z-50 bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-secondary)] p-2 rounded-r-lg shadow-md hover:bg-[var(--bg-tertiary)] transition"
-		title={sidebarCollapsed ? 'Show characters' : 'Hide characters'}
+		title={sidebarCollapsed ? 'Show encounters' : 'Hide encounters'}
 	>
 		<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 			{#if sidebarCollapsed}

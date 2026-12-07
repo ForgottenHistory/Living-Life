@@ -366,7 +366,7 @@
 	<title>{character.name} · {data.placeName} | Living Life</title>
 </svelte:head>
 
-<MainLayout user={data.user} currentPath="/city">
+<MainLayout user={data.user} currentPath="/scene/{data.conversationId}">
 	<div class="relative h-full flex flex-col bg-[var(--bg-primary)] overflow-hidden">
 		{#if stage}
 			<!-- Keyed so a missing image (a location without art yet) only hides itself. -->

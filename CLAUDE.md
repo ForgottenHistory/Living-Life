@@ -477,6 +477,26 @@ name). Types in `$lib/types/chat.ts` (`SCENE_ACTIONS`, `ItemContext`).
 - Not ported: Tenants' random narration (actions fired by themselves every few
   messages).
 
+### Left sidebar: encounters (ported from Tenants' scene list)
+
+The sidebar (`MainLayout.svelte`) lists the **active life's encounters**, not the
+template's characters (those live on the Library page). Grouped by day, newest
+first ("Today" for the life's current day, else the weekday; "Earlier" for
+encounters from before time and place were recorded). Each row: who, the time in
+its phase colour, the place (· "Still talking" for the live one), the summary
+once written; links to `/scene/[conversationId]`, highlighted when you're on it
+(the scene page passes its own path as `currentPath`). Search matches name or
+place.
+
+- `sceneService.listEncounters()` via `GET /api/encounters` →
+  `{ day, encounters }` (`day` null with no active life). Leaves out encounters
+  where you never said anything (Tenants filtered intro-only scenes the same
+  way), except the live one.
+- `$lib/stores/encounters.ts` keeps the last list so it shows at once, but
+  unlike Tenants it **refetches on every page**: the clock moves on many pages
+  (ending encounters, writing summaries) without an event the layout hears.
+- No row limit (Tenants capped at 60).
+
 ### Scene memory (`memoryService.ts`, ported from Tenants)
 
 **Characters remember earlier encounters with you, within one life.** Ported

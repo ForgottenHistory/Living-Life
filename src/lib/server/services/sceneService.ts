@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, conversations, games, messages } from '../db/schema';
 import type { Character, Conversation, Game, Message } from '../db/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
@@ -28,6 +28,20 @@ export interface Scene {
 	game: Game;
 	character: Character;
 	/** True while you're still with them; false once you've left or time moved on. */
+	isLive: boolean;
+}
+
+/** One row of the sidebar's encounter list. Time and place are null for encounters from before they were recorded. */
+export interface EncounterListItem {
+	conversationId: number;
+	characterName: string;
+	place: string | null;
+	day: number | null;
+	hour: number | null;
+	minute: number | null;
+	/** Null until it has ended and been summarised. */
+	summary: string | null;
+	/** Still going: Leave hasn't been pressed and the clock hasn't moved on. */
 	isLive: boolean;
 }
 
@@ -114,6 +128,57 @@ class SceneService {
 		if (!game || !character) return null;
 
 		return { conversation, game, character, isLive: game.encounterConversationId === conversation.id };
+	}
+
+	/**
+	 * Every encounter in the active life, newest first: the left sidebar's list
+	 * (as Tenants' sidebar lists the house's scenes). Leaves out ones you walked
+	 * away from without saying anything — only the narrator (and maybe their
+	 * opener) — unless it's the live one, since that's where you are.
+	 */
+	async listEncounters(userId: number): Promise<{ day: number | null; encounters: EncounterListItem[] }> {
+		const [game] = await db
+			.select()
+			.from(games)
+			.where(and(eq(games.userId, userId), eq(games.isActive, true)))
+			.limit(1);
+		if (!game) return { day: null, encounters: [] };
+
+		const rows = await db
+			.select({
+				id: conversations.id,
+				characterName: characters.name,
+				locationId: conversations.encounterLocationId,
+				day: conversations.encounterDay,
+				hour: conversations.encounterHour,
+				minute: conversations.encounterMinute,
+				summary: conversations.summary,
+				said: sql<number>`(select count(*) from ${messages} where ${messages.conversationId} = ${conversations.id} and ${messages.role} = 'user')`
+			})
+			.from(conversations)
+			.innerJoin(characters, eq(conversations.characterId, characters.id))
+			.where(eq(conversations.gameId, game.id))
+			.orderBy(
+				desc(conversations.encounterDay),
+				desc(conversations.encounterHour),
+				desc(conversations.encounterMinute),
+				desc(conversations.id)
+			);
+
+		const encounters = rows
+			.filter((r) => Number(r.said) > 0 || r.id === game.encounterConversationId)
+			.map((r) => ({
+				conversationId: r.id,
+				characterName: r.characterName,
+				place: r.locationId ? getLocation(r.locationId).name : null,
+				day: r.day,
+				hour: r.hour,
+				minute: r.minute,
+				summary: r.summary,
+				isLive: r.id === game.encounterConversationId
+			}));
+		// The life's day, so the sidebar can say which day is today
+		return { day: game.day, encounters };
 	}
 
 	async getMessages(conversationId: number): Promise<Message[]> {
