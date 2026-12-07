@@ -21,7 +21,7 @@ chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it;
 the **World panel** and **scene actions** in it (from Tenants), and
-**swapping numbers** in encounters, the **Phone** page listing them, and
+**swapping numbers** in encounters, a **Phone** view in the left sidebar, and
 **texting** them.
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
@@ -165,8 +165,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/scenes/[conversationId]/leave`,
 `GET|POST /api/scenes/[conversationId]/world`,
 `POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Pages:
-`/scene/[conversationId]`, `/phone`, `/phone/[characterId]` (a text thread).
-`POST /api/phone/[characterId]/send` (`{ message }`).
+`/scene/[conversationId]`, `/phone/[characterId]` (a text thread).
+`POST /api/phone/[characterId]/send` (`{ message }`), `GET /api/contacts`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -517,10 +517,14 @@ mutual (giving yours or getting theirs both count).
   on the encounter where you got it (`EncounterListItem.gotNumber`).
 - **Known gap:** rerolling the reply that swapped keeps the contact even if the
   new version says no.
-- **Phone** (`/phone`; Phone tab in the top nav, phone button beside the city
-  name in the HUD): the active life's contacts by name (`contactService.list`),
-  each with where and when you swapped and a link to that conversation.
-  Redirects home without an active life, like `/city`.
+- **Phone: the left sidebar's second view** (Encounters | Phone; the user
+  didn't want a page of its own in the top bar). `GET /api/contacts` →
+  `contactService.list`: latest texts first, then the untexted by name. Each
+  row: portrait, name, the last text (with "You: ", and its time in phase
+  colour, weekday when not today) or "Met at <place>"; it opens the thread.
+  A thread page opens the sidebar on Phone with its contact highlighted;
+  elsewhere the last choice is kept (`localStorage.sidebarView`). Sending a
+  text dispatches `contactsUpdated`, which the sidebar refetches on.
 
 ### Texting (`textService.ts`, `/phone/[characterId]`)
 
@@ -559,7 +563,10 @@ mutual (giving yours or getting theirs both count).
 - **Not yet:** rerolls (glm once returned two drafts glued together, and there's no way to
   redo it), characters texting first, unread counts.
 
-### Left sidebar: encounters (ported from Tenants' scene list)
+### Left sidebar: encounters (ported from Tenants' scene list) and Phone
+
+Two views behind a switch at the top: Encounters (below) and Phone (see
+Contacts).
 
 The sidebar (`MainLayout.svelte`) lists the **active life's encounters**, not the
 template's characters (those live on the Library page). Grouped by day, newest

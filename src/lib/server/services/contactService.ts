@@ -1,15 +1,20 @@
 import { db } from '../db';
-import { characters, contacts } from '../db/schema';
+import { characters, contacts, conversations, messages } from '../db/schema';
 import type { Contact, Game } from '../db/schema';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { getLocation } from '$lib/game/city';
 import { readPrompt } from '../prompts';
 
-/**
- * The tag a character's reply ends with when numbers were swapped in it
- * (`number_exchange.txt` asks for it). Loose about case and spacing; always
- * stripped before a reply is saved.
- */
+/** The latest text in a thread, for the contact list. */
+export interface LastText {
+	content: string;
+	/** You sent it */
+	mine: boolean;
+	day: number | null;
+	hour: number | null;
+	minute: number | null;
+}
+
 /** One row of the phone's contact list. */
 export interface ContactListItem {
 	characterId: number;
@@ -21,8 +26,15 @@ export interface ContactListItem {
 	day: number;
 	hour: number;
 	minute: number;
+	/** Null until you've texted. */
+	lastText: LastText | null;
 }
 
+/**
+ * The tag a character's reply ends with when numbers were swapped in it
+ * (`number_exchange.txt` asks for it). Loose about case and spacing; always
+ * stripped before a reply is saved.
+ */
 const NUMBER_TAG = /\[\s*numbers?\s+exchanged\s*\]/gi;
 
 /**
@@ -43,7 +55,10 @@ class ContactService {
 		return contact ?? null;
 	}
 
-	/** Everyone in your phone in this life, by name, as a phone lists them. */
+	/**
+	 * Everyone in your phone in this life, as a messaging app lists them: the
+	 * latest texts first, then those you haven't texted, by name.
+	 */
 	async list(gameId: number): Promise<ContactListItem[]> {
 		const rows = await db
 			.select({
@@ -61,11 +76,52 @@ class ContactService {
 			.innerJoin(characters, eq(contacts.characterId, characters.id))
 			.where(eq(contacts.gameId, gameId))
 			.orderBy(asc(characters.name));
-		return rows.map(({ thumbnail, image, locationId, ...row }) => ({
-			...row,
-			image: thumbnail || image,
-			place: getLocation(locationId).name
-		}));
+		const items: { item: ContactListItem; latestId: number }[] = [];
+		for (const { thumbnail, image, locationId, ...row } of rows) {
+			const last = await this.latestText(gameId, row.characterId);
+			items.push({
+				item: {
+					...row,
+					image: thumbnail || image,
+					place: getLocation(locationId).name,
+					lastText: last && {
+						content: last.content,
+						mine: last.role === 'user',
+						day: last.sentDay,
+						hour: last.sentHour,
+						minute: last.sentMinute
+					}
+				},
+				latestId: last?.id ?? -1
+			});
+		}
+		// Newest text first (message ids only grow); the untexted keep name order
+		return items.sort((a, b) => b.latestId - a.latestId).map(({ item }) => item);
+	}
+
+	/** The newest message in your thread with them, if you've texted. */
+	private async latestText(gameId: number, characterId: number) {
+		const [last] = await db
+			.select({
+				id: messages.id,
+				role: messages.role,
+				content: messages.content,
+				sentDay: messages.sentDay,
+				sentHour: messages.sentHour,
+				sentMinute: messages.sentMinute
+			})
+			.from(messages)
+			.innerJoin(conversations, eq(conversations.id, messages.conversationId))
+			.where(
+				and(
+					eq(conversations.gameId, gameId),
+					eq(conversations.characterId, characterId),
+					eq(conversations.isTextThread, true)
+				)
+			)
+			.orderBy(desc(messages.id))
+			.limit(1);
+		return last ?? null;
 	}
 
 	/** Swapped in this encounter, at the game's place and time. Does nothing if you already have them. */

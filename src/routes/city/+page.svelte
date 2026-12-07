@@ -340,16 +340,6 @@
 					<h1 class="text-3xl font-bold text-[var(--text-primary)] leading-tight break-words">
 						{game.cityName}
 					</h1>
-					<a
-						href="/phone"
-						aria-label="Phone"
-						title="Phone: the numbers you've swapped"
-						class="p-3 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl hover:bg-[var(--border-primary)] transition flex-shrink-0"
-					>
-						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<rect x="7" y="2.5" width="10" height="19" rx="2" stroke-width="2" /><path stroke-linecap="round" stroke-width="2" d="M11 18h2" />
-						</svg>
-					</a>
 				</div>
 
 				<div class="flex items-start gap-8 flex-wrap">

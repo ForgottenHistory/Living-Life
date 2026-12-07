@@ -93,6 +93,8 @@
 			}
 			messages = result.messages;
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+			// The sidebar's Phone view shows the latest text
+			window.dispatchEvent(new Event('contactsUpdated'));
 		} catch (err) {
 			console.error('Failed to send text:', err);
 			error = 'Failed to send';
@@ -104,13 +106,13 @@
 	}
 </script>
 
-<MainLayout user={data.user} currentPath="/phone">
+<MainLayout user={data.user} currentPath="/phone/{character.id}">
 	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
 		<div class="flex items-center gap-10 flex-wrap px-6 py-4 border-b border-[var(--border-primary)]">
 			<div class="flex items-center gap-4 min-w-0">
 				<a
-					href="/phone"
-					aria-label="Back to the phone"
+					href="/city"
+					aria-label="Back to the city"
 					class="p-3 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl hover:bg-[var(--border-primary)] transition flex-shrink-0"
 				>
 					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

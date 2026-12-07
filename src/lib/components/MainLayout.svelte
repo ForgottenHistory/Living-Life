@@ -2,6 +2,7 @@
 	import type { User } from '$lib/server/db/schema';
 	import { onMount } from 'svelte';
 	import { getEncountersCache, setEncountersCache, type EncounterList, type EncounterListItem } from '$lib/stores/encounters';
+	import { getContactsCache, setContactsCache, type ContactList } from '$lib/stores/contacts';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 
@@ -25,6 +26,19 @@
 	// house's scenes): the last list at once, then refetched (see the store).
 	let list = $state<EncounterList>(getEncountersCache());
 	let encounters = $derived(list.encounters);
+	// The Phone view: the life's contacts, latest texts first
+	let contactList = $state<ContactList>(getContactsCache());
+	let contacts = $derived(contactList.contacts);
+
+	// Encounters or Phone. A thread opens on Phone and a scene on Encounters;
+	// elsewhere it's whichever you picked last.
+	type SidebarView = 'encounters' | 'phone';
+	let view = $state<SidebarView>(currentPath.startsWith('/phone/') ? 'phone' : 'encounters');
+	function setView(next: SidebarView) {
+		view = next;
+		localStorage.setItem('sidebarView', next);
+	}
+
 	let activePersona = $state<ActivePersonaInfo | null>(null);
 	let searchQuery = $state('');
 	let isSearching = $state(false);
@@ -37,6 +51,13 @@
 		return encounters.filter(
 			(e) => e.characterName.toLowerCase().includes(q) || (e.place ?? '').toLowerCase().includes(q)
 		);
+	});
+
+	// Who, or where you met them
+	let filteredContacts = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return contacts;
+		return contacts.filter((c) => c.name.toLowerCase().includes(q) || c.place.toLowerCase().includes(q));
 	});
 
 	// Grouped by day, newest first (the list already is), as in Tenants
@@ -78,7 +99,15 @@
 			sidebarCollapsed = savedState === 'true';
 		}
 
+		if (!currentPath.startsWith('/phone/') && !currentPath.startsWith('/scene/')) {
+			const saved = localStorage.getItem('sidebarView');
+			if (saved === 'encounters' || saved === 'phone') view = saved;
+		}
+
 		loadEncounters();
+		loadContacts();
+		// A thread page says when you've texted, so the latest text shows here
+		window.addEventListener('contactsUpdated', loadContacts);
 
 		// Load active persona
 		loadActivePersona();
@@ -91,6 +120,7 @@
 
 		return () => {
 			window.removeEventListener('personaUpdated', handlePersonaUpdate);
+			window.removeEventListener('contactsUpdated', loadContacts);
 		};
 	});
 
@@ -122,6 +152,18 @@
 		}
 	}
 
+	async function loadContacts() {
+		try {
+			const response = await fetch('/api/contacts');
+			if (!response.ok) return;
+			const result = await response.json();
+			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [] };
+			setContactsCache(contactList);
+		} catch (error) {
+			console.error('Failed to load contacts:', error);
+		}
+	}
+
 	function isActive(path: string): boolean {
 		return currentPath === path;
 	}
@@ -148,6 +190,22 @@
 		<!-- Encounters: everyone you've talked to in this life (Tenants' scene list) -->
 		<div class="flex-1 overflow-y-auto">
 			<div class="p-5">
+				<!-- Encounters | Phone -->
+				<div class="flex items-center bg-[var(--bg-secondary)] rounded-lg p-1 border border-[var(--border-primary)] mb-3" role="tablist">
+					{#each [{ id: 'encounters', label: 'Encounters' }, { id: 'phone', label: 'Phone' }] as tab (tab.id)}
+						<button
+							role="tab"
+							aria-selected={view === tab.id}
+							onclick={() => setView(tab.id as SidebarView)}
+							class="flex-1 px-3 py-1.5 rounded text-sm font-medium transition {view === tab.id
+								? 'bg-[var(--accent-primary)] text-[var(--on-accent)]'
+								: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+						>
+							{tab.label}
+						</button>
+					{/each}
+				</div>
+
 				<!-- Header / Search Toggle -->
 				<div class="mb-4">
 					{#if isSearching}
@@ -162,7 +220,7 @@
 								onblur={endSearch}
 								onkeydown={(e) => e.key === 'Escape' && clearSearch()}
 								placeholder="Search by name or place..."
-								aria-label="Search encounters"
+								aria-label={view === 'phone' ? 'Search contacts' : 'Search encounters'}
 								class="w-full pl-10 pr-8 py-2 bg-[var(--accent-primary)]/10 border border-[var(--accent-primary)]/30 rounded-xl text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-transparent transition"
 							/>
 							<button
@@ -183,7 +241,7 @@
 						>
 							<div class="flex items-center justify-between">
 								<h2 class="text-xs font-bold text-[var(--accent-primary)] uppercase tracking-wider">
-									Encounters ({encounters.length})
+									{view === 'phone' ? `Contacts (${contacts.length})` : `Encounters (${encounters.length})`}
 								</h2>
 								<svg class="w-4 h-4 text-[var(--accent-primary)] opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -193,7 +251,71 @@
 					{/if}
 				</div>
 
-				{#if encounters.length === 0}
+				{#if view === 'phone'}
+					{#if contacts.length === 0}
+						<div class="text-center py-12 px-4">
+							<div
+								class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-[var(--accent-primary)]/20 to-[var(--accent-secondary)]/20 flex items-center justify-center shadow-lg"
+							>
+								<svg class="w-10 h-10 text-[var(--accent-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<rect x="7" y="2.5" width="10" height="19" rx="2" stroke-width="2" /><path stroke-linecap="round" stroke-width="2" d="M11 18h2" />
+								</svg>
+							</div>
+							{#if contactList.hasLife}
+								<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No numbers yet</p>
+								<p class="text-[var(--text-muted)] text-xs">Get to know people around the city, and some may swap numbers with you.</p>
+							{:else}
+								<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No life yet</p>
+								<p class="text-[var(--text-muted)] text-xs">Start one from Home to begin!</p>
+							{/if}
+						</div>
+					{:else if filteredContacts.length === 0}
+						<div class="text-center py-8 px-4">
+							<p class="text-[var(--text-secondary)] text-sm mb-1">No matches found</p>
+							<p class="text-[var(--text-muted)] text-xs">Try a different search term</p>
+						</div>
+					{:else}
+						<div class="space-y-2">
+							{#each filteredContacts as contact (contact.characterId)}
+								<a
+									href="/phone/{contact.characterId}"
+									aria-current={currentPath === `/phone/${contact.characterId}` ? 'page' : undefined}
+									class="flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 hover:shadow-lg {currentPath ===
+									`/phone/${contact.characterId}`
+										? 'border-[var(--accent-primary)]/60'
+										: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
+								>
+									{#if contact.image}
+										<img src={contact.image} alt={contact.name} class="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+									{:else}
+										<div
+											class="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] font-bold"
+										>
+											{contact.name.charAt(0).toUpperCase()}
+										</div>
+									{/if}
+									<div class="min-w-0 flex-1">
+										<div class="flex items-center justify-between gap-2 mb-0.5">
+											<h4 class="font-bold text-[var(--text-primary)] truncate">{contact.name}</h4>
+											{#if contact.lastText?.hour != null}
+												<span class="text-xs tabular-nums flex-shrink-0 {PHASE_TEXT[phaseAt(contact.lastText.hour).id]}">
+													{contact.lastText.day === list.day ? '' : `${weekdayLabel(contact.lastText.day ?? 1).slice(0, 3)} `}{timeLabel(contact.lastText.hour, contact.lastText.minute ?? 0)}
+												</span>
+											{/if}
+										</div>
+										<p class="text-xs truncate {contact.lastText ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
+											{#if contact.lastText}
+												{contact.lastText.mine ? 'You: ' : ''}{contact.lastText.content.split('\n').filter(Boolean).at(-1)}
+											{:else}
+												Met at {contact.place}
+											{/if}
+										</p>
+									</div>
+								</a>
+							{/each}
+						</div>
+					{/if}
+				{:else if encounters.length === 0}
 					<div class="text-center py-12 px-4">
 						<div
 							class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-[var(--accent-primary)]/20 to-[var(--accent-secondary)]/20 flex items-center justify-center shadow-lg"
@@ -394,20 +516,6 @@
 									/>
 								</svg>
 								Home
-							</div>
-						</a>
-
-						<a
-							href="/phone"
-							class="px-4 py-2 rounded-lg font-medium transition {isActive('/phone')
-								? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)]'
-								: 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'}"
-						>
-							<div class="flex items-center gap-2">
-								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<rect x="7" y="2.5" width="10" height="19" rx="2" stroke-width="2" /><path stroke-linecap="round" stroke-width="2" d="M11 18h2" />
-								</svg>
-								Phone
 							</div>
 						</a>
 
