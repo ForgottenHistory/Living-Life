@@ -398,6 +398,20 @@
 						</a>
 
 						<a
+							href="/phone"
+							class="px-4 py-2 rounded-lg font-medium transition {isActive('/phone')
+								? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)]'
+								: 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'}"
+						>
+							<div class="flex items-center gap-2">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<rect x="7" y="2.5" width="10" height="19" rx="2" stroke-width="2" /><path stroke-linecap="round" stroke-width="2" d="M11 18h2" />
+								</svg>
+								Phone
+							</div>
+						</a>
+
+						<a
 							href="/library"
 							class="px-4 py-2 rounded-lg font-medium transition {isActive('/library')
 								? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)]'

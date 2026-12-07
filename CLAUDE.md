@@ -21,7 +21,8 @@ chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it;
 the **World panel** and **scene actions** in it (from Tenants), and
-**swapping numbers** in encounters (contacts; texting them is next).
+**swapping numbers** in encounters, and the **Phone** page listing them
+(texting them is next).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -163,8 +164,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/scenes/[conversationId]/impersonate` (`{ style }`),
 `POST /api/scenes/[conversationId]/leave`,
 `GET|POST /api/scenes/[conversationId]/world`,
-`POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Page:
-`/scene/[conversationId]`.
+`POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Pages:
+`/scene/[conversationId]`, `/phone`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -515,8 +516,12 @@ mutual (giving yours or getting theirs both count).
   on the encounter where you got it (`EncounterListItem.gotNumber`).
 - **Known gap:** rerolling the reply that swapped keeps the contact even if the
   new version says no.
-- Next: a `/phone` contacts page, then texting (one thread per contact, 1
-  in-game minute per text, not during a live encounter).
+- **Phone** (`/phone`; Phone tab in the top nav, phone button beside the city
+  name in the HUD): the active life's contacts by name (`contactService.list`),
+  each with where and when you swapped and a link to that conversation.
+  Redirects home without an active life, like `/city`.
+- Next: texting (one thread per contact, 1 in-game minute per text, not during
+  a live encounter).
 
 ### Left sidebar: encounters (ported from Tenants' scene list)
 

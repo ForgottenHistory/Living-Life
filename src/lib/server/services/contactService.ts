@@ -1,7 +1,8 @@
 import { db } from '../db';
-import { contacts } from '../db/schema';
+import { characters, contacts } from '../db/schema';
 import type { Contact, Game } from '../db/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
+import { getLocation } from '$lib/game/city';
 import { readPrompt } from '../prompts';
 
 /**
@@ -9,6 +10,19 @@ import { readPrompt } from '../prompts';
  * (`number_exchange.txt` asks for it). Loose about case and spacing; always
  * stripped before a reply is saved.
  */
+/** One row of the phone's contact list. */
+export interface ContactListItem {
+	characterId: number;
+	name: string;
+	image: string | null;
+	/** The encounter you swapped in, null if it's gone. */
+	conversationId: number | null;
+	place: string;
+	day: number;
+	hour: number;
+	minute: number;
+}
+
 const NUMBER_TAG = /\[\s*numbers?\s+exchanged\s*\]/gi;
 
 /**
@@ -27,6 +41,31 @@ class ContactService {
 			.where(and(eq(contacts.gameId, gameId), eq(contacts.characterId, characterId)))
 			.limit(1);
 		return contact ?? null;
+	}
+
+	/** Everyone in your phone in this life, by name, as a phone lists them. */
+	async list(gameId: number): Promise<ContactListItem[]> {
+		const rows = await db
+			.select({
+				characterId: contacts.characterId,
+				name: characters.name,
+				thumbnail: characters.thumbnailData,
+				image: characters.imageData,
+				conversationId: contacts.conversationId,
+				locationId: contacts.locationId,
+				day: contacts.day,
+				hour: contacts.hour,
+				minute: contacts.minute
+			})
+			.from(contacts)
+			.innerJoin(characters, eq(contacts.characterId, characters.id))
+			.where(eq(contacts.gameId, gameId))
+			.orderBy(asc(characters.name));
+		return rows.map(({ thumbnail, image, locationId, ...row }) => ({
+			...row,
+			image: thumbnail || image,
+			place: getLocation(locationId).name
+		}));
 	}
 
 	/** Swapped in this encounter, at the game's place and time. Does nothing if you already have them. */
