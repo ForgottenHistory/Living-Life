@@ -204,11 +204,15 @@ integer 0-23.
 **Known gap:** nothing moves you out of a place when it closes around you —
 waiting in the café past 19:00 leaves you there. Undecided.
 
-Layout follows Tenants' `/house`: header (back, name, the clock-moving action,
-then Day / Time / Job / Money), "You are at" (with a **Work here** panel when
-the place has jobs) with **Remembered** in a fixed `lg:w-80` column to its right
-(Tenants' side-panel layout; stacks below on narrow screens), then the other
-locations as cards, full width.
+Layout is a **scene stage** (made to fill a wide screen, everything on one
+screen): the place's art edge to edge at the top, with the HUD over it
+(back, city, Day / phase+time / Job with next shift / Money / needs; it carries
+its own shading so it stays readable when it wraps). Bottom-left of the stage:
+the place's name, its phase line, then its description; bottom-right: the
+encounter card. Below, notices, then three columns (`lg:grid-cols-3`, stacked
+on narrow screens): **Do here** (Wait, Sleep at home, Eat, Work),
+**Go somewhere** (rows with the destination's art at the *arrival* phase,
+greyed when closed on arrival) and **Remembered**.
 
 ### Location art (`scripts/gen_scene.py`, `static/scenes/`)
 

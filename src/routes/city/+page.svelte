@@ -301,10 +301,27 @@
 
 <MainLayout user={data.user} currentPath="/city">
 	<div class="h-full overflow-y-auto">
-		<div class="w-full px-6 py-6 lg:px-8 lg:py-7">
-			<!-- Header: everything left, in reading order — where, the action that
-			     moves the clock, then the state it produces. -->
-			<div class="flex items-center gap-10 flex-wrap pb-5 border-b border-[var(--border-primary)]">
+		<!-- The stage: the place itself, edge to edge, with the clock and needs
+		     over it like a HUD. Where you are sits bottom-left, whoever you've run
+		     into bottom-right. -->
+		<section class="relative min-h-[52vh] flex flex-col justify-between bg-[var(--bg-secondary)] overflow-hidden">
+			<!-- Keyed so a missing image (a location without art yet) only hides itself. -->
+			{#key hereScene}
+				<img
+					src={hereScene}
+					alt="{here.name}, {phase.label.toLowerCase()}"
+					class="absolute inset-0 w-full h-full object-cover"
+					onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
+				/>
+			{/key}
+			<!-- Scrim so the place text over the art stays readable (the HUD carries its own) -->
+			<div class="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-[var(--bg-primary)] via-[var(--bg-primary)]/70 to-transparent"></div>
+
+			<!-- HUD: where, then the state of the life. Its shading grows with it when
+			     the stats wrap on a narrow screen. -->
+			<div
+				class="relative flex items-start gap-10 flex-wrap px-6 pt-5 pb-14 lg:px-8 bg-gradient-to-b from-[var(--bg-primary)]/90 via-[var(--bg-primary)]/60 to-transparent"
+			>
 				<div class="flex items-center gap-4 min-w-0">
 					<a
 						href="/"
@@ -320,18 +337,7 @@
 					</h1>
 				</div>
 
-				<button
-					onclick={wait}
-					disabled={busy !== null}
-					class="px-5 py-2.5 text-lg bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center gap-2"
-				>
-					{#if busy === 'wait'}
-						<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-					{/if}
-					Wait {WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}
-				</button>
-
-				<div class="flex items-start gap-8">
+				<div class="flex items-start gap-8 flex-wrap">
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">
 							Day {game.day}
@@ -355,6 +361,15 @@
 						<p class="text-xl font-semibold {myJob ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}">
 							{myJob?.title ?? 'Unemployed'}
 						</p>
+						{#if myJob && upcomingShift}
+							<p class="text-xs text-[var(--text-secondary)] mt-0.5">
+								{#if onShift}
+									On shift now
+								{:else}
+									Next shift {whenLabel(upcomingShift)}
+								{/if}
+							</p>
+						{/if}
 					</div>
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Money</p>
@@ -367,20 +382,70 @@
 				</div>
 			</div>
 
-			{#if myJob && upcomingShift}
-				<p class="mt-4 text-sm text-[var(--text-muted)]">
-					{myJob.title} at {getLocation(myJob.locationId).name} ·
-					{#if onShift}
-						<span class="text-[var(--text-primary)]">on shift now</span>
-					{:else}
-						next shift {whenLabel(upcomingShift)}
-					{/if}
-				</p>
-			{/if}
+			<div class="relative flex items-end justify-between gap-6 flex-wrap px-6 pb-6 pt-10 lg:px-8">
+				<!-- Where you are -->
+				<div class="min-w-0 flex-1 max-w-3xl">
+					<h2 class="text-3xl font-semibold text-[var(--text-primary)]">{here.name}</h2>
+					<p class="text-[var(--text-primary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
+					<p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-1">{here.description}</p>
+				</div>
 
+				<!-- Someone you've run into. Optional: it's shown, never forced (unless
+				     Pulled Into Conversation is on and they came over), and ignoring it
+				     costs no time. -->
+				{#if encounter}
+					<div
+						class="w-72 flex-shrink-0 p-4 rounded-2xl border border-[var(--accent-primary)] bg-[var(--bg-primary)]/80 backdrop-blur"
+					>
+						{#if encounter.image}
+							<img
+								src={encounter.image}
+								alt={encounter.name ?? 'A stranger'}
+								class="w-full h-52 rounded-lg object-cover object-top"
+							/>
+						{:else}
+							<div
+								class="w-full h-52 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center text-4xl text-[var(--text-muted)]"
+							>
+								{encounter.name ? encounter.name.charAt(0) : '?'}
+							</div>
+						{/if}
+						<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mt-3">
+							{encounter.approach === 'character' ? 'Someone comes over' : 'You run into someone'}
+						</p>
+						<p class="text-lg font-semibold text-[var(--text-primary)] mt-1">
+							{encounter.approach === 'character'
+								? `${encounterName} comes over to you.`
+								: `${encounterName} is here.`}
+						</p>
+						<div class="flex items-center gap-2 mt-3">
+							<button
+								onclick={engage}
+								disabled={busy !== null}
+								class="flex-1 px-4 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center justify-center gap-2"
+							>
+								{#if busy === 'engage'}
+									<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+								{/if}
+								{game.encounterConversationId ? 'Continue talking' : 'Engage'}
+							</button>
+							<button
+								onclick={ignoreEncounter}
+								disabled={busy !== null}
+								class="px-4 py-2 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl font-medium hover:bg-[var(--border-primary)] disabled:opacity-50 transition"
+							>
+								{busy === 'ignore' ? '…' : 'Ignore'}
+							</button>
+						</div>
+					</div>
+				{/if}
+			</div>
+		</section>
+
+		<div class="px-6 py-6 lg:px-8">
 			{#if notice || changes}
 				<div
-					class="mt-6 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm"
+					class="mb-6 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm"
 				>
 					{#if notice}<p>{notice}</p>{/if}
 					{#if changes}
@@ -391,144 +456,89 @@
 
 			{#if error}
 				<div
-					class="mt-6 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm"
+					class="mb-6 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm"
 				>
 					{error}
 				</div>
 			{/if}
 
-			<!-- Where you are on the left, what's remembered on the right (as in
-			     Tenants' house page). The panel is fixed width so it holds its shape. -->
-			<div class="mt-7 flex flex-col lg:flex-row gap-7 items-start">
-				<!-- Where you are -->
-				<section class="flex-1 min-w-0 w-full">
-					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">You are at</h2>
-					<div
-						class="max-w-3xl rounded-2xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] overflow-hidden"
-					>
-						<!-- The place at this phase of the day. Keyed so a missing image
-						     (a location without art yet) only hides itself. -->
-						{#key hereScene}
-							<img
-								src={hereScene}
-								alt="{here.name}, {phase.label.toLowerCase()}"
-								class="w-full aspect-[21/9] object-cover"
-								onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
-							/>
-						{/key}
-						<div class="p-6">
-							<p class="text-2xl font-semibold text-[var(--text-primary)]">{here.name}</p>
-							<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{here.description}</p>
-							<p class="text-[var(--text-secondary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
-
-							{#if atHome}
-								<div class="mt-5 flex items-center gap-3 flex-wrap">
-									<button
-										onclick={() => (sleepOpen = true)}
-										disabled={busy !== null}
-										class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-									>
-										Sleep…
-									</button>
-								</div>
-							{/if}
-						</div>
-					</div>
-
-					<!-- Someone you've run into. Optional: it's shown, never forced (unless
-					     Pulled Into Conversation is on and they came over), and ignoring it
-					     costs no time. -->
-					{#if encounter}
+			<!-- What you can do here, where you can go, what's remembered -->
+			<div class="grid gap-7 lg:grid-cols-3 items-start">
+				<section>
+					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Do here</h2>
+					<div class="space-y-3">
 						<div
-							class="max-w-3xl mt-4 flex items-center gap-5 p-4 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-secondary)]"
+							class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
 						>
-							{#if encounter.image}
-								<img
-									src={encounter.image}
-									alt={encounter.name ?? 'A stranger'}
-									class="w-20 h-28 rounded-lg object-cover object-top flex-shrink-0"
-								/>
-							{:else}
-								<div
-									class="w-20 h-28 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center text-2xl text-[var(--text-muted)] flex-shrink-0"
-								>
-									{encounter.name ? encounter.name.charAt(0) : '?'}
-								</div>
-							{/if}
-							<div class="flex-1 min-w-0">
-								<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">
-									{encounter.approach === 'character' ? 'Someone comes over' : 'You run into someone'}
-								</p>
-								<p class="text-lg font-semibold text-[var(--text-primary)] mt-1 truncate">
-									{encounter.approach === 'character'
-										? `${encounterName} comes over to you.`
-										: `${encounterName} is here.`}
+							<div class="min-w-0">
+								<p class="font-semibold text-[var(--text-primary)]">Wait</p>
+								<p class="text-xs text-[var(--text-muted)] mt-1">
+									{WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}
 								</p>
 							</div>
-							<div class="flex items-center gap-2 flex-shrink-0">
-								<button
-									onclick={engage}
-									disabled={busy !== null}
-									class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center gap-2"
-								>
-									{#if busy === 'engage'}
-										<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-									{/if}
-									{game.encounterConversationId ? 'Continue talking' : 'Engage'}
-								</button>
-								<button
-									onclick={ignoreEncounter}
-									disabled={busy !== null}
-									class="px-4 py-2 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl font-medium hover:bg-[var(--border-primary)] disabled:opacity-50 transition"
-								>
-									{busy === 'ignore' ? '…' : 'Ignore'}
-								</button>
-							</div>
+							<button
+								onclick={wait}
+								disabled={busy !== null}
+								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+							>
+								{busy === 'wait' ? 'Waiting…' : 'Wait'}
+							</button>
 						</div>
-					{/if}
 
-					<!-- Food: only out in the city, never at home, so hunger sends you out -->
-					{#if mealsHere.length > 0}
-						<div class="max-w-3xl mt-4 space-y-3">
-							<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">Eat here</h3>
+						{#if atHome}
+							<div
+								class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
+							>
+								<div class="min-w-0">
+									<p class="font-semibold text-[var(--text-primary)]">Sleep</p>
+									<p class="text-xs text-[var(--text-muted)] mt-1">Until an hour you choose</p>
+								</div>
+								<button
+									onclick={() => (sleepOpen = true)}
+									disabled={busy !== null}
+									class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+								>
+									Sleep…
+								</button>
+							</div>
+						{/if}
+
+						<!-- Food: only out in the city, never at home, so hunger sends you out -->
+						{#if mealsHere.length > 0}
+							<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Eat</h3>
 							{#each mealsHere as meal (meal.id)}
-								<div class="p-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]">
-									<div class="flex items-center justify-between gap-4 flex-wrap">
-										<div class="min-w-0">
-											<p class="font-semibold text-[var(--text-primary)]">{meal.name}</p>
-											<p class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
-												{formatMoney(meal.price)} · {durationLabel(MEAL_MINUTES)}
-											</p>
-										</div>
-
-										<div class="flex items-center gap-2 flex-shrink-0">
-											{#if !openNow}
-												<span class="text-xs text-[var(--text-muted)]">Closed</span>
-											{:else if game.money < meal.price}
-												<span class="text-xs text-[var(--text-muted)]">You can't afford it</span>
-											{:else}
-												<button
-													onclick={() => eat(meal.id, meal.name)}
-													disabled={busy !== null}
-													class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-												>
-													{busy === `eat:${meal.id}` ? 'Eating…' : 'Eat'}
-												</button>
-											{/if}
-										</div>
+								<div
+									class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
+								>
+									<div class="min-w-0">
+										<p class="font-semibold text-[var(--text-primary)]">{meal.name}</p>
+										<p class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
+											{formatMoney(meal.price)} · {durationLabel(MEAL_MINUTES)}
+										</p>
 									</div>
+									{#if !openNow}
+										<span class="text-xs text-[var(--text-muted)]">Closed</span>
+									{:else if game.money < meal.price}
+										<span class="text-xs text-[var(--text-muted)]">You can't afford it</span>
+									{:else}
+										<button
+											onclick={() => eat(meal.id, meal.name)}
+											disabled={busy !== null}
+											class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+										>
+											{busy === `eat:${meal.id}` ? 'Eating…' : 'Eat'}
+										</button>
+									{/if}
 								</div>
 							{/each}
-						</div>
-					{/if}
+						{/if}
 
-					{#if jobsHere.length > 0}
-						<div class="max-w-3xl mt-4 space-y-3">
-							<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">Work here</h3>
+						{#if jobsHere.length > 0}
+							<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Work</h3>
 							{#each jobsHere as job (job.id)}
 								{@const mine = myJob?.id === job.id}
 								<div
-									class="p-5 rounded-xl border bg-[var(--bg-secondary)] {mine
+									class="p-4 rounded-xl border bg-[var(--bg-secondary)] {mine
 										? 'border-[var(--accent-primary)]'
 										: 'border-[var(--border-primary)]'}"
 								>
@@ -585,14 +595,60 @@
 									</div>
 								</div>
 							{/each}
-						</div>
-					{/if}
+						{/if}
+					</div>
+				</section>
+
+				<!-- The rest of the city. Each picture is the place as you'd find it on
+				     arrival, since travel takes time. -->
+				<section>
+					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">
+						Go somewhere
+						<span class="text-[var(--text-secondary)] ml-1 normal-case tracking-normal">
+							· {TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere
+						</span>
+					</h2>
+					<div class="space-y-3">
+						{#each elsewhere as place (place.id)}
+							{@const openOnArrival = isOpenAt(place, arrivalHour)}
+							<button
+								type="button"
+								onclick={() => travel(place.id)}
+								disabled={busy !== null || !openOnArrival}
+								title={place.description}
+								class="w-full flex items-center gap-4 p-2 pr-4 text-left rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)] disabled:hover:border-[var(--border-primary)] disabled:cursor-not-allowed {openOnArrival
+									? ''
+									: 'opacity-50'} {busy === `travel:${place.id}` ? 'cursor-wait' : ''}"
+							>
+								<img
+									src={sceneImage(place, arrivalHour)}
+									alt=""
+									class="w-28 aspect-video rounded-lg object-cover flex-shrink-0 bg-[var(--bg-tertiary)]"
+								/>
+								<div class="min-w-0 flex-1">
+									<p class="font-semibold text-[var(--text-primary)] truncate">{place.name}</p>
+									<p
+										class="text-xs mt-1 tabular-nums {openOnArrival
+											? 'text-[var(--text-muted)]'
+											: 'text-[var(--warning)]'}"
+									>
+										{hoursLabel(place)}{openOnArrival ? '' : ' · Closed when you’d arrive'}
+									</p>
+								</div>
+								{#if busy === `travel:${place.id}`}
+									<div
+										class="w-4 h-4 border-2 border-[var(--text-muted)] border-t-transparent rounded-full animate-spin flex-shrink-0"
+									></div>
+								{/if}
+							</button>
+						{/each}
+					</div>
 				</section>
 
 				<!-- What the characters remember: the same summaries their prompts recall -->
-				{#if memories.length > 0}
-					<aside class="w-full lg:w-80 flex-shrink-0">
-						<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
+				<section>
+					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
+					{#if memories.length > 0}
 						<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
 							{#each memories as memory (memory.conversationId)}
 								<div class="border-b border-[var(--border-primary)] last:border-b-0">
@@ -632,50 +688,13 @@
 								</div>
 							{/each}
 						</div>
-					</aside>
-				{/if}
+					{:else}
+						<p class="text-sm text-[var(--text-muted)]">
+							Nothing yet. Conversations are remembered once they end.
+						</p>
+					{/if}
+				</section>
 			</div>
-
-			<!-- The rest of the city -->
-			<section class="mt-8">
-				<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">
-					Go somewhere
-					<span class="text-[var(--text-secondary)] ml-1 normal-case tracking-normal">
-						· {TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere
-					</span>
-				</h2>
-				<div class="grid gap-5" style="grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));">
-					{#each elsewhere as place (place.id)}
-						{@const openOnArrival = isOpenAt(place, arrivalHour)}
-						<button
-							type="button"
-							onclick={() => travel(place.id)}
-							disabled={busy !== null || !openOnArrival}
-							class="group text-left p-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)] disabled:hover:border-[var(--border-primary)] disabled:cursor-not-allowed {openOnArrival
-								? ''
-								: 'opacity-50'} {busy === `travel:${place.id}` ? 'cursor-wait' : ''}"
-						>
-							<div class="flex items-start justify-between gap-3">
-								<p class="text-lg font-semibold text-[var(--text-primary)]">{place.name}</p>
-								{#if busy === `travel:${place.id}`}
-									<div
-										class="w-4 h-4 mt-1.5 border-2 border-[var(--text-muted)] border-t-transparent rounded-full animate-spin flex-shrink-0"
-									></div>
-								{/if}
-							</div>
-							<p class="text-sm text-[var(--text-secondary)] mt-1.5 line-clamp-3">
-								{place.description}
-							</p>
-							<p class="text-xs mt-3 tabular-nums {openOnArrival
-								? 'text-[var(--text-muted)]'
-								: 'text-[var(--warning)]'}">
-								{hoursLabel(place)}{openOnArrival ? '' : ' · Closed when you’d arrive'}
-							</p>
-						</button>
-					{/each}
-				</div>
-			</section>
-
 		</div>
 	</div>
 
