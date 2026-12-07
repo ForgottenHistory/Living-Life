@@ -133,7 +133,8 @@ the home.
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
 `encounterCharacterId` (who you've run into, if anyone), `encounterApproach`
-('player' | 'character', who made the move),
+('player' | 'character', who made the move), `encounterActivity` (what you
+were doing when it rolled),
 `encounterConversationId` (the live chat with them, once engaged), `day`,
 `hour` (0-23), `minute` (0-59),
 `money`, `hunger`, `fatigue` (0-100), `isActive`. **One active game per user** — `createGame()` and
@@ -325,8 +326,14 @@ player choosing it, except the setting below.
 
 - **Where:** only at locations with `isPublic: true` (everything but the
   apartment).
-- **What rolls:** arriving (travel), waiting, and finishing a work shift each
-  roll once at `ENCOUNTER_CHANCE` (0.33).
+- **What rolls:** arriving (travel), waiting, eating and finishing a work shift
+  each roll once at `ENCOUNTER_CHANCE` (0.33).
+- **What you were doing** is stored with the encounter (`games.encounterActivity`,
+  `EncounterActivity`: `'arrived' | 'waited' | 'ate:<mealId>' | 'worked:<jobId>'`;
+  ids, so renaming a meal or job doesn't strand it) and `activityLine()` puts it
+  in the scenario: "Albin has just finished eating here (sandwich and coffee)."
+  The narrator, the character and the World panel all read it. Null (older
+  encounters) adds nothing.
 - **Who:** anyone in the user's character library, at random — the whole
   library is the pool, as in Tenants. Importing a card is all it takes.
 - **An encounter belongs to a moment.** Every action that moves the clock
@@ -374,13 +381,21 @@ Ported from Tenants' scene flow, on the template's chat engine.
   the scene: `data/prompts/encounter_intro.txt`, run on the **Content** LLM
   settings via `callLlm`, saved as a `role: 'narrator'` message. If narration
   fails the scene still opens, just without an intro. The player speaks first.
+  **Failures on the way in are said, not swallowed:** engage returns
+  `{ conversationId, problems }` (intro failed; their opener failed, "You speak
+  first"); the city page leaves them in `sessionStorage` (`sceneProblems:<id>`)
+  and the scene page shows them once in its error box. Before, a failed opener
+  (e.g. NanoGPT's MiniMax 503ing on one card's prompt) looked like the character
+  just taking their time.
   **The narrator never speaks for the character**: the prompt forbids any
   dialogue or inner thoughts, so reactions show in what they do. Narrator
   messages render with a book icon and the "Narrator" label (Tenants' styling),
   never the character's name or avatar.
   Engaging again while it's live resumes it (city card: "Continue talking").
-- **Context in `conversations.scenario`** (Tenants' `buildHouseContext`): who,
-  where, city, weekday and `HH:MM`, plus the place description. Rebuilt on
+- **Context in `conversations.scenario`** (Tenants' `buildHouseContext`): who
+  ("X has run into Y", or "Y came over to X" for `'character'`), where, city,
+  weekday and `HH:MM`, the place description and phase line, and what you were
+  doing. Rebuilt on
   every message and passed to `generateChatCompletion(…, scenarioOverride)`,
   replacing the card's own scenario. Regenerate/swipe endpoints pass
   `conversation.scenario` too.

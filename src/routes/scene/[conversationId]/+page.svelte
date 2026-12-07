@@ -108,6 +108,19 @@
 		initSocket();
 		joinConversation(data.conversationId);
 		loadSettings();
+
+		// Left by the city page when engaging: what failed on the way in, e.g.
+		// their opening line. Said once.
+		const problemsKey = `sceneProblems:${data.conversationId}`;
+		const problems = sessionStorage.getItem(problemsKey);
+		if (problems) {
+			sessionStorage.removeItem(problemsKey);
+			try {
+				error = (JSON.parse(problems) as string[]).join(' ');
+			} catch {
+				// Not ours; nothing to say
+			}
+		}
 		if (worldEnabled) {
 			nextWorldRefresh = pickNextWorldRefresh();
 			loadWorld().then(() => {

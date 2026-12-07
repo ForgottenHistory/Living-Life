@@ -5,6 +5,8 @@ import { and, eq, lt } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { memoryService } from './memoryService';
 import { getLocation } from '$lib/game/city';
+import { getMeal } from '$lib/game/meals';
+import { getJob } from '$lib/game/jobs';
 
 /**
  * Chance that arriving somewhere public, waiting there, or finishing a shift
@@ -17,10 +19,43 @@ export const CHARACTER_APPROACH_CHANCE = 0.5;
 
 export type EncounterApproach = 'player' | 'character';
 
+/**
+ * What you were doing when the encounter rolled, stored with it
+ * (`games.encounterActivity`) so the scenario can say it: the narrator, the
+ * character and the World panel all read it. Meals and jobs carry their id, so
+ * renaming one doesn't strand the stored text.
+ */
+export type EncounterActivity = 'arrived' | 'waited' | `ate:${string}` | `worked:${string}`;
+
+/** The scenario's line for an activity, or null for none (encounters from before it was recorded). */
+export function activityLine(activity: string | null, userName: string): string | null {
+	if (!activity) return null;
+	const [kind, id] = activity.split(':');
+	switch (kind) {
+		case 'arrived':
+			return `${userName} has just arrived here.`;
+		case 'waited':
+			return `${userName} has been here a while, passing the time.`;
+		case 'ate': {
+			const meal = id ? getMeal(id) : null;
+			return `${userName} has just finished eating here${meal ? ` (${meal.name.toLowerCase()})` : ''}.`;
+		}
+		case 'worked': {
+			const job = id ? getJob(id) : null;
+			return job
+				? `${userName} has just finished a shift here as ${/^[aeiou]/i.test(job.title) ? 'an' : 'a'} ${job.title.toLowerCase()}.`
+				: `${userName} has just finished a shift here.`;
+		}
+		default:
+			return null;
+	}
+}
+
 /** The encounter columns, all cleared: what every clock-moving action that doesn't roll sets. */
 export const NO_ENCOUNTER = {
 	encounterCharacterId: null,
 	encounterApproach: null,
+	encounterActivity: null,
 	encounterConversationId: null
 } as const;
 
@@ -50,9 +85,9 @@ class EncounterService {
 	/**
 	 * Roll for an encounter at a location: the encounter columns to set, either
 	 * someone (and who made the move) or nobody. Never rolls at private places,
-	 * and needs someone in the library.
+	 * and needs someone in the library. `activity` is what you were doing.
 	 */
-	async roll(userId: number, locationId: string) {
+	async roll(userId: number, locationId: string, activity: EncounterActivity) {
 		if (!getLocation(locationId).isPublic) return NO_ENCOUNTER;
 		if (Math.random() >= ENCOUNTER_CHANCE) return NO_ENCOUNTER;
 
@@ -66,6 +101,7 @@ class EncounterService {
 		return {
 			encounterCharacterId: pool[Math.floor(Math.random() * pool.length)].id,
 			encounterApproach: approach,
+			encounterActivity: activity,
 			encounterConversationId: null
 		};
 	}

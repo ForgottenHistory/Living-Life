@@ -164,7 +164,7 @@ class GameService {
 			.set({
 				locationId,
 				// Arriving somewhere public may turn up someone (not if you passed out)
-				...(spent.passedOut === null ? await encounterService.roll(userId, locationId) : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, locationId, 'arrived') : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})
@@ -185,7 +185,7 @@ class GameService {
 			.update(games)
 			.set({
 				// Whoever was here has moved on; spending time may bring someone new.
-				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId) : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId, 'waited') : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})
@@ -225,7 +225,7 @@ class GameService {
 			.update(games)
 			.set({
 				money: Math.round((game.money - meal.price) * 100) / 100,
-				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId) : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId, `ate:${meal.id}`) : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})

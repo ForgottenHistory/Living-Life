@@ -4,7 +4,7 @@ import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
-import { encounterService, NO_ENCOUNTER } from './encounterService';
+import { activityLine, encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { worldInfoService, type WorldStateData } from './worldInfoService';
 import { worldStateService } from './worldStateService';
@@ -81,13 +81,22 @@ class SceneService {
 		conversationId?: number
 	): Promise<string> {
 		const place = getLocation(game.locationId);
+		// Who made the move, and what you were doing when it happened (ate, arrived,
+		// finished a shift…): the narrator, the character and the World panel use it.
+		const meeting =
+			game.encounterApproach === 'character'
+				? `${character.name} came over to ${userName} at ${place.name}, in the city of ${game.cityName}.`
+				: `${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`;
 		const lines = [
 			[
-				`${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`,
+				meeting,
 				`It is ${weekdayLabel(game.day)} ${phaseAt(game.hour).label.toLowerCase()}, ${timeLabel(game.hour, game.minute)}.`,
 				place.description,
-				placeAt(place, game.hour)
-			].join(' ')
+				placeAt(place, game.hour),
+				activityLine(game.encounterActivity, userName)
+			]
+				.filter(Boolean)
+				.join(' ')
 		];
 
 		// Cards are often written as if {{user}} were already a friend, partner or
@@ -194,7 +203,7 @@ class SceneService {
 	 * you've already engaged (and come back to the city without leaving), this
 	 * returns the same conversation rather than starting another.
 	 */
-	async engage(gameId: number, userId: number): Promise<number | null> {
+	async engage(gameId: number, userId: number): Promise<{ conversationId: number; problems: string[] } | null> {
 		const [game] = await db
 			.select()
 			.from(games)
@@ -204,7 +213,7 @@ class SceneService {
 		if (game.encounterCharacterId === null) {
 			throw new GameActionError("There's nobody here to talk to", 409);
 		}
-		if (game.encounterConversationId !== null) return game.encounterConversationId;
+		if (game.encounterConversationId !== null) return { conversationId: game.encounterConversationId, problems: [] };
 
 		const [character] = await db
 			.select()
@@ -241,6 +250,10 @@ class SceneService {
 			.where(eq(games.id, game.id));
 
 		const theyApproach = game.encounterApproach === 'character';
+		// What failed on the way in (intro, opener), for the scene page to say once:
+		// a missing opener otherwise just looks like they're taking their time.
+		const problems: string[] = [];
+		const reason = (error: unknown) => (error instanceof Error ? error.message : 'unknown error');
 
 		// The narrator sets the scene. If you spotted them, you speak first; if they
 		// came over to you, they do. If narration fails the scene still opens — it
@@ -257,6 +270,7 @@ class SceneService {
 			}
 		} catch (error) {
 			console.error('Failed to narrate encounter intro:', error);
+			problems.push(`The narrator couldn't set the scene (${reason(error)}).`);
 		}
 
 		// They came over to you, so they open. Takes no time — like the intro, it's
@@ -276,10 +290,11 @@ class SceneService {
 				});
 			} catch (error) {
 				console.error(`Failed to write ${character.name}'s opening line:`, error);
+				problems.push(`${character.name}'s opening line failed (${reason(error)}). You speak first.`);
 			}
 		}
 
-		return conversation.id;
+		return { conversationId: conversation.id, problems };
 	}
 
 	private async narrateIntro(

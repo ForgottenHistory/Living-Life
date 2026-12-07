@@ -258,6 +258,11 @@
 		entering = true;
 		const result = await act('engage', `/api/games/${game.id}/encounter/engage`);
 		if (result) {
+			// What failed on the way in (their opener, the intro) is said once by the
+			// scene page; sessionStorage so it isn't in the URL and a reload drops it.
+			if (result.problems?.length) {
+				sessionStorage.setItem(`sceneProblems:${result.conversationId}`, JSON.stringify(result.problems));
+			}
 			await goto(`/scene/${result.conversationId}`);
 		} else {
 			entering = false;

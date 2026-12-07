@@ -331,6 +331,9 @@ export const games = sqliteTable('games', {
 	// Who made the move: 'player' (you spot them) or 'character' (they come over
 	// to you). Rolled with the encounter, so a reload can't change it.
 	encounterApproach: text('encounter_approach').$type<'player' | 'character'>(),
+	// What you were doing when it rolled (EncounterActivity: 'arrived', 'waited',
+	// 'ate:<mealId>', 'worked:<jobId>'), for the scenario. Null before it existed.
+	encounterActivity: text('encounter_activity'),
 	// The conversation with them, once you've chosen to engage. Cleared together
 	// with the encounter — leaving, or anything that moves the clock, ends it.
 	encounterConversationId: integer('encounter_conversation_id').references(

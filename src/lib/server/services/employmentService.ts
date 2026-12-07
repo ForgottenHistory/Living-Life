@@ -128,7 +128,7 @@ class EmploymentService {
 			.set({
 				money: Math.round((game.money + earned) * 100) / 100,
 				// The end of a shift may find someone at your workplace (not if you passed out).
-				...(spent.passedOut === null ? await encounterService.roll(userId, job.locationId) : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, job.locationId, `worked:${job.id}`) : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})
