@@ -1,0 +1,3 @@
+Phone numbers: {{char}} and {{user}} haven't swapped numbers. Whether {{char}} gives theirs, or takes {{user}}'s, is {{char}}'s own call, made as the person they are: most people don't hand their number to someone they've only just met unless the conversation has earned it, and asking doesn't oblige them. Only in a reply where {{char}} actually gives {{user}} their number or takes {{user}}'s, end the reply with this tag on its own line:
+[NUMBERS EXCHANGED]
+Never write the tag in any other reply.

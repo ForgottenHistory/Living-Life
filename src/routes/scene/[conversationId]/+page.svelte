@@ -37,6 +37,9 @@
 	let leaving = $state(false);
 	let isTyping = $state(false);
 	let error = $state<string | null>(null);
+	// They're in your phone; set when a reply here swaps numbers.
+	let hasNumber = $state(data.hasNumber);
+	let gotNumberNotice = $state(false);
 	let chatLayout = $state<'bubbles' | 'discord'>('bubbles');
 	let avatarStyle = $state<'circle' | 'rounded'>('circle');
 	let textCleanupEnabled = $state(true);
@@ -182,6 +185,10 @@
 			}
 			messages = result.messages;
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+			if (result.newContact) {
+				hasNumber = true;
+				gotNumberNotice = true;
+			}
 			setTimeout(() => chatMessages?.scrollToBottom(), 100);
 			countReplyForWorld();
 		} catch (err) {
@@ -416,7 +423,9 @@
 					<h1 class="text-2xl font-bold text-[var(--text-primary)] leading-tight truncate">
 						{character.name}
 					</h1>
-					<p class="text-sm text-[var(--text-muted)] truncate">{data.placeName}</p>
+					<p class="text-sm text-[var(--text-muted)] truncate">
+						{data.placeName}{#if hasNumber}{' · '}<span class="text-[var(--text-secondary)]">In your phone</span>{/if}
+					</p>
 				</div>
 			</div>
 
@@ -449,6 +458,19 @@
 				class="relative mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-sm"
 			>
 				This conversation is over. You can read it, but not add to it.
+			</div>
+		{/if}
+
+		{#if gotNumberNotice}
+			<div
+				class="relative mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-sm flex items-center justify-between gap-4"
+			>
+				<span>You swapped numbers with {character.name}.</span>
+				<button
+					onclick={() => (gotNumberNotice = false)}
+					class="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
+					aria-label="Dismiss">✕</button
+				>
 			</div>
 		{/if}
 

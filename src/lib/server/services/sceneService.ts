@@ -1,11 +1,12 @@
 import { db } from '../db';
-import { characters, conversations, games, messages } from '../db/schema';
+import { characters, contacts, conversations, games, messages } from '../db/schema';
 import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
 import { activityLine, encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
+import { contactService } from './contactService';
 import { worldInfoService, type WorldStateData } from './worldInfoService';
 import { worldStateService } from './worldStateService';
 import { personaService } from './personaService';
@@ -43,6 +44,8 @@ export interface EncounterListItem {
 	summary: string | null;
 	/** Still going: Leave hasn't been pressed and the clock hasn't moved on. */
 	isLive: boolean;
+	/** You swapped numbers in this encounter. */
+	gotNumber: boolean;
 }
 
 function cardData(character: Character): Record<string, any> {
@@ -162,10 +165,12 @@ class SceneService {
 				hour: conversations.encounterHour,
 				minute: conversations.encounterMinute,
 				summary: conversations.summary,
+				contactId: contacts.id,
 				said: sql<number>`(select count(*) from ${messages} where ${messages.conversationId} = ${conversations.id} and ${messages.role} = 'user')`
 			})
 			.from(conversations)
 			.innerJoin(characters, eq(conversations.characterId, characters.id))
+			.leftJoin(contacts, eq(contacts.conversationId, conversations.id))
 			.where(eq(conversations.gameId, game.id))
 			.orderBy(
 				desc(conversations.encounterDay),
@@ -184,7 +189,8 @@ class SceneService {
 				hour: r.hour,
 				minute: r.minute,
 				summary: r.summary,
-				isLive: r.id === game.encounterConversationId
+				isLive: r.id === game.encounterConversationId,
+				gotNumber: r.contactId !== null
 			}));
 		// The life's day, so the sidebar can say which day is today
 		return { day: game.day, encounters };
@@ -327,9 +333,14 @@ class SceneService {
 
 	/**
 	 * Say something. Moves the clock CHAT_MINUTES, rebuilds the scenario for the
-	 * new time, then the character answers.
+	 * new time, then the character answers. `newContact` is true when that answer
+	 * swapped numbers with you (see contactService).
 	 */
-	async send(conversationId: number, userId: number, text: string): Promise<{ messages: Message[]; game: Game } | null> {
+	async send(
+		conversationId: number,
+		userId: number,
+		text: string
+	): Promise<{ messages: Message[]; game: Game; newContact: boolean } | null> {
 		const scene = await this.get(conversationId, userId);
 		if (!scene) return null;
 		if (!scene.isLive) {
@@ -377,10 +388,18 @@ class SceneService {
 
 		const history = await this.getMessages(conversationId);
 
+		// Until you have their number, the reply is told how swapping works and to
+		// tag the one where it happens. Only for this reply, never stored in the
+		// scenario: impersonate, the World panel and rerolls don't need it.
+		const hadNumber = (await contactService.get(game.id, character.id)) !== null;
+		const replyScenario = hadNumber
+			? scenario
+			: `${scenario}\n\n${await contactService.rule(character.name, userInfo.name)}`;
+
 		emitTyping(conversationId, true);
 		let reply: { content: string; reasoning: string | null };
 		try {
-			reply = await generateChatCompletion(history, character, settings, 'chat', scenario);
+			reply = await generateChatCompletion(history, character, settings, 'chat', replyScenario);
 		} catch (error) {
 			// Your line stays (as in the library chat); say why there's no answer.
 			const reason = error instanceof Error ? error.message : 'unknown error';
@@ -389,12 +408,17 @@ class SceneService {
 			emitTyping(conversationId, false);
 		}
 
+		// Stripped whether or not it counts: the tag is never part of what they said.
+		const { content, swapped } = contactService.takeTag(reply.content);
+		const newContact = swapped && !hadNumber;
+		if (newContact) await contactService.add(updatedGame, character.id, conversationId);
+
 		const [assistantMessage] = await db
 			.insert(messages)
 			.values({
 				conversationId,
 				role: 'assistant',
-				content: reply.content,
+				content,
 				senderName: character.name,
 				senderAvatar: character.thumbnailData || character.imageData,
 				reasoning: reply.reasoning
@@ -402,7 +426,7 @@ class SceneService {
 			.returning();
 		emitMessage(conversationId, assistantMessage);
 
-		return { messages: await this.getMessages(conversationId), game: updatedGame };
+		return { messages: await this.getMessages(conversationId), game: updatedGame, newContact };
 	}
 
 	/**

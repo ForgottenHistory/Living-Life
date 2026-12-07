@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
@@ -389,3 +389,31 @@ export type Message = typeof messages.$inferSelect;
 export type NewMessage = typeof messages.$inferInsert;
 export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
+
+// Numbers you've swapped with people, per life: who's in your phone. Written
+// when a character's reply in an encounter gives you their number or takes
+// yours (contactService). One per character per life.
+export const contacts = sqliteTable(
+	'contacts',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		// The encounter you swapped in, and where and when that was
+		conversationId: integer('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+		locationId: text('location_id').notNull(),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('contacts_game_character').on(t.gameId, t.characterId)]
+);
+
+export type Contact = typeof contacts.$inferSelect;

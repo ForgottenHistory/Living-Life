@@ -237,7 +237,12 @@
 											: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
 									>
 										<div class="flex items-center justify-between gap-2 mb-0.5">
-											<h4 class="font-bold text-[var(--text-primary)] truncate">{encounter.characterName}</h4>
+											<div class="flex items-center gap-1.5 min-w-0">
+												<h4 class="font-bold text-[var(--text-primary)] truncate">{encounter.characterName}</h4>
+												{#if encounter.gotNumber}
+													<svg class="w-3.5 h-3.5 flex-shrink-0 text-[var(--text-secondary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Got their number here"><title>Got their number here</title><rect x="7" y="2.5" width="10" height="19" rx="2" stroke-width="2" /><path stroke-linecap="round" stroke-width="2" d="M11 18h2" /></svg>
+												{/if}
+											</div>
 											{#if encounter.hour !== null}
 												<span class="text-xs tabular-nums flex-shrink-0 {PHASE_TEXT[phaseAt(encounter.hour).id]}">
 													{timeLabel(encounter.hour, encounter.minute ?? 0)}

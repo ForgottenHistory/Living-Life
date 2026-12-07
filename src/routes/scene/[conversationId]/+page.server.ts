@@ -3,6 +3,7 @@ import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { sceneService } from '$lib/server/services/sceneService';
 import { getLocation } from '$lib/game/city';
+import { contactService } from '$lib/server/services/contactService';
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	const userId = cookies.get('userId');
@@ -50,6 +51,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		// later still names (and shows) the right place.
 		locationId: scene.conversation.encounterLocationId ?? scene.game.locationId,
 		placeName: getLocation(scene.conversation.encounterLocationId ?? scene.game.locationId).name,
-		isLive: scene.isLive
+		isLive: scene.isLive,
+		// Whether they're in your phone (swapped here or in an earlier encounter)
+		hasNumber: (await contactService.get(scene.game.id, scene.character.id)) !== null
 	};
 };

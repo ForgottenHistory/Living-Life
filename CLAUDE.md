@@ -20,7 +20,8 @@ chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
 **random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it;
-the **World panel** and **scene actions** in it (from Tenants).
+the **World panel** and **scene actions** in it (from Tenants), and
+**swapping numbers** in encounters (contacts; texting them is next).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -491,6 +492,31 @@ name). Types in `$lib/types/chat.ts` (`SCENE_ACTIONS`, `ItemContext`).
   {{item_description}}` for `look_item`.
 - Not ported: Tenants' random narration (actions fired by themselves every few
   messages).
+
+### Contacts: swapping numbers (`contactService.ts`, `contacts` table)
+
+First step of phone texting (inspired by the user's Cupid-AI,
+`D:\Stuff\Coding\AI\Cupid-AI`). **Numbers are swapped in encounters, by the
+character's choice**, and kept per life: `contacts` (game, character, the
+encounter's conversation, place, day/hour/minute), one per character per life,
+mutual (giving yours or getting theirs both count).
+
+- **The chat model decides, in character.** No button and no Decision LLM call:
+  swapping is rare, and the reply already knows what happened. While you don't
+  have their number, `send` appends `data/prompts/number_exchange.txt` to the
+  scenario *for that reply only* (never stored, so impersonate, the World panel
+  and rerolls don't see it): it's their call, most people don't give it to
+  someone they just met, and a reply that gives theirs or takes yours ends with
+  `[NUMBERS EXCHANGED]`. `contactService.takeTag()` always strips the tag,
+  then the contact is saved. You ask in your own words. Tested: a warm
+  character said yes after some talk, a guarded one refused a cold ask.
+- `send` returns `newContact`; the scene page shows "You swapped numbers with
+  Mara." and "· In your phone" under the place. The sidebar shows a phone icon
+  on the encounter where you got it (`EncounterListItem.gotNumber`).
+- **Known gap:** rerolling the reply that swapped keeps the contact even if the
+  new version says no.
+- Next: a `/phone` contacts page, then texting (one thread per contact, 1
+  in-game minute per text, not during a live encounter).
 
 ### Left sidebar: encounters (ported from Tenants' scene list)
 
