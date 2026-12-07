@@ -6,12 +6,14 @@ import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
+import { worldInfoService, type WorldStateData } from './worldInfoService';
+import { worldStateService } from './worldStateService';
 import { personaService } from './personaService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { llmSettingsService } from './llmSettingsService';
 import { callLlm } from './llmCallService';
-import { generateChatCompletion, generateImpersonation } from '../llm';
-import type { ImpersonateStyle } from '$lib/types/chat';
+import { generateChatCompletion, generateImpersonation, processConditionals } from '../llm';
+import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
@@ -337,11 +339,153 @@ class SceneService {
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const history = await this.getMessages(conversationId);
 		try {
-			return await generateImpersonation(history, scene.character, settings, style, scene.conversation.scenario);
+			// What the World panel says about them and you, for the tones that use {{world}}
+			const world = worldInfoService.formatForPrompt(
+				await worldInfoService.getWorldState(conversationId),
+				(await personaService.getActiveUserInfo(userId)).name
+			);
+			return await generateImpersonation(history, scene.character, settings, style, scene.conversation.scenario, world);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
 			throw new GameActionError(`Couldn't write your line: ${reason}`, 502);
 		}
+	}
+
+	/**
+	 * A scene action (ported from Tenants): the narrator looks at them, at the
+	 * place, explores it, narrates what's going on, or looks at one thing someone
+	 * is wearing (`look_item`, from the World panel). Saved as a narrator message.
+	 * Takes no time, like the intro. Content LLM, `action_<type>.txt`, with the
+	 * scenario and the World panel's state when there is one.
+	 */
+	async sceneAction(
+		conversationId: number,
+		userId: number,
+		type: SceneActionType,
+		item?: ItemContext
+	): Promise<Message | null> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		if (type === 'look_item' && !item) {
+			throw new GameActionError('Nothing to look at', 400);
+		}
+
+		const { character } = scene;
+		const card = cardData(character);
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const world = worldInfoService.formatForPrompt(await worldInfoService.getWorldState(conversationId), userInfo.name);
+		const history = (await this.getMessages(conversationId))
+			.map((m) => {
+				const who =
+					m.role === 'user' ? userInfo.name : m.role === 'narrator' ? 'Narrator' : (m.senderName ?? character.name);
+				return `${who}: ${m.content}`;
+			})
+			.join('\n\n');
+		let writingStyle = '';
+		try {
+			writingStyle = await readPrompt('writing_style');
+		} catch {
+			// No guide is fine: the prompt still reads
+		}
+
+		// Every value through a function, so `$&` in a card or a message stays
+		// literal. Names last, so {{char}}/{{user}} inside a card's description are
+		// filled too.
+		const values: Record<string, string> = {
+			description: character.description || card.description || '',
+			scenario: scene.conversation.scenario ?? '',
+			world,
+			writing_style: writingStyle,
+			item_owner: item?.owner ?? '',
+			item_name: item?.itemName ?? '',
+			item_description: item?.itemDescription ?? '',
+			char: character.name,
+			user: userInfo.name
+		};
+		let prompt = processConditionals(await readPrompt(`action_${type}`), values);
+		for (const [name, value] of Object.entries(values)) {
+			prompt = prompt.replaceAll(`{{${name}}}`, () => value);
+		}
+		// Last: what people said may itself contain {{…}}
+		prompt = prompt.replaceAll('{{history}}', () => history);
+
+		emitTyping(conversationId, true);
+		let content: string;
+		try {
+			const settings = await contentLlmSettingsService.getUserSettings(userId);
+			const result = await callLlm({
+				messages: [{ role: 'user', content: prompt.trim() }],
+				settings,
+				logType: `action-${type}`,
+				logCharacterName: 'Narrator',
+				logUserName: userInfo.name
+			});
+			content = result.content.trim().replace(/^Narrator\s*:\s*/i, '');
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			throw new GameActionError(`The narrator couldn't describe it: ${reason}`, 502);
+		} finally {
+			emitTyping(conversationId, false);
+		}
+		if (!content) throw new GameActionError('The narrator had nothing to say', 502);
+
+		const [message] = await db
+			.insert(messages)
+			.values({ conversationId, role: 'narrator', content, senderName: 'Narrator' })
+			.returning();
+		emitMessage(conversationId, message);
+		return message;
+	}
+
+	/** The World panel's stored state, or undefined if the conversation isn't yours. */
+	async getWorld(conversationId: number, userId: number): Promise<WorldStateData | null | undefined> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return undefined;
+		return worldInfoService.getWorldState(conversationId);
+	}
+
+	/**
+	 * Write the World panel's state afresh from the conversation so far (the last
+	 * 20 messages, as in Tenants), with the previous state as the baseline. Takes
+	 * no time. Only while the encounter is live: an ended one can't change.
+	 */
+	async refreshWorld(conversationId: number, userId: number): Promise<WorldStateData | null> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const { character } = scene;
+		const history = (await this.getMessages(conversationId))
+			.slice(-20)
+			.map((m) => {
+				const who =
+					m.role === 'user' ? userInfo.name : m.role === 'narrator' ? 'Narrator' : (m.senderName ?? character.name);
+				return `${who}: ${m.content}`;
+			})
+			.join('\n\n');
+
+		let state: WorldStateData;
+		try {
+			state = await worldStateService.generate({
+				userId,
+				characterName: character.name,
+				characterDescription: character.description || cardData(character).description || '',
+				userName: userInfo.name,
+				scenario: scene.conversation.scenario ?? '',
+				history,
+				previousState: await worldInfoService.getWorldState(conversationId)
+			});
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			throw new GameActionError(`Couldn't update the World panel: ${reason}`, 502);
+		}
+		await worldInfoService.updateWorldState(conversationId, state);
+		return state;
 	}
 
 	/** Walk away. Ends the encounter; takes no time. */

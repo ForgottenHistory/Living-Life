@@ -274,6 +274,8 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 {{#if user_description}}You are writing as {{user}}:
 {{user_description}}
 
+{{/if}}{{#if world}}{{world}}
+
 {{/if}}Situation:
 {{scenario}}
 
@@ -294,6 +296,8 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 {{#if user_description}}You are writing as {{user}}:
 {{user_description}}
 
+{{/if}}{{#if world}}{{world}}
+
 {{/if}}Situation:
 {{scenario}}
 
@@ -313,6 +317,8 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 
 {{#if user_description}}You are writing as {{user}}:
 {{user_description}}
+
+{{/if}}{{#if world}}{{world}}
 
 {{/if}}Situation:
 {{scenario}}

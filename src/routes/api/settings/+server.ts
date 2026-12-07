@@ -31,6 +31,10 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		anonymousStrangers: user.anonymousStrangers,
 		approachStartsChat: user.approachStartsChat,
 		sceneStageChat: user.sceneStageChat,
+		worldSidebarEnabled: user.worldSidebarEnabled,
+		autoWorldStateEnabled: user.autoWorldStateEnabled,
+		autoWorldStateMinMessages: user.autoWorldStateMinMessages,
+		autoWorldStateMaxMessages: user.autoWorldStateMaxMessages,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -43,7 +47,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -55,6 +59,17 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		return json({ error: 'Invalid avatar style value' }, { status: 400 });
 	}
 
+	// Automatic World refreshes come every min-max messages (picked at random between them)
+	if (autoWorldStateMinMessages !== undefined || autoWorldStateMaxMessages !== undefined) {
+		const valid = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 1;
+		if (!valid(autoWorldStateMinMessages) || !valid(autoWorldStateMaxMessages)) {
+			return json({ error: 'World refresh message counts must be whole numbers of at least 1' }, { status: 400 });
+		}
+		if (autoWorldStateMinMessages > autoWorldStateMaxMessages) {
+			return json({ error: 'World refresh minimum cannot be more than the maximum' }, { status: 400 });
+		}
+	}
+
 	const updateData: {
 		chatLayout?: string;
 		avatarStyle?: string;
@@ -64,6 +79,10 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		anonymousStrangers?: boolean;
 		approachStartsChat?: boolean;
 		sceneStageChat?: boolean;
+		worldSidebarEnabled?: boolean;
+		autoWorldStateEnabled?: boolean;
+		autoWorldStateMinMessages?: number;
+		autoWorldStateMaxMessages?: number;
 	} = {};
 	if (chatLayout) updateData.chatLayout = chatLayout;
 	if (avatarStyle) updateData.avatarStyle = avatarStyle;
@@ -75,8 +94,12 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	if (typeof anonymousStrangers === 'boolean') updateData.anonymousStrangers = anonymousStrangers;
 	if (typeof approachStartsChat === 'boolean') updateData.approachStartsChat = approachStartsChat;
 	if (typeof sceneStageChat === 'boolean') updateData.sceneStageChat = sceneStageChat;
+	if (typeof worldSidebarEnabled === 'boolean') updateData.worldSidebarEnabled = worldSidebarEnabled;
+	if (typeof autoWorldStateEnabled === 'boolean') updateData.autoWorldStateEnabled = autoWorldStateEnabled;
+	if (typeof autoWorldStateMinMessages === 'number') updateData.autoWorldStateMinMessages = autoWorldStateMinMessages;
+	if (typeof autoWorldStateMaxMessages === 'number') updateData.autoWorldStateMaxMessages = autoWorldStateMaxMessages;
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages });
 };

@@ -6,7 +6,8 @@
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import ChatMessages from '$lib/components/chat/ChatMessages.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
-	import type { ImpersonateStyle } from '$lib/types/chat';
+	import ChatWorldPanel, { type WorldStateData } from '$lib/components/chat/ChatWorldPanel.svelte';
+	import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { getLocation, sceneImage } from '$lib/game/city';
@@ -52,10 +53,67 @@
 	let stage = $derived(data.user.sceneStageChat);
 	let sceneSrc = $derived(sceneImage(getLocation(data.locationId), clock.hour));
 
+	// World panel (General settings, off by default; ported from Tenants). Shows
+	// what's stored at once, then rewrites it, since the clock has usually moved
+	// since it was written. Optionally refreshed again every few replies.
+	let worldEnabled = $derived(data.user.worldSidebarEnabled);
+	let worldState = $state<WorldStateData | null>(null);
+	let worldLoading = $state(false);
+	let repliesSinceWorld = 0;
+	let nextWorldRefresh = 0;
+
+	function pickNextWorldRefresh() {
+		const min = data.user.autoWorldStateMinMessages;
+		const max = Math.max(min, data.user.autoWorldStateMaxMessages);
+		return min + Math.floor(Math.random() * (max - min + 1));
+	}
+
+	async function loadWorld() {
+		try {
+			const response = await fetch(`/api/scenes/${data.conversationId}/world`);
+			if (response.ok) worldState = (await response.json()).worldState ?? null;
+		} catch (err) {
+			console.error('Failed to load world state:', err);
+		}
+	}
+
+	async function refreshWorld() {
+		if (worldLoading || !data.isLive) return;
+		worldLoading = true;
+		try {
+			const response = await fetch(`/api/scenes/${data.conversationId}/world`, { method: 'POST' });
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to update the World panel';
+				return;
+			}
+			worldState = result.worldState;
+			repliesSinceWorld = 0;
+			nextWorldRefresh = pickNextWorldRefresh();
+		} catch {
+			error = 'Failed to update the World panel';
+		} finally {
+			worldLoading = false;
+		}
+	}
+
+	/** After each reply: refresh once enough replies have gone by, when that's on. */
+	function countReplyForWorld() {
+		if (!worldEnabled || !data.user.autoWorldStateEnabled) return;
+		repliesSinceWorld++;
+		if (repliesSinceWorld >= nextWorldRefresh) refreshWorld();
+	}
+
 	onMount(() => {
 		initSocket();
 		joinConversation(data.conversationId);
 		loadSettings();
+		if (worldEnabled) {
+			nextWorldRefresh = pickNextWorldRefresh();
+			loadWorld().then(() => {
+				if (data.isLive) refreshWorld();
+			});
+		}
 
 		onNewMessage((message: Message) => {
 			if (!messages.find((m) => m.id === message.id)) {
@@ -112,6 +170,7 @@
 			messages = result.messages;
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
 			setTimeout(() => chatMessages?.scrollToBottom(), 100);
+			countReplyForWorld();
 		} catch (err) {
 			console.error('Failed to send message:', err);
 			error = 'Failed to send message';
@@ -143,6 +202,37 @@
 		} finally {
 			impersonating = false;
 		}
+	}
+
+	// Scene actions (Tenants): the narrator describes something. Takes no time.
+	// The narration also arrives over the socket; the id check keeps it single.
+	async function sceneAction(type: SceneActionType, item?: ItemContext) {
+		if (sending || !data.isLive) return;
+		sending = true;
+		error = null;
+		try {
+			const response = await fetch(`/api/scenes/${data.conversationId}/action`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ type, item })
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'That did not work';
+				return;
+			}
+			if (!messages.find((m) => m.id === result.message.id)) messages = [...messages, result.message];
+			setTimeout(() => chatMessages?.scrollToBottom(), 100);
+		} catch {
+			error = 'That did not work';
+		} finally {
+			sending = false;
+		}
+	}
+
+	function lookAtItem(entity: string, itemName: string, itemDescription: string) {
+		const owner = entity === 'user' ? userName || data.user.displayName : entity;
+		sceneAction('look_item', { owner, itemName, itemDescription });
 	}
 
 	async function leave() {
@@ -359,15 +449,23 @@
 
 		<!-- On the stage: three columns, portrait | conversation | open, so the
 		     conversation sits in the middle of the screen with the room showing on
-		     both sides. The plain chat keeps its row. -->
+		     both sides. The plain chat keeps its row.
+		     With the World panel on, it takes the right column, sized like the
+		     portrait's. Two fixed side columns would crush the conversation on a
+		     smaller screen, so below 2xl the portrait steps aside and it's
+		     conversation | World. -->
 		<div
-			class="relative flex-1 min-h-0 gap-4 p-4 {stage
-				? 'grid grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(20rem,1fr)_minmax(0,64rem)_minmax(0,1fr)]'
-				: 'flex'}"
+			class="relative flex-1 min-h-0 gap-4 p-4 {!stage
+				? 'flex'
+				: worldEnabled
+					? 'grid grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(20rem,1fr)_minmax(0,64rem)_minmax(20rem,1fr)]'
+					: 'grid grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(20rem,1fr)_minmax(0,64rem)_minmax(0,1fr)]'}"
 		>
 			{#if character.imageData}
 				<div
-					class="relative w-80 flex-shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-primary)] hidden lg:block"
+					class="relative w-80 flex-shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-primary)] hidden {worldEnabled
+						? '2xl:block'
+						: 'lg:block'}"
 				>
 					<img src={character.imageData} alt={character.name} class="w-full h-full object-cover object-center" />
 				</div>
@@ -377,7 +475,7 @@
 			     always in the middle column (even with no portrait beside it). -->
 			<div
 				class="min-w-0 flex {stage
-					? 'min-h-0 lg:col-start-2 rounded-2xl bg-[var(--bg-primary)]/75 backdrop-blur-md border border-[var(--border-primary)]'
+					? `min-h-0 ${worldEnabled ? 'lg:col-start-1 2xl:col-start-2' : 'lg:col-start-2'} rounded-2xl bg-[var(--bg-primary)]/75 backdrop-blur-md border border-[var(--border-primary)]`
 					: 'flex-1'}"
 			>
 			<ChatMessages
@@ -399,6 +497,18 @@
 				onDelete={deleteMessageAndBelow}
 			/>
 			</div>
+
+			{#if worldEnabled}
+				<div class="min-h-0 hidden lg:flex {stage ? 'lg:col-start-2 2xl:col-start-3 justify-end items-start' : ''}">
+					<ChatWorldPanel
+						{worldState}
+						loading={worldLoading}
+						glass={stage}
+						onRefresh={data.isLive ? refreshWorld : undefined}
+						onLookAtItem={data.isLive ? lookAtItem : undefined}
+					/>
+				</div>
+			{/if}
 		</div>
 
 		{#if data.isLive}
@@ -412,6 +522,8 @@
 				onSend={sendMessage}
 				onRegenerate={regenerateLastMessage}
 				onImpersonate={impersonate}
+				onSceneAction={(type) => sceneAction(type)}
+				characterName={character.name}
 				translucent={stage}
 			/>
 			</div>

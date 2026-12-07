@@ -17,6 +17,10 @@ export const users = sqliteTable('users', {
 	anonymousStrangers: integer('anonymous_strangers', { mode: 'boolean' }).notNull().default(false), // Hide a character's name until you first engage them in a life
 	approachStartsChat: integer('approach_starts_chat', { mode: 'boolean' }).notNull().default(false), // Someone coming over to you opens the chat at once, with no Engage/Ignore
 	sceneStageChat: integer('scene_stage_chat', { mode: 'boolean' }).notNull().default(true), // Encounter chats show the place's art behind the conversation (off = the plain chat)
+	worldSidebarEnabled: integer('world_sidebar_enabled', { mode: 'boolean' }).notNull().default(false), // Encounter chats show the World panel (mood, thoughts, position, clothes)
+	autoWorldStateEnabled: integer('auto_world_state_enabled', { mode: 'boolean' }).notNull().default(false), // Refresh the World panel by itself every few messages
+	autoWorldStateMinMessages: integer('auto_world_state_min_messages').notNull().default(5), // Fewest messages between automatic refreshes
+	autoWorldStateMaxMessages: integer('auto_world_state_max_messages').notNull().default(12), // Most messages between automatic refreshes
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
@@ -276,6 +280,9 @@ export const conversations = sqliteTable('conversations', {
 	// What the character remembers of it, written once it has ended (memoryService).
 	summary: text('summary'),
 	summarisedAt: integer('summarised_at', { mode: 'timestamp' }),
+	// The World panel's state (JSON, worldInfoService): the character's mood,
+	// thoughts, position and clothes, and yours. Ported from Tenants.
+	worldInfo: text('world_info'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

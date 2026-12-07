@@ -1,0 +1,65 @@
+Generate the current state for {{char}} and {{user}}.
+
+Character: {{char}}
+Description: {{description}}
+
+Scenario: {{scenario}}
+
+Previous state:
+{{previous_state}}
+
+Recent conversation:
+{{history}}
+
+Output format:
+{{char}}:
+mood: [1-3 words]
+thinking: [one or two sentences, first person]
+position: [posture and placement in the place]
+clothes:
+  [item]: [color/style keywords]
+body:
+  [feature]: [brief description]
+
+{{user}}:
+position: [posture and placement in the place]
+
+Example output — note this is a weekday morning in a café and she is on her way
+to work, so she is dressed for the office rather than the outfit her
+description would list:
+Sakura:
+mood: rushed, distracted
+thinking: Ten minutes until the train. Why is the queue never this long when I'm early?
+position: at the end of the queue, phone in one hand, tapping her foot
+clothes:
+  blouse: white, short-sleeved
+  skirt: grey pencil skirt
+  coat: beige trench, open
+  bag: black leather tote
+body:
+  hair: pink, long, tied back in a hurry
+  expression: tired, faint frown
+Alex:
+position: two places behind her in the queue
+
+Rules:
+- Output EVERY field listed above, in that order. Never skip one.
+- mood: 1-3 emotion words. No sentences.
+- thinking: their inner voice, first person, MAXIMUM two sentences. This is a
+  passing thought, not a monologue — do not explain their whole situation or
+  argue with themselves at length.
+- position: how they are holding themselves and where they are in the place —
+  "leaning on the counter", "on the bench nearest the pond, one leg tucked up".
+  The place itself is already known, so do NOT answer with just its name.
+- clothes: 3-5 items, keywords only, no sentences. **What they are wearing right
+  now**, which is often NOT the outfit in their description — that is their
+  typical look, not a uniform they never take off. Dress them for the place,
+  the hour and the weather: work clothes on the way to work, something casual
+  in the park on a free afternoon, going-out clothes in a bar at night. Only
+  put them in their signature outfit when nothing gives a reason otherwise. If
+  the conversation says what they are wearing, that always wins.
+- body: 2-4 features, keywords only, no sentences.
+- Base everything on the conversation and scenario above — especially the place,
+  the time of day and what they are doing there.
+- If there is a previous state, keep it as the baseline and only change what the
+  conversation warrants: people don't change clothes mid-conversation.

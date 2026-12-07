@@ -316,6 +316,8 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 {{#if user_description}}You are writing as {{user}}:
 {{user_description}}
 
+{{/if}}{{#if world}}{{world}}
+
 {{/if}}Situation:
 {{scenario}}
 
@@ -340,6 +342,8 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 {{#if user_description}}You are writing as {{user}}:
 {{user_description}}
 
+{{/if}}{{#if world}}{{world}}
+
 {{/if}}Situation:
 {{scenario}}
 
@@ -363,6 +367,8 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 
 {{#if user_description}}You are writing as {{user}}:
 {{user_description}}
+
+{{/if}}{{#if world}}{{world}}
 
 {{/if}}Situation:
 {{scenario}}
@@ -566,6 +572,7 @@ Output ONLY comma-separated tags, no explanations.`
 			{ name: '{{user_description}}', description: 'Your persona or profile bio' },
 			{ name: '{{description}}', description: 'Character description' },
 			{ name: '{{scenario}}', description: 'Scenario (in encounters: the place, time and memories)' },
+			{ name: '{{world}}', description: 'World panel state in encounters: mood, position, clothes (empty when off)' },
 			{ name: '{{history}}', description: 'Conversation history' },
 			{ name: '{{writing_style}}', description: 'Global writing style guide' }
 		],

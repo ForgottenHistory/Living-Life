@@ -69,13 +69,15 @@ interface TemplateVariables {
 	scenario: string;
 	description: string;
 	writing_style: string;
+	/** The World panel's state (mood, position, clothes…), when there is one. */
+	world?: string;
 }
 
 /**
  * {{#if name}}…{{/if}} and {{#unless name}}…{{/unless}}: kept when the variable
  * is non-empty (or empty, for unless). Ported from Tenants' promptUtils.
  */
-function processConditionals(template: string, variables: Record<string, string>): string {
+export function processConditionals(template: string, variables: Record<string, string>): string {
 	return template
 		.replace(/\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g, (_m, name, content) =>
 			variables[name] ? content : ''
@@ -115,7 +117,8 @@ function buildPrompt(
 		.replace(/\{\{personality\}\}/g, () => fill(variables.personality))
 		.replace(/\{\{scenario\}\}/g, () => fill(variables.scenario))
 		.replace(/\{\{description\}\}/g, () => fill(variables.description))
-		.replace(/\{\{writing_style\}\}/g, () => variables.writing_style);
+		.replace(/\{\{writing_style\}\}/g, () => variables.writing_style)
+		.replace(/\{\{world\}\}/g, () => fill(variables.world ?? ''));
 
 	const exampleBlock = exampleDialogue ? `Example Dialogue:\n${fill(exampleDialogue)}` : '';
 	if (prompt.includes('{{example_dialogue}}')) {
@@ -287,7 +290,8 @@ export async function generateImpersonation(
 	character: Character,
 	settings: LlmSettings,
 	style: ImpersonateStyle = 'impersonate',
-	scenarioOverride?: string | null
+	scenarioOverride?: string | null,
+	world = ''
 ): Promise<string> {
 	// Parse character card data
 	let characterData: any = {};
@@ -322,7 +326,8 @@ export async function generateImpersonation(
 			scenario: scenarioOverride || characterData.scenario || '',
 			// The profile saves edits to the description column, so it wins over the card
 			description: character.description || characterData.description || '',
-			writing_style: await readPromptFile(WRITING_STYLE_KEY, '')
+			writing_style: await readPromptFile(WRITING_STYLE_KEY, ''),
+			world
 		},
 		'',
 		formatHistory(conversationHistory, character.name || 'Character', userName)

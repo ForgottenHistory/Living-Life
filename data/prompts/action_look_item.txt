@@ -1,0 +1,18 @@
+{{writing_style}}
+
+You are a narrator describing a scene. Write a vivid, detailed description of {{item_owner}}'s {{item_name}} as observed by {{user}}.
+
+Item details: {{item_description}}
+
+Scenario:
+{{scenario}}
+
+{{#if world}}Right now:
+{{world}}
+
+{{/if}}Conversation so far:
+{{history}}
+
+Write 2-4 sentences focusing on this specific item. Describe how it looks, fits, or moves in the current moment. Use the same roleplay format as the conversation (e.g. *action text*).
+
+Never write dialogue for {{char}} or {{user}}, and never decide what {{user}} does or thinks. Write only the narration, without a "Narrator:" label.

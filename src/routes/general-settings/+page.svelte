@@ -14,6 +14,10 @@
 	let anonymousStrangers = $state(false);
 	let approachStartsChat = $state(false);
 	let sceneStageChat = $state(true);
+	let worldSidebarEnabled = $state(false);
+	let autoWorldStateEnabled = $state(false);
+	let autoWorldStateMinMessages = $state(5);
+	let autoWorldStateMaxMessages = $state(12);
 	let loading = $state(true);
 
 	// Load settings on mount
@@ -34,6 +38,10 @@
 				anonymousStrangers = data.anonymousStrangers ?? false;
 				approachStartsChat = data.approachStartsChat ?? false;
 				sceneStageChat = data.sceneStageChat ?? true;
+				worldSidebarEnabled = data.worldSidebarEnabled ?? false;
+				autoWorldStateEnabled = data.autoWorldStateEnabled ?? false;
+				autoWorldStateMinMessages = data.autoWorldStateMinMessages ?? 5;
+				autoWorldStateMaxMessages = data.autoWorldStateMaxMessages ?? 12;
 			}
 		} catch (err) {
 			console.error('Failed to load settings:', err);
@@ -50,13 +58,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -392,6 +400,99 @@
 										></span>
 									</button>
 								</label>
+							</div>
+						</div>
+
+						<!-- World Panel Section (ported from Tenants' World Sidebar) -->
+						<div>
+							<h2 class="text-lg font-semibold text-[var(--text-primary)] mb-4">World Panel</h2>
+							<p class="text-sm text-[var(--text-muted)] mb-4">
+								A panel in encounter chats with how the character is right now: mood,
+								a passing thought, where they are, what they're wearing
+							</p>
+
+							<div class="space-y-4">
+								<label class="flex items-center justify-between p-4 rounded-xl border border-[var(--border-primary)] hover:border-[var(--border-secondary)] transition cursor-pointer">
+									<div>
+										<p class="font-medium text-[var(--text-primary)]">Show World Panel</p>
+										<p class="text-sm text-[var(--text-muted)] mt-1">
+											Written by the Content LLM when you open an encounter, and whenever you
+											press refresh. Scene actions and the impersonate tones see it too, as {'{{world}}'}
+										</p>
+									</div>
+									<button
+										type="button"
+										role="switch"
+										aria-checked={worldSidebarEnabled}
+										aria-label="Toggle world panel"
+										onclick={() => worldSidebarEnabled = !worldSidebarEnabled}
+										class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors {worldSidebarEnabled ? 'bg-[var(--accent-primary)]' : 'bg-[var(--bg-tertiary)]'}"
+									>
+										<span
+											class="inline-block h-4 w-4 transform rounded-full transition-transform {worldSidebarEnabled ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
+										></span>
+									</button>
+								</label>
+
+								{#if worldSidebarEnabled}
+									<label class="flex items-center justify-between p-4 ml-6 rounded-xl border border-[var(--border-primary)] hover:border-[var(--border-secondary)] transition cursor-pointer">
+										<div>
+											<p class="font-medium text-[var(--text-primary)]">Refresh Automatically</p>
+											<p class="text-sm text-[var(--text-muted)] mt-1">
+												Rewrite it every few messages as the conversation goes on
+											</p>
+										</div>
+										<button
+										type="button"
+										role="switch"
+										aria-checked={autoWorldStateEnabled}
+										aria-label="Toggle automatic world refresh"
+										onclick={() => autoWorldStateEnabled = !autoWorldStateEnabled}
+										class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors {autoWorldStateEnabled ? 'bg-[var(--accent-primary)]' : 'bg-[var(--bg-tertiary)]'}"
+									>
+										<span
+											class="inline-block h-4 w-4 transform rounded-full transition-transform {autoWorldStateEnabled ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
+										></span>
+									</button>
+									</label>
+
+									{#if autoWorldStateEnabled}
+										<div class="ml-12 p-4 rounded-xl border border-[var(--border-primary)]">
+											<p class="font-medium text-[var(--text-primary)] mb-1">How Often</p>
+											<p class="text-sm text-[var(--text-muted)] mb-4">
+												After a random number of their replies in this range
+											</p>
+											<div class="flex items-center gap-4">
+												<label class="flex-1">
+													<span class="text-sm text-[var(--text-secondary)] mb-1 block">Minimum</span>
+													<input
+														type="number"
+														min="1"
+														bind:value={autoWorldStateMinMessages}
+														onchange={() => {
+															if (autoWorldStateMinMessages > autoWorldStateMaxMessages) autoWorldStateMaxMessages = autoWorldStateMinMessages;
+														}}
+														class="w-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+													/>
+												</label>
+												<span class="text-[var(--text-muted)] pt-6">to</span>
+												<label class="flex-1">
+													<span class="text-sm text-[var(--text-secondary)] mb-1 block">Maximum</span>
+													<input
+														type="number"
+														min="1"
+														bind:value={autoWorldStateMaxMessages}
+														onchange={() => {
+															if (autoWorldStateMaxMessages < autoWorldStateMinMessages) autoWorldStateMinMessages = autoWorldStateMaxMessages;
+														}}
+														class="w-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+													/>
+												</label>
+												<span class="text-[var(--text-muted)] pt-6">replies</span>
+											</div>
+										</div>
+									{/if}
+								{/if}
 							</div>
 						</div>
 

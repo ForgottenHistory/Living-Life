@@ -19,7 +19,8 @@ chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
 **location art** (one image per place and phase of the day);
 **random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
-a narrator intro, each message moves the clock 1–2 minutes, Leave ends it.
+a narrator intro, each message moves the clock 1–2 minutes, Leave ends it;
+the **World panel** and **scene actions** in it (from Tenants).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -158,7 +159,10 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/games/[gameId]/encounter/engage` (→ `{ conversationId }`),
 `POST /api/scenes/[conversationId]/send` (`{ message }`),
 `POST /api/scenes/[conversationId]/impersonate` (`{ style }`),
-`POST /api/scenes/[conversationId]/leave`. Page: `/scene/[conversationId]`.
+`POST /api/scenes/[conversationId]/leave`,
+`GET|POST /api/scenes/[conversationId]/world`,
+`POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Page:
+`/scene/[conversationId]`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -421,6 +425,57 @@ Ported from Tenants' scene flow, on the template's chat engine.
   it knows the place, time and memories. Library chat passes its style too.
 - **The template's default model (`anthropic/claude-3.5-sonnet`) is retired on
   OpenRouter** — pick models in Settings (Chat and Content) before chatting.
+
+### World panel and scene actions (ported from Tenants)
+
+**World panel** (`ChatWorldPanel.svelte`; General settings → World Panel,
+`users.worldSidebarEnabled`, **off by default**, as in Tenants): how the
+character is right now (mood, thinking, position, clothes, body) and where you
+are. A card in the encounter page's third column (glass on the stage, solid in
+the plain chat), collapsible; hidden below `lg`. That column gets the
+portrait's 20rem minimum (a fixed card in a `minmax(0,1fr)` column spilled over
+the chat), and below `2xl` the portrait steps aside so it's chat | World rather
+than two fixed side columns crushing the chat.
+
+- Stored as JSON in `conversations.worldInfo` (`worldInfoService`: get, update,
+  `formatForPrompt`). Entities are keyed by **name**, `user` for you. Tenants'
+  panel and prompts looked for a `character` key that its generator never
+  wrote, so its "expanded by default" and `{{char_mood}}` blocks were dead; here
+  sections start open and prompts use `{{world}}`.
+- Written by `worldStateService.generate()` on the **Content** LLM with
+  `data/prompts/world_generation.txt` (Tenants' single-character prompt, reworded
+  for places in a city, plus your position and `{{previous_state}}`, which
+  Tenants passed but its prompt never used). Tenants' parser: `Name:` opens a
+  section, `key: value` is text, `key:` opens a list that takes every
+  `item: description` until the next header (so lists go last in the format).
+  Unlike Tenants, a failed call or empty parse **throws** (502) instead of
+  storing an invented "casual shirt" state.
+- `sceneService.refreshWorld()`: last 20 messages, the scenario, previous state
+  as baseline. **Live encounters only** (409 once ended); takes no time.
+- The page shows the stored state, then refreshes on open (the clock has usually
+  moved). **Refresh Automatically** (`autoWorldStateEnabled`, off) refreshes
+  again after a random `autoWorldStateMinMessages`–`MaxMessages` (5–12) replies.
+- `{{world}}` goes to the impersonate tones (restored from Tenants, wrapped in
+  `{{#if world}}`) and to scene actions. The chat prompt does **not** use it,
+  as in Tenants.
+
+**Scene actions** (`sceneService.sceneAction()`): the ⚡ menu in `ChatInput`
+(`onSceneAction`, `characterName`): Look at {name}, Look at Scene, Explore
+Scene, Narrate Scene; and `look_item` from the eye beside each item in the World
+panel (`onLookAtItem` gets the entity key; the page turns `user` into your
+name). Types in `$lib/types/chat.ts` (`SCENE_ACTIONS`, `ItemContext`).
+
+- Saved as a `narrator` message and emitted over the socket. **Take no time**,
+  like the intro. Live encounters only.
+- Content LLM (our narrator's, not Tenants' chat model), prompts
+  `data/prompts/action_<type>.txt`: Tenants' text plus `{{scenario}}` in every
+  one (the place and time, or "look at scene" invents the surroundings),
+  `{{#if world}}`, and the intro's rule that the narrator never speaks for
+  either side. Variables: `{{char}} {{user}} {{description}} {{scenario}}
+  {{world}} {{writing_style}} {{history}}`, and `{{item_owner}} {{item_name}}
+  {{item_description}}` for `look_item`.
+- Not ported: Tenants' random narration (actions fired by themselves every few
+  messages).
 
 ### Scene memory (`memoryService.ts`, ported from Tenants)
 
