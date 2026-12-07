@@ -1,7 +1,8 @@
 import { db } from '../db';
-import { characters, conversations, games, messages, users } from '../db/schema';
+import { characters, conversations, games, messages, textSummaries, users } from '../db/schema';
 import type { Conversation } from '../db/schema';
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, max } from 'drizzle-orm';
+import { stampLabel, withTimeLines } from './textTimeLines';
 import { contentLlmService } from './contentLlmService';
 import { llmSettingsService } from './llmSettingsService';
 import { personaService } from './personaService';
@@ -17,6 +18,11 @@ export function estimateTokens(text: string): number {
 }
 
 export interface Memory {
+	/** Unique per memory: a text thread has one per stretch of texts. */
+	key: string;
+	/** An encounter, or a stretch of texts (place reads "by text"). */
+	kind: 'encounter' | 'text';
+	/** The encounter, or the text thread. */
 	conversationId: number;
 	characterId: number;
 	characterName: string;
@@ -85,10 +91,30 @@ class MemoryService {
 
 		// The live one can still change; everything else has ended.
 		const ended = pending.filter((c) => c.id !== game.encounterConversationId);
-		if (ended.length === 0) return 0;
+
+		// Text threads never end; what's new in them is done once you've moved on
+		// to something else, which is when this runs.
+		const threads = await db
+			.select()
+			.from(conversations)
+			.where(and(eq(conversations.gameId, gameId), eq(conversations.isTextThread, true)));
+		if (ended.length === 0 && threads.length === 0) return 0;
 
 		const userInfo = await personaService.getActiveUserInfo(userId);
 		let written = 0;
+
+		for (const thread of threads) {
+			if (this.inFlight.has(thread.id)) continue;
+			this.inFlight.add(thread.id);
+			try {
+				if (await this.summariseNewTexts(thread, userId, userInfo.name)) written++;
+			} catch (error) {
+				// Stays unsummarised and is retried next time
+				console.error(`Failed to summarise texts in thread ${thread.id}:`, error);
+			} finally {
+				this.inFlight.delete(thread.id);
+			}
+		}
 
 		for (const conversation of ended) {
 			if (this.inFlight.has(conversation.id)) continue;
@@ -155,7 +181,64 @@ class MemoryService {
 		return true;
 	}
 
-	/** Every remembered encounter in this life, newest first — what the city page lists. */
+	/**
+	 * The texts in a thread since its last summary, as one more summary. Only
+	 * once there's a back-and-forth: a text they haven't answered waits.
+	 */
+	private async summariseNewTexts(thread: Conversation, userId: number, userName: string): Promise<boolean> {
+		const [done] = await db
+			.select({ last: max(textSummaries.lastMessageId) })
+			.from(textSummaries)
+			.where(eq(textSummaries.conversationId, thread.id));
+		const fresh = await db
+			.select()
+			.from(messages)
+			.where(and(eq(messages.conversationId, thread.id), gt(messages.id, done?.last ?? 0)))
+			.orderBy(messages.createdAt, messages.id);
+		const hasExchange = fresh.some((m) => m.role === 'user') && fresh.some((m) => m.role === 'assistant');
+		const first = fresh[0];
+		if (!hasExchange || first.sentDay === null || first.sentHour === null || first.sentMinute === null) {
+			return false;
+		}
+
+		const [character] = await db
+			.select({ name: characters.name })
+			.from(characters)
+			.where(eq(characters.id, thread.characterId))
+			.limit(1);
+		const characterName = character?.name ?? 'Someone';
+		const at = { day: first.sentDay, hour: first.sentHour, minute: first.sentMinute };
+
+		const transcript = withTimeLines(fresh)
+			.map((m) =>
+				m.role === 'system'
+					? m.content
+					: `${m.role === 'user' ? userName : (m.senderName ?? characterName)}: ${m.content}`
+			)
+			.join('\n\n');
+
+		const summary = await contentLlmService.summariseTexts({
+			userId,
+			when: stampLabel(at),
+			participants: characterName,
+			userName,
+			transcript
+		});
+		if (!summary) return false;
+
+		await db.insert(textSummaries).values({
+			conversationId: thread.id,
+			lastMessageId: fresh[fresh.length - 1].id,
+			...at,
+			summary
+		});
+		return true;
+	}
+
+	/**
+	 * Everything remembered in this life, newest first — what the city page
+	 * lists: encounters, and stretches of texts.
+	 */
 	async getMemories(gameId: number, characterId?: number): Promise<Memory[]> {
 		const rows = await db
 			.select({ conversation: conversations, characterName: characters.name })
@@ -176,7 +259,9 @@ class MemoryService {
 				desc(conversations.id)
 			);
 
-		return rows.map(({ conversation: c, characterName }) => ({
+		const encounters: Memory[] = rows.map(({ conversation: c, characterName }) => ({
+			key: `encounter:${c.id}`,
+			kind: 'encounter' as const,
 			conversationId: c.id,
 			characterId: c.characterId,
 			characterName,
@@ -186,6 +271,35 @@ class MemoryService {
 			place: c.encounterLocationId ? getLocation(c.encounterLocationId).name : null,
 			summary: c.summary!
 		}));
+
+		const textRows = await db
+			.select({ summary: textSummaries, characterId: conversations.characterId, characterName: characters.name })
+			.from(textSummaries)
+			.innerJoin(conversations, eq(conversations.id, textSummaries.conversationId))
+			.innerJoin(characters, eq(characters.id, conversations.characterId))
+			.where(
+				and(
+					eq(conversations.gameId, gameId),
+					characterId !== undefined ? eq(conversations.characterId, characterId) : undefined
+				)
+			);
+		const texts: Memory[] = textRows.map(({ summary: t, characterId, characterName }) => ({
+			key: `text:${t.id}`,
+			kind: 'text' as const,
+			conversationId: t.conversationId,
+			characterId,
+			characterName,
+			day: t.day,
+			hour: t.hour,
+			minute: t.minute,
+			place: 'by text',
+			summary: t.summary
+		}));
+
+		// Newest first; encounters from before time was recorded go last
+		const order = (m: Memory) =>
+			m.day === null ? -1 : m.day * 24 * 60 + (m.hour ?? 0) * 60 + (m.minute ?? 0);
+		return [...encounters, ...texts].sort((a, b) => order(b) - order(a));
 	}
 
 	/**

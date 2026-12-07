@@ -539,13 +539,24 @@ mutual (giving yours or getting theirs both count).
 - **Scenario:** you're texting, when and where you swapped numbers, the time
   now, where you are; where *they* are is left to the model (no schedules),
   kept consistent with the thread. Their encounter memories go under
-  "Earlier, in person:".
+  "Earlier, in person:" (not the thread's own summaries: the whole thread is
+  in the prompt already).
+- **Memory, shared with encounters:** a thread never ends, so it's summarised
+  a stretch at a time into `text_summaries` (one row per stretch, up to
+  `lastMessageId`, dated by its first text). `memoryService.summariseEndedNow`
+  does it alongside encounters, i.e. after any clock-moving action other than
+  texting, so a batch of texts is remembered once you've gone and done
+  something else. Needs a back-and-forth (an unanswered text waits).
+  `content_text_summary.txt` on the Content LLM, transcript with its time
+  lines (`textTimeLines.ts`, shared with the reply prompt). `getMemories`
+  merges both kinds newest-first (`Memory.kind`, `key`); text memories read
+  "…, by text" and link to the thread from the city's Remembered list.
+  Encounters recall them under "Earlier:".
 - **Time:** messages store the in-game time sent (`messages.sentDay/Hour/
   Minute`). A gap of `TEXT_GAP_MINUTES` (30) or more gets a line in the
   transcript, "[Tuesday (day 2), 08:15 - 13 hours 3 minutes later]", and a
   time line in the thread.
-- **Not yet:** shared memory (texts summarised, encounters recalling them),
-  rerolls (glm once returned two drafts glued together, and there's no way to
+- **Not yet:** rerolls (glm once returned two drafts glued together, and there's no way to
   redo it), characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list)

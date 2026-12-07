@@ -56,7 +56,7 @@
 
 	// Summaries are paragraphs, so they stay folded until asked for; clicking a
 	// row opens that one (as in Tenants' Remembered panel).
-	let openMemoryId = $state<number | null>(null);
+	let openMemoryId = $state<string | null>(null);
 
 	let myJob = $derived(getJob(game.jobId));
 	let jobsHere = $derived(jobsAt(here.id));
@@ -665,13 +665,13 @@
 					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
 					{#if memories.length > 0}
 						<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
-							{#each memories as memory (memory.conversationId)}
+							{#each memories as memory (memory.key)}
 								<div class="border-b border-[var(--border-primary)] last:border-b-0">
 									<button
 										type="button"
 										onclick={() =>
-											(openMemoryId = openMemoryId === memory.conversationId ? null : memory.conversationId)}
-										aria-expanded={openMemoryId === memory.conversationId}
+											(openMemoryId = openMemoryId === memory.key ? null : memory.key)}
+										aria-expanded={openMemoryId === memory.key}
 										class="w-full text-left px-4 py-2.5 hover:bg-[var(--bg-tertiary)] transition"
 									>
 										<div class="flex items-start justify-between gap-2">
@@ -681,7 +681,7 @@
 											</div>
 											<span
 												class="text-[var(--text-muted)] text-xs flex-shrink-0 mt-0.5 transition-transform {openMemoryId ===
-												memory.conversationId
+												memory.key
 													? 'rotate-90'
 													: ''}"
 											>
@@ -689,11 +689,11 @@
 											</span>
 										</div>
 									</button>
-									{#if openMemoryId === memory.conversationId}
+									{#if openMemoryId === memory.key}
 										<div class="px-4 pb-3">
 											<p class="text-sm text-[var(--text-secondary)] leading-relaxed">{memory.summary}</p>
 											<a
-												href="/scene/{memory.conversationId}"
+												href={memory.href}
 												class="inline-block mt-2 text-xs text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition"
 											>
 												Read the conversation →

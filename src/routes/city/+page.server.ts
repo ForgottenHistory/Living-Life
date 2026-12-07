@@ -37,7 +37,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// Exactly what characters recall, so a bad summary is visible rather than mysterious
 	const memories = (await memoryService.getMemories(game.id)).map((m) => ({
-		conversationId: m.conversationId,
+		key: m.key,
+		// Where "Read" goes: the encounter, or the text thread
+		href: m.kind === 'text' ? `/phone/${m.characterId}` : `/scene/${m.conversationId}`,
 		characterName: m.characterName,
 		heading: memoryHeading(m),
 		summary: m.summary

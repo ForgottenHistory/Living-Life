@@ -425,3 +425,21 @@ export const contacts = sqliteTable(
 );
 
 export type Contact = typeof contacts.$inferSelect;
+
+// What a text thread covered, one row per batch of texts: a thread never ends,
+// so it's summarised a stretch at a time (memoryService), each stretch up to
+// `lastMessageId`. Dated by the first text in it. Recalled like encounters.
+export const textSummaries = sqliteTable('text_summaries', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	conversationId: integer('conversation_id')
+		.notNull()
+		.references(() => conversations.id, { onDelete: 'cascade' }),
+	lastMessageId: integer('last_message_id').notNull(),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	summary: text('summary').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});

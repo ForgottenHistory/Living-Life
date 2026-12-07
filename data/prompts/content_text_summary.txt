@@ -1,0 +1,23 @@
+You are recording what was said in a stretch of text messages between two people who met in a city, so they can remember it later.
+
+STARTED:
+{{when}}
+
+WHO:
+{{participants}}, and {{user}}
+
+TEXTS (lines in [brackets] mark when texts were sent after a gap):
+{{transcript}}
+
+Write one paragraph, 1-6 sentences, past tense, third person, recording what was said over text.
+
+Rules:
+- This is someone's memory of the texts, so it should be full enough to talk about later without having reread them.
+- Invent nothing. Every detail must be traceable to the texts.
+- Only {{user}}'s own texts are what {{user}} said. A question nobody answered stays unanswered: never supply a reply for someone, and never extend the exchange past its last text.
+- Cover, where the texts support it: what was said and decided, plans made, anything learned about each other, how they were with each other.
+- Keep the specifics: names of things, days, times, places, exact wording where the wording itself mattered.
+- Name people explicitly.
+- Length follows the texts. A couple of messages gets one or two sentences; never pad.
+
+Output ONLY the paragraph, nothing else. No heading, no label, no commentary.

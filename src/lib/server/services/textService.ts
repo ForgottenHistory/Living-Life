@@ -8,15 +8,8 @@ import { memoryService } from './memoryService';
 import { personaService } from './personaService';
 import { llmSettingsService } from './llmSettingsService';
 import { generateChatCompletion } from '../llm';
-import {
-	durationLabel,
-	minutesBetween,
-	phaseAt,
-	TEXT_GAP_MINUTES,
-	TEXT_MINUTES,
-	timeLabel,
-	weekdayLabel
-} from '$lib/game/clock';
+import { phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { stampLabel, withTimeLines } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
 import { spendTime } from '$lib/game/needs';
 
@@ -27,11 +20,6 @@ export interface TextThread {
 	game: Game;
 	character: Character;
 	contact: Contact;
-}
-
-/** "Tuesday (day 2), 08:10" */
-function stampLabel(t: { day: number; hour: number; minute: number }): string {
-	return `${weekdayLabel(t.day)} (day ${t.day}), ${timeLabel(t.hour, t.minute)}`;
 }
 
 /**
@@ -89,35 +77,6 @@ class TextService {
 			.orderBy(messages.createdAt, messages.id);
 	}
 
-	/**
-	 * The thread as the model reads it: a time line before any text sent at least
-	 * TEXT_GAP_MINUTES after the one before, and before the first, so a reply knows
-	 * it's the next morning. Shown as "System:" lines by the transcript.
-	 */
-	private withTimeLines(history: Message[], conversationId: number): Message[] {
-		const out: Message[] = [];
-		let last: { day: number; hour: number; minute: number } | null = null;
-		for (const message of history) {
-			if (message.sentDay !== null && message.sentHour !== null && message.sentMinute !== null) {
-				const at = { day: message.sentDay, hour: message.sentHour, minute: message.sentMinute };
-				const gap = last ? minutesBetween(last, at) : null;
-				if (gap === null || gap >= TEXT_GAP_MINUTES) {
-					const later = gap === null ? '' : ` - ${durationLabel(gap)} later`;
-					out.push({
-						...message,
-						id: -out.length - 1,
-						conversationId,
-						role: 'system',
-						content: `[${stampLabel(at)}${later}]`
-					});
-				}
-				last = at;
-			}
-			out.push(message);
-		}
-		return out;
-	}
-
 	/** The `{{scenario}}` for a reply: how you know each other, where you are, when it is, and what they remember. */
 	private async buildScenario(thread: TextThread, game: Game, userId: number, userName: string): Promise<string> {
 		const { character, contact } = thread;
@@ -131,8 +90,9 @@ class TextService {
 				`Where ${character.name} is and what they're doing right now is up to ${character.name}: something that fits the time of day and who they are, and fits anything they've already said in this thread.`
 			].join(' ')
 		];
-		// What they remember of meeting you in person (encounter summaries)
-		const recall = await memoryService.recallFor(game.id, character.id, userId);
+		// What they remember of meeting you in person. Not this thread's own
+		// summaries: the whole thread is already in the prompt.
+		const recall = await memoryService.recallFor(game.id, character.id, userId, thread.conversation.id);
 		if (recall.length > 0) {
 			lines.push('', 'Earlier, in person:', ...recall);
 		}
@@ -182,7 +142,7 @@ class TextService {
 
 		const scenario = await this.buildScenario(thread, updatedGame, userId, userInfo.name);
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
-		const history = this.withTimeLines(await this.getMessages(conversation.id), conversation.id);
+		const history = withTimeLines(await this.getMessages(conversation.id));
 
 		let reply: { content: string; reasoning: string | null };
 		try {

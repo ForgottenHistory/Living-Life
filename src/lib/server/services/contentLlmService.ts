@@ -8,11 +8,45 @@ export type ContentType =
 	| 'personality'
 	| 'personality_generate'
 	| 'scene_summary'
+	| 'text_summary'
 	| 'scenario'
 	| 'message_example'
 	| 'greeting';
 
 class ContentLlmService {
+	/**
+	 * A stretch of texts as one paragraph (`content_text_summary.txt`): the
+	 * texting counterpart of summariseScene. `when` is when the first text was sent.
+	 */
+	async summariseTexts({
+		userId,
+		when,
+		participants,
+		userName,
+		transcript
+	}: {
+		userId: number;
+		when: string;
+		participants: string;
+		userName: string;
+		transcript: string;
+	}): Promise<string> {
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const prompt = (await this.loadPrompt('text_summary'))
+			.replace(/\{\{when\}\}/gi, () => when)
+			.replace(/\{\{participants\}\}/gi, () => participants)
+			.replace(/\{\{user\}\}/gi, () => userName)
+			// Last, and as a function: `$` in what people wrote stays literal
+			.replace(/\{\{transcript\}\}/gi, () => transcript);
+
+		const response = await this.callContentLLM({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			contentType: 'text_summary'
+		});
+		return response.trim().replace(/^summary\s*:\s*/i, '').trim();
+	}
+
 	/**
 	 * Load a content prompt from file (always reads fresh from disk)
 	 */
