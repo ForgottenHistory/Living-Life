@@ -27,6 +27,24 @@ export const WAIT_HOURS = 1;
  */
 export const CHAT_MINUTES = { min: 1, max: 2 } as const;
 
+/** Minutes each text you send takes: cheaper than talking in person. */
+export const TEXT_MINUTES = 1;
+
+/**
+ * A gap in a text thread long enough to mark with the time: the thread shows a
+ * time line there, and the transcript the model reads gets one too, so a reply
+ * the next morning knows it's the next morning.
+ */
+export const TEXT_GAP_MINUTES = 30;
+
+/** Minutes from one in-game moment to another (negative if `b` is earlier). */
+export function minutesBetween(
+	a: { day: number; hour: number; minute: number },
+	b: { day: number; hour: number; minute: number }
+): number {
+	return (b.day - a.day) * 24 * 60 + (b.hour - a.hour) * 60 + (b.minute - a.minute);
+}
+
 /** Money a new life starts with, unless the setup form says otherwise. */
 export const DEFAULT_STARTING_MONEY = 1000;
 

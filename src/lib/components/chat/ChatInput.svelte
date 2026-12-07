@@ -10,7 +10,7 @@
 		// Optional: a chat that doesn't offer one of these leaves it out, and its
 		// button isn't shown (encounter scenes have no images yet).
 		onGenerate?: () => void;
-		onRegenerate: () => void;
+		onRegenerate?: () => void;
 		onImpersonate?: (style: ImpersonateStyle) => void;
 		onGenerateImage?: (type: 'character' | 'user' | 'scene' | 'raw') => void;
 		/** Scene actions menu (encounters): the narrator looks, explores, narrates. */
@@ -320,6 +320,7 @@
 				{/if}
 			</div>
 			{/if}
+			{#if onRegenerate}
 			<button
 				onclick={onRegenerate}
 				disabled={disabled || !hasAssistantMessages}
@@ -330,6 +331,7 @@
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
 				</svg>
 			</button>
+			{/if}
 		</div>
 		<div class="rp-input-wrapper flex-1">
 			<textarea

@@ -279,6 +279,9 @@ export const conversations = sqliteTable('conversations', {
 	encounterMinute: integer('encounter_minute'),
 	// What the character remembers of it, written once it has ended (memoryService).
 	summary: text('summary'),
+	// A text thread with a contact (textService), not an encounter: one per
+	// contact per life. Kept out of the encounter list and encounter memory.
+	isTextThread: integer('is_text_thread', { mode: 'boolean' }).notNull().default(false),
 	summarisedAt: integer('summarised_at', { mode: 'timestamp' }),
 	// The World panel's state (JSON, worldInfoService): the character's mood,
 	// thoughts, position and clothes, and yours. Ported from Tenants.
@@ -300,6 +303,11 @@ export const messages = sqliteTable('messages', {
 	senderName: text('sender_name'), // Display name at time of message (persona or user profile)
 	senderAvatar: text('sender_avatar'), // Avatar data at time of message
 	reasoning: text('reasoning'), // LLM reasoning/thinking content (if available)
+	// In-game time it was sent (texts): the thread shows it, and the transcript
+	// marks gaps with it. Null for messages that don't record it.
+	sentDay: integer('sent_day'),
+	sentHour: integer('sent_hour'),
+	sentMinute: integer('sent_minute'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

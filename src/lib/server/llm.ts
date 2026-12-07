@@ -167,6 +167,8 @@ interface ChatCompletionResult {
  * @param messageType - Type of message for logging ('chat', 'regenerate', 'swipe')
  * @param scenarioOverride - The conversation's own scenario (an encounter's place
  *   and time), used instead of the card's. Null/undefined keeps the card's.
+ * @param promptKey - The system prompt to build on: `chat_system` (in person) by
+ *   default, `text_system` for texting. Same variables either way.
  * @returns Generated assistant message content and reasoning
  */
 export async function generateChatCompletion(
@@ -174,7 +176,8 @@ export async function generateChatCompletion(
 	character: Character,
 	settings: LlmSettings,
 	messageType: string = 'chat',
-	scenarioOverride?: string | null
+	scenarioOverride?: string | null,
+	promptKey: string = SYSTEM_PROMPT_KEY
 ): Promise<ChatCompletionResult> {
 	// Parse character card data
 	let characterData: any = {};
@@ -194,7 +197,7 @@ export async function generateChatCompletion(
 	const userName = userInfo.name;
 
 	const [basePrompt, writingStyle] = await Promise.all([
-		readPromptFile(SYSTEM_PROMPT_KEY, DEFAULT_SYSTEM_PROMPT),
+		readPromptFile(promptKey, DEFAULT_SYSTEM_PROMPT),
 		readPromptFile(WRITING_STYLE_KEY, '')
 	]);
 

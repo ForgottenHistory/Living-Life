@@ -74,7 +74,14 @@ class MemoryService {
 		const pending = await db
 			.select()
 			.from(conversations)
-			.where(and(eq(conversations.gameId, gameId), isNull(conversations.summary)));
+			.where(
+				and(
+					eq(conversations.gameId, gameId),
+					isNull(conversations.summary),
+					// Text threads have no end; not encounters
+					eq(conversations.isTextThread, false)
+				)
+			);
 
 		// The live one can still change; everything else has ended.
 		const ended = pending.filter((c) => c.id !== game.encounterConversationId);
@@ -158,6 +165,7 @@ class MemoryService {
 				and(
 					eq(conversations.gameId, gameId),
 					isNotNull(conversations.summary),
+					eq(conversations.isTextThread, false),
 					characterId !== undefined ? eq(conversations.characterId, characterId) : undefined
 				)
 			)

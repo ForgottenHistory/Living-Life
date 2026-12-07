@@ -57,6 +57,12 @@
 									{contact.place}
 								</p>
 							</div>
+							<a
+								href="/phone/{contact.characterId}"
+								class="px-4 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-lg text-sm font-medium hover:opacity-90 transition flex-shrink-0"
+							>
+								Text
+							</a>
 							{#if contact.conversationId !== null}
 								<a
 									href="/scene/{contact.conversationId}"

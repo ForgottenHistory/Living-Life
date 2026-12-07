@@ -21,8 +21,8 @@ chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it;
 the **World panel** and **scene actions** in it (from Tenants), and
-**swapping numbers** in encounters, and the **Phone** page listing them
-(texting them is next).
+**swapping numbers** in encounters, the **Phone** page listing them, and
+**texting** them.
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -165,7 +165,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/scenes/[conversationId]/leave`,
 `GET|POST /api/scenes/[conversationId]/world`,
 `POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Pages:
-`/scene/[conversationId]`, `/phone`.
+`/scene/[conversationId]`, `/phone`, `/phone/[characterId]` (a text thread).
+`POST /api/phone/[characterId]/send` (`{ message }`).
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -520,8 +521,32 @@ mutual (giving yours or getting theirs both count).
   name in the HUD): the active life's contacts by name (`contactService.list`),
   each with where and when you swapped and a link to that conversation.
   Redirects home without an active life, like `/city`.
-- Next: texting (one thread per contact, 1 in-game minute per text, not during
-  a live encounter).
+
+### Texting (`textService.ts`, `/phone/[characterId]`)
+
+- **One thread per contact per life**: a `conversations` row with
+  `isTextThread` (made the first time the thread is opened). Every
+  encounter query filters it out: the sidebar list (`listEncounters`), and
+  memory (`summariseEndedNow`, `getMemories`), since a thread never "ends".
+  `hasMet` still counts it, harmlessly (you've met anyone in your phone).
+- **Each text you send takes `TEXT_MINUTES` (1)** through `spendTime` (needs
+  move; like encounter chat you don't pass out mid-thread); the reply is
+  written at the new time. **Not during a live encounter** (409). A pending,
+  unengaged encounter is left alone.
+- **Prompt:** `data/prompts/text_system.txt` (Cupid-AI's texting rules, no
+  NSFW and no "you'll never meet"), via `generateChatCompletion(…, promptKey)`.
+  No asterisks or actions; each line is its own bubble.
+- **Scenario:** you're texting, when and where you swapped numbers, the time
+  now, where you are; where *they* are is left to the model (no schedules),
+  kept consistent with the thread. Their encounter memories go under
+  "Earlier, in person:".
+- **Time:** messages store the in-game time sent (`messages.sentDay/Hour/
+  Minute`). A gap of `TEXT_GAP_MINUTES` (30) or more gets a line in the
+  transcript, "[Tuesday (day 2), 08:15 - 13 hours 3 minutes later]", and a
+  time line in the thread.
+- **Not yet:** shared memory (texts summarised, encounters recalling them),
+  rerolls (glm once returned two drafts glued together, and there's no way to
+  redo it), characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list)
 

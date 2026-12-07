@@ -171,7 +171,7 @@ class SceneService {
 			.from(conversations)
 			.innerJoin(characters, eq(conversations.characterId, characters.id))
 			.leftJoin(contacts, eq(contacts.conversationId, conversations.id))
-			.where(eq(conversations.gameId, game.id))
+			.where(and(eq(conversations.gameId, game.id), eq(conversations.isTextThread, false)))
 			.orderBy(
 				desc(conversations.encounterDay),
 				desc(conversations.encounterHour),
