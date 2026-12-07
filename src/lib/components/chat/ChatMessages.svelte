@@ -2,6 +2,7 @@
 	import type { Message } from '$lib/server/db/schema';
 	import MessageBubble from './MessageBubble.svelte';
 	import MessageRow from './MessageRow.svelte';
+	import { stickToBottom } from './stickToBottom';
 
 	interface Props {
 		messages: Message[];
@@ -37,7 +38,7 @@
 	}
 </script>
 
-<div class="flex-1 overflow-y-auto px-6 py-6" bind:this={container}>
+<div class="flex-1 overflow-y-auto px-6 py-6" bind:this={container} use:stickToBottom>
 	{#if loading}
 		<div class="flex items-center justify-center h-full">
 			<div class="text-[var(--text-muted)]">Loading conversation...</div>

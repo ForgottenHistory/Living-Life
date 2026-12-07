@@ -6,6 +6,7 @@
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { minutesBetween, phaseAt, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { tick } from 'svelte';
+	import { stickToBottom } from '$lib/components/chat/stickToBottom';
 
 	let { data }: { data: PageData } = $props();
 
@@ -164,7 +165,7 @@
 			</div>
 		{/if}
 
-		<div bind:this={scroller} class="flex-1 min-h-0 overflow-y-auto">
+		<div bind:this={scroller} use:stickToBottom class="flex-1 min-h-0 overflow-y-auto">
 			<div class="max-w-3xl mx-auto px-6 py-6 flex flex-col gap-1.5">
 				{#if rows.length === 0}
 					<p class="text-center text-sm text-[var(--text-muted)] py-16">
