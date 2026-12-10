@@ -548,8 +548,11 @@ mutual (giving yours or getting theirs both count).
   written at the new time. **Not during a live encounter** (409). A pending,
   unengaged encounter is left alone. An empty send (Generate) has them text
   again, for the same minute.
-- **Prompt:** `data/prompts/text_system.txt` (Cupid-AI's texting rules, no
-  NSFW and no "you'll never meet"), via `generateChatCompletion(…, promptKey)`.
+- **Prompt:** `data/prompts/text_system.txt`, Cupid-AI's texting system
+  prompt nearly whole (before-responding checklist, structure, be real, be
+  curious, surroundings, boundaries, graded time gaps) minus its NSFW section,
+  "dating app" and "you'll never meet"; via `generateChatCompletion(…,
+  promptKey)`. The NSFW version is a personal prompt.
   No asterisks or actions; each line is its own bubble.
 - **Scenario:** you're texting, when and where you swapped numbers, the time
   now, where you are; where *they* are is left to the model (no schedules),

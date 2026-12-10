@@ -34,6 +34,7 @@
 		arrived = new Set([...arrived, ...arriving.map((m) => m.id)]);
 		const held = new Set(arriving.slice(1).map((m) => m.id));
 		messages = next.filter((m) => !held.has(m.id));
+		scrollToBottom();
 		if (held.size === 0) return;
 		revealing = true;
 		try {
@@ -42,6 +43,7 @@
 				if (!alive) return;
 				held.delete(m.id);
 				messages = next.filter((x) => !held.has(x.id));
+				scrollToBottom();
 			}
 		} finally {
 			revealing = false;
