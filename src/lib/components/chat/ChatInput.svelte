@@ -40,8 +40,12 @@
 	function resizeTextarea() {
 		if (!textareaRef) return;
 		const maxHeight = 200;
-		// scrollHeight leaves out the border, which the height includes
-		const border = textareaRef.offsetHeight - textareaRef.clientHeight;
+		// scrollHeight leaves out the border, which the height includes. Read it from
+		// the style, not offsetHeight - clientHeight: under browser zoom those round
+		// differently depending on the current height, so the box flipped a pixel
+		// on every key and shook everything around it
+		const style = getComputedStyle(textareaRef);
+		const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
 		// Reset to zero to get an accurate scrollHeight
 		textareaRef.style.height = '0px';
 		const newHeight = Math.min(textareaRef.scrollHeight + border, maxHeight);
