@@ -353,17 +353,21 @@ class SceneService {
 
 		const userInfo = await personaService.getActiveUserInfo(userId);
 
-		const [userMessage] = await db
-			.insert(messages)
-			.values({
-				conversationId,
-				role: 'user',
-				content: text,
-				senderName: userInfo.name,
-				senderAvatar: userInfo.avatarData
-			})
-			.returning();
-		emitMessage(conversationId, userMessage);
+		// An empty send (the Generate button) says nothing: the character goes on.
+		// It still takes the time a line does: the conversation moves forward.
+		if (text) {
+			const [userMessage] = await db
+				.insert(messages)
+				.values({
+					conversationId,
+					role: 'user',
+					content: text,
+					senderName: userInfo.name,
+					senderAvatar: userInfo.avatarData
+				})
+				.returning();
+			emitMessage(conversationId, userMessage);
+		}
 
 		// Talking takes time. The reply is generated at the new time, so the
 		// character sees the clock it's actually answering at.

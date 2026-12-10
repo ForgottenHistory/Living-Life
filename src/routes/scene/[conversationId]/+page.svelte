@@ -555,6 +555,7 @@
 				{impersonating}
 				generatingImage={false}
 				onSend={sendMessage}
+				onGenerate={() => sendMessage('')}
 				onRegenerate={regenerateLastMessage}
 				onImpersonate={impersonate}
 				onSceneAction={(type) => sceneAction(type)}

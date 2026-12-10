@@ -143,19 +143,24 @@ class TextService {
 		const userInfo = await personaService.getActiveUserInfo(userId);
 
 		// One row per line, as Cupid-AI stores texts: each bubble is its own
-		// message, so it can be edited or deleted on its own
-		await db.insert(messages).values(
-			splitLines(text).map((line) => ({
-				conversationId: conversation.id,
-				role: 'user' as const,
-				content: line,
-				senderName: userInfo.name,
-				senderAvatar: userInfo.avatarData,
-				sentDay: game.day,
-				sentHour: game.hour,
-				sentMinute: game.minute
-			}))
-		);
+		// message, so it can be edited or deleted on its own. An empty send (the
+		// Generate button) sends nothing: they text again. It still takes the
+		// minute a text does.
+		const lines = splitLines(text);
+		if (lines.length > 0) {
+			await db.insert(messages).values(
+				lines.map((line) => ({
+					conversationId: conversation.id,
+					role: 'user' as const,
+					content: line,
+					senderName: userInfo.name,
+					senderAvatar: userInfo.avatarData,
+					sentDay: game.day,
+					sentHour: game.hour,
+					sentMinute: game.minute
+				}))
+			);
+		}
 
 		const { set: next } = spendTime(game, TEXT_MINUTES);
 		const [updatedGame] = await db
@@ -184,11 +189,11 @@ class TextService {
 			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
 		}
 
-		const lines = splitLines(reply.content);
-		if (lines.length === 0) {
+		const replyLines = splitLines(reply.content);
+		if (replyLines.length === 0) {
 			throw new GameActionError(`${character.name} couldn't answer: the reply came back empty`, 502);
 		}
-		await this.writeReply(thread, lines, updatedGame, reply.reasoning);
+		await this.writeReply(thread, replyLines, updatedGame, reply.reasoning);
 
 		return { messages: await this.getMessages(conversation.id), game: updatedGame };
 	}

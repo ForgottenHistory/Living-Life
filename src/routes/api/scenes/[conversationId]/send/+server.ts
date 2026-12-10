@@ -5,6 +5,7 @@ import { sceneService } from '$lib/server/services/sceneService';
 
 // POST /api/scenes/[conversationId]/send - Say something in an encounter.
 // Keyed on the conversation, as in Tenants: one character can have many.
+// An empty message (Generate) has the character go on without you speaking.
 export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const userId = cookies.get('userId');
 	if (!userId) {
@@ -19,9 +20,6 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	try {
 		const body = await request.json().catch(() => ({}));
 		const text = typeof body.message === 'string' ? body.message.trim() : '';
-		if (!text) {
-			return json({ error: 'Message is required' }, { status: 400 });
-		}
 
 		const result = await sceneService.send(conversationId, parseInt(userId), text);
 		if (!result) {

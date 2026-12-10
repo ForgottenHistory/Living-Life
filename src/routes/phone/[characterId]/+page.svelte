@@ -5,7 +5,7 @@
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { minutesBetween, phaseAt, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
-	import { onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import type { ImpersonateStyle } from '$lib/types/chat';
 	import { stickToBottom } from '$lib/components/chat/stickToBottom';
 
@@ -20,6 +20,34 @@
 
 	// Cupid-AI's portrait panel hides; remembered
 	let portraitHidden = $state(false);
+	// Their texts arrive one at a time, as in Cupid-AI: the first as soon as the
+	// reply is in, the rest 0.5-1.5 s apart (Cupid's spacing) with "typing"
+	// between. Only new texts of theirs, and only from a send or a reroll.
+	let revealing = $state(false);
+	let arrived = $state(new Set<number>());
+	let alive = true;
+	onDestroy(() => (alive = false));
+
+	async function showThread(next: Message[]) {
+		const known = new Set(messages.map((m) => m.id));
+		const arriving = next.filter((m) => m.role === 'assistant' && !known.has(m.id));
+		arrived = new Set([...arrived, ...arriving.map((m) => m.id)]);
+		const held = new Set(arriving.slice(1).map((m) => m.id));
+		messages = next.filter((m) => !held.has(m.id));
+		if (held.size === 0) return;
+		revealing = true;
+		try {
+			for (const m of arriving.slice(1)) {
+				await new Promise((resolve) => setTimeout(resolve, 500 + Math.random() * 1000));
+				if (!alive) return;
+				held.delete(m.id);
+				messages = next.filter((x) => !held.has(x.id));
+			}
+		} finally {
+			revealing = false;
+		}
+	}
+
 	onMount(() => {
 		portraitHidden = localStorage.getItem('phonePortraitHidden') === 'true';
 	});
@@ -82,7 +110,7 @@
 	let editingId = $state<number | null>(null);
 	let editText = $state('');
 	let chatInput = $state<ReturnType<typeof ChatInput> | null>(null);
-	let busy = $derived(sending || regenerating || impersonating);
+	let busy = $derived(sending || regenerating || impersonating || revealing);
 	let lastMessage = $derived(messages.at(-1));
 	// Their reply that ends the thread (several texts), which can be redone
 	let lastReply = $derived.by(() => {
@@ -122,8 +150,8 @@
 				error = result.error || 'Failed to regenerate';
 				return;
 			}
-			messages = result.messages;
 			contactsChanged();
+			await showThread(result.messages);
 		} catch {
 			error = 'Failed to regenerate';
 		} finally {
@@ -222,7 +250,8 @@
 		error = null;
 		// Shown at once; replaced by the server's thread when the reply is in
 		const before = messages;
-		messages = [
+		// Nothing of yours to show for Generate (an empty send: they text again)
+		if (text) messages = [
 			...messages,
 			{
 				id: -1,
@@ -254,9 +283,9 @@
 				if (response.status !== 502) messages = before;
 				return;
 			}
-			messages = result.messages;
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
 			contactsChanged();
+			await showThread(result.messages);
 		} catch (err) {
 			console.error('Failed to send text:', err);
 			error = 'Failed to send';
@@ -397,7 +426,7 @@
 							{:else}
 								{@const m = row.message}
 								{@const isLast = row.index === messages.length - 1}
-								<div class="group flex items-end gap-2 {row.mine ? 'justify-end' : 'justify-start'}">
+								<div class="group flex items-end gap-2 {row.mine ? 'justify-end' : 'justify-start'} {arrived.has(m.id) ? 'animate-slide-up' : ''}">
 									{#if row.mine && m.id > 0 && editingId !== m.id}
 										{@render tools(m, row.index, false)}
 									{/if}
@@ -487,7 +516,7 @@
 								</div>
 							{/if}
 						{/each}
-						{#if sending || regenerating}
+						{#if sending || regenerating || revealing}
 							<p class="text-sm text-[var(--text-muted)] italic px-1">{character.name} is typing...</p>
 						{/if}
 					</div>
@@ -533,6 +562,7 @@
 			{impersonating}
 			generatingImage={false}
 			onSend={send}
+			onGenerate={() => send('')}
 			onRegenerate={regenerate}
 			onImpersonate={impersonate}
 		/>

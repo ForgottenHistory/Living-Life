@@ -18,10 +18,8 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 
 	try {
 		const body = await request.json().catch(() => ({}));
+		// Empty (Generate): you send nothing and they text again
 		const message = typeof body.message === 'string' ? body.message.trim() : '';
-		if (!message) {
-			return json({ error: 'Message is required' }, { status: 400 });
-		}
 		const result = await textService.send(parseInt(userId), characterId, message);
 		if (!result) {
 			return json({ error: 'Not in your phone' }, { status: 404 });

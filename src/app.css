@@ -94,3 +94,25 @@ body {
 	background-color: var(--bg-primary);
 	color: var(--text-primary);
 }
+
+/* A new text sliding in (Cupid-AI's slide-up), for bubbles that arrive one at a time */
+@keyframes slide-up {
+	from {
+		transform: translateY(10px);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+.animate-slide-up {
+	animation: slide-up 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.animate-slide-up {
+		animation: none;
+	}
+}

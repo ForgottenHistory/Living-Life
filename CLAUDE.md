@@ -421,7 +421,10 @@ Ported from Tenants' scene flow, on the template's chat engine.
   (see Chat prompts).
 - **Time:** each message you send moves the clock `CHAT_MINUTES` (random 1–2)
   *before* the reply, so the character answers at the new time. Regenerating
-  is a reroll of the same moment and costs nothing.
+  is a reroll of the same moment and costs nothing. **Send with an empty
+  input** (the button reads Generate) has the character go on without a line
+  from you: `send` with an empty message saves nothing of yours and costs the
+  same time, since the conversation moves forward. Texting works the same.
 - **A scene is live while it's the game's `encounterConversationId`.** Leave
   clears it (no time); so does every action that clears or re-rolls the
   encounter (travel, wait, work, sleep, apply, Ignore). After that the page
@@ -543,7 +546,8 @@ mutual (giving yours or getting theirs both count).
 - **Each text you send takes `TEXT_MINUTES` (1)** through `spendTime` (needs
   move; like encounter chat you don't pass out mid-thread); the reply is
   written at the new time. **Not during a live encounter** (409). A pending,
-  unengaged encounter is left alone.
+  unengaged encounter is left alone. An empty send (Generate) has them text
+  again, for the same minute.
 - **Prompt:** `data/prompts/text_system.txt` (Cupid-AI's texting rules, no
   NSFW and no "you'll never meet"), via `generateChatCompletion(…, promptKey)`.
   No asterisks or actions; each line is its own bubble.
@@ -591,6 +595,11 @@ mutual (giving yours or getting theirs both count).
   after your last text (`lastReply`). Texts from before this keep several
   lines in one row: still a bubble per line, edited and deleted together.
   Consecutive texts sent in the same minute show the time once, on the last.
+  **Their texts arrive one at a time** (`showThread` on the page, after a
+  send or a reroll): the first as soon as the reply is in, the rest 0.5-1.5 s
+  apart (Cupid-AI's spacing, which it does server-side over the socket) with
+  "typing" between, each sliding in (`.animate-slide-up` in `app.css`, off
+  with reduced motion). Edits, deletes and version switches are instant.
 - **Message tools; none take time.** Hover a text for Edit (Enter saves,
   Escape cancels) and Delete (that text and everything after it, as in
   encounters; the clock stays). Text-specific endpoints
