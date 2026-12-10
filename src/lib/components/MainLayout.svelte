@@ -285,20 +285,32 @@
 								<a
 									href="/phone/{contact.characterId}"
 									aria-current={currentPath === `/phone/${contact.characterId}` ? 'page' : undefined}
-									class="flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 hover:shadow-lg {currentPath ===
+									class="group relative flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 hover:shadow-lg hover:scale-[1.02] {currentPath ===
 									`/phone/${contact.characterId}`
 										? 'border-[var(--accent-primary)]/60'
 										: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
 								>
-									{#if contact.image}
-										<img src={contact.image} alt={contact.name} class="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-									{:else}
+									<!-- Portrait in a ringed frame, as in Cupid-AI's sidebar -->
+									<div class="relative flex-shrink-0">
 										<div
-											class="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] font-bold"
-										>
-											{contact.name.charAt(0).toUpperCase()}
+											class="absolute inset-0 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-xl blur-md opacity-15 group-hover:opacity-30 transition-opacity"
+										></div>
+										<div class="relative p-0.5 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-xl">
+											{#if contact.image}
+												<img
+													src={contact.image}
+													alt={contact.name}
+													class="w-16 h-20 rounded-lg object-cover border-2 border-[var(--bg-secondary)]"
+												/>
+											{:else}
+												<div
+													class="w-16 h-20 rounded-lg border-2 border-[var(--bg-secondary)] flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-xl font-bold"
+												>
+													{contact.name.charAt(0).toUpperCase()}
+												</div>
+											{/if}
 										</div>
-									{/if}
+									</div>
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2 mb-0.5">
 											<h4 class="font-bold text-[var(--text-primary)] truncate">{contact.name}</h4>
@@ -316,6 +328,14 @@
 											{/if}
 										</p>
 									</div>
+									<svg
+										class="w-5 h-5 flex-shrink-0 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-hover:translate-x-1 group-hover:text-[var(--text-primary)] transition-all"
+										fill="none"
+										stroke="currentColor"
+										viewBox="0 0 24 24"
+									>
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+									</svg>
 								</a>
 							{/each}
 						</div>
