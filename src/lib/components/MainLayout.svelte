@@ -22,6 +22,7 @@
 	let { user, currentPath }: Props = $props();
 
 	let sidebarCollapsed = $state(false);
+	let topbarCollapsed = $state(false);
 	// The sidebar lists the active life's encounters (as Tenants lists the
 	// house's scenes): the last list at once, then refetched (see the store).
 	let list = $state<EncounterList>(getEncountersCache());
@@ -98,6 +99,7 @@
 		if (savedState !== null) {
 			sidebarCollapsed = savedState === 'true';
 		}
+		topbarCollapsed = localStorage.getItem('topbarCollapsed') === 'true';
 
 		if (!currentPath.startsWith('/phone/') && !currentPath.startsWith('/scene/')) {
 			const saved = localStorage.getItem('sidebarView');
@@ -138,6 +140,9 @@
 	// Save sidebar state when it changes
 	$effect(() => {
 		localStorage.setItem('sidebarCollapsed', sidebarCollapsed.toString());
+	});
+	$effect(() => {
+		localStorage.setItem('topbarCollapsed', topbarCollapsed.toString());
 	});
 
 	async function loadEncounters() {
@@ -495,7 +500,14 @@
 
 	<!-- Main Content Area -->
 	<div class="flex-1 flex flex-col">
-		<!-- Top Navigation Bar -->
+		<!-- Top Navigation Bar: collapses to nothing (the grid row animates from
+		     its content's height to 0, which plain height can't) -->
+		<div
+			class="grid transition-all duration-300 flex-shrink-0 {topbarCollapsed
+				? 'grid-rows-[0fr]'
+				: 'grid-rows-[1fr]'}"
+		>
+		<div class="min-h-0 overflow-hidden">
 		<div class="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] px-6 py-4 shadow-sm">
 			<div class="flex items-center justify-between">
 				<!-- Left: Nav Buttons -->
@@ -616,6 +628,26 @@
 					</form>
 				</div>
 			</div>
+		</div>
+		</div>
+		</div>
+
+		<!-- Top Bar Toggle Button: hangs under the bar's edge (at the top when hidden),
+		     as the sidebar's hangs off its side -->
+		<div class="relative h-0 z-50">
+			<button
+				onclick={() => (topbarCollapsed = !topbarCollapsed)}
+				class="absolute left-1/2 -translate-x-1/2 top-0 bg-[var(--bg-secondary)] border border-t-0 border-[var(--border-primary)] text-[var(--text-secondary)] px-2 py-0.5 rounded-b-lg shadow-md hover:bg-[var(--bg-tertiary)] transition"
+				title={topbarCollapsed ? 'Show top bar' : 'Hide top bar'}
+			>
+				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					{#if topbarCollapsed}
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+					{:else}
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+					{/if}
+				</svg>
+			</button>
 		</div>
 
 		<!-- Page Content -->
