@@ -171,7 +171,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Pages:
 `/scene/[conversationId]`, `/phone/[characterId]` (a text thread).
 `POST /api/phone/[characterId]/send` (`{ message }`),
-`POST /api/phone/[characterId]/regenerate`,
+`POST /api/phone/[characterId]/regenerate`, `POST /api/phone/[characterId]/version`
+(`{ index }`), `PATCH|DELETE /api/phone/[characterId]/messages/[messageId]`,
 `POST /api/phone/[characterId]/impersonate` (`{ style }`), `GET /api/contacts`.
 
 ### The City (`src/lib/game/city.ts`)
@@ -548,9 +549,8 @@ mutual (giving yours or getting theirs both count).
   No asterisks or actions; each line is its own bubble.
 - **Scenario:** you're texting, when and where you swapped numbers, the time
   now, where you are; where *they* are is left to the model (no schedules),
-  kept consistent with the thread. Their encounter memories go under
-  "Earlier, in person:" (not the thread's own summaries: the whole thread is
-  in the prompt already).
+  kept consistent with the thread. Their encounter memories are **not** in
+  the scenario: they go into the thread (below).
 - **Memory, shared with encounters:** a thread never ends, so it's summarised
   a stretch at a time into `text_summaries` (one row per stretch, up to
   `lastMessageId`, dated by its first text). `memoryService.summariseEndedNow`
@@ -563,9 +563,19 @@ mutual (giving yours or getting theirs both count).
   "…, by text" and link to the thread from the city's Remembered list.
   Encounters recall them under "Earlier:".
 - **Time:** messages store the in-game time sent (`messages.sentDay/Hour/
-  Minute`). A gap of `TEXT_GAP_MINUTES` (30) or more gets a line in the
-  transcript, "[Tuesday (day 2), 08:15 - 13 hours 3 minutes later]", and a
-  time line in the thread.
+  Minute`). The prompts get the thread as **one timeline**
+  (`textTimeLines.buildTimeline`, Cupid-AI's TIME GAP markers in game time):
+  "[TIME PASSED - 13 hours 3 minutes later, now Tuesday (day 2), 08:15]"
+  before a text `TEXT_GAP_MINUTES` (30) or more after what came before, and
+  each encounter they remember as "[IN PERSON - Monday (day 1), 18:00, City
+  Park]" + its summary where it happened (`recallMemoriesFor`, same budget as
+  encounter recall; a reroll leaves out meetings after its reply). When your
+  latest texts follow a gap or a meeting, `timePassedNote` closes the
+  transcript saying so (Cupid's closing TIME GAP reminder). Markers are role
+  `system`, which `formatHistory` prints without a name. The summary prompt
+  uses the same markers without meetings (`withTimeLines`). The page shows a
+  time line in the thread at the same gaps. Tested: after a meeting in the
+  park between texts, the reply brought up the walk in the park.
 - **Looks like Cupid-AI's chat**, minus its own features (status, mood,
   memories, menu): a portrait panel on the left (hideable, `lg` and
   up, remembered in `localStorage`), bubbles with the in-game time on each
@@ -575,13 +585,24 @@ mutual (giving yours or getting theirs both count).
   squeezed), **Remembered**: their encounter memories with you in this life
   (`getMemories(game, character)`, encounters only: the thread's own stretches
   are on the page), each with a link to its transcript.
-- **Message tools, as in encounters; none take time.** Hover a text for Edit
-  and Delete (the generic `/api/chat/messages/[id]/edit|delete`; delete takes
-  everything after it too, and the clock stays). **Regenerate** (input button,
-  or › past the newest version) is `textService.reroll`: only their reply
-  while it's the thread's last text, written on `text_system` at the time it
-  was sent, stored as another swipe (‹ n/m › flips through them, the generic
-  swipe endpoint). **Impersonate** writes texts, not roleplay:
+- **One row per text, as Cupid-AI stores them.** Your text and their reply
+  are split by line on save (`splitLines`), so each bubble is its own message
+  and can be edited or deleted on its own. A reply is the run of their rows
+  after your last text (`lastReply`). Texts from before this keep several
+  lines in one row: still a bubble per line, edited and deleted together.
+  Consecutive texts sent in the same minute show the time once, on the last.
+- **Message tools; none take time.** Hover a text for Edit (Enter saves,
+  Escape cancels) and Delete (that text and everything after it, as in
+  encounters; the clock stays). Text-specific endpoints
+  (`/api/phone/[characterId]/messages/[messageId]` PATCH/DELETE,
+  `/version`), not the generic chat ones: **a reply's versions live on its
+  first row** (`swipes` = whole replies, `currentSwipe`), which the generic
+  edit would overwrite with one line. After an edit or delete,
+  `syncVersions` writes the shown version back from the rows. **Regenerate**
+  (input button, or › past the newest version) is `textService.reroll`: the
+  reply that ends the thread, written on `text_system` at the time it was
+  sent, rows replaced, added as a version; ‹ n/m › (`showVersion`) swaps the
+  rows to another. **Impersonate** writes texts, not roleplay:
   `text_impersonate.txt` and `text_impersonate_<style>.txt`
   (`generateImpersonation(…, texting)`); like `text_system` they're not on
   the Prompts page. Edits and deletes don't touch memory: a stretch already

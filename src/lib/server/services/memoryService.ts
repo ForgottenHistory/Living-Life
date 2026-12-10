@@ -313,6 +313,21 @@ class MemoryService {
 	 * An encounter never recalls itself.
 	 */
 	async recallFor(gameId: number, characterId: number, userId: number, excludeConversationId?: number): Promise<string[]> {
+		return (await this.recallMemoriesFor(gameId, characterId, userId, excludeConversationId)).map(
+			(memory) => `- ${memoryHeading(memory)}: ${memory.summary}`
+		);
+	}
+
+	/**
+	 * The memories `recallFor` picks, oldest first, as memories rather than
+	 * lines: a text thread places each one in its timeline.
+	 */
+	async recallMemoriesFor(
+		gameId: number,
+		characterId: number,
+		userId: number,
+		excludeConversationId?: number
+	): Promise<Memory[]> {
 		const [user] = await db
 			.select({ percent: users.sceneRecallPercent })
 			.from(users)
@@ -324,19 +339,18 @@ class MemoryService {
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const budget = Math.floor((settings.contextWindow * percent) / 100);
 
-		const lines: string[] = [];
+		const picked: Memory[] = [];
 		let spent = 0;
 		for (const memory of await this.getMemories(gameId, characterId)) {
 			if (memory.conversationId === excludeConversationId) continue;
 			// Count the rendered line: the heading is part of what it costs.
-			const line = `- ${memoryHeading(memory)}: ${memory.summary}`;
-			const cost = estimateTokens(line);
-			if (spent + cost > budget && lines.length > 0) break;
-			lines.push(line);
+			const cost = estimateTokens(`- ${memoryHeading(memory)}: ${memory.summary}`);
+			if (spent + cost > budget && picked.length > 0) break;
+			picked.push(memory);
 			spent += cost;
 		}
 		// Oldest first reads as a timeline.
-		return lines.reverse();
+		return picked.reverse();
 	}
 }
 

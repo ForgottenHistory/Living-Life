@@ -31,7 +31,17 @@
 	type Moment = { day: number; hour: number; minute: number };
 	type Row =
 		| { kind: 'time'; key: string; at: Moment }
-		| { kind: 'text'; key: string; message: Message; index: number; mine: boolean; lines: string[]; at: Moment | null };
+		| {
+				kind: 'text';
+				key: string;
+				message: Message;
+				index: number;
+				mine: boolean;
+				lines: string[];
+				at: Moment | null;
+				/** Shows its time: the last of a run sent together (same side, same minute) */
+				stamped: boolean;
+			};
 
 	function sentAt(m: Message): Moment | null {
 		return m.sentDay !== null && m.sentHour !== null && m.sentMinute !== null
@@ -39,9 +49,9 @@
 			: null;
 	}
 
-	// Each line of a text arrives as its own bubble, the way people send a few
-	// texts in a row; a time line where the thread picks up after a gap. The
-	// bubbles of one text are kept together: edit and delete work on the text.
+	// Each text is its own bubble (stored one line per message, as Cupid-AI
+	// does; older texts kept several lines in one, shown as a bubble each); a
+	// time line where the thread picks up after a gap.
 	let rows = $derived.by(() => {
 		const out: Row[] = [];
 		let last: Moment | null = null;
@@ -55,7 +65,11 @@
 				.split('\n')
 				.map((line) => line.trim())
 				.filter(Boolean);
-			out.push({ kind: 'text', key: `m${m.id}`, message: m, index, mine: m.role === 'user', lines, at });
+			const next = messages[index + 1];
+			const nextAt = next ? sentAt(next) : null;
+			const sameRun =
+				!!next && next.role === m.role && !!at && !!nextAt && minutesBetween(at, nextAt) === 0;
+			out.push({ kind: 'text', key: `m${m.id}`, message: m, index, mine: m.role === 'user', lines, at, stamped: !sameRun });
 		});
 		return out;
 	});
@@ -70,8 +84,16 @@
 	let chatInput = $state<ReturnType<typeof ChatInput> | null>(null);
 	let busy = $derived(sending || regenerating || impersonating);
 	let lastMessage = $derived(messages.at(-1));
-	// Their reply can be redone while it's the thread's last text
-	let canReroll = $derived(!data.inEncounter && lastMessage?.role === 'assistant' && lastMessage.id > 0);
+	// Their reply that ends the thread (several texts), which can be redone
+	let lastReply = $derived.by(() => {
+		let start = messages.length;
+		while (start > 0 && messages[start - 1].role === 'assistant') start--;
+		return messages.slice(start);
+	});
+	let canReroll = $derived(!data.inEncounter && lastReply.length > 0 && lastReply[0].id > 0);
+	// Its versions live on its first text: whole replies
+	let versions = $derived(lastReply.length > 0 ? getSwipes(lastReply[0]) : []);
+	let currentVersion = $derived(lastReply.length > 0 ? (lastReply[0].currentSwipe ?? 0) : 0);
 
 	function getSwipes(message: Message): string[] {
 		if (!message.swipes) return [message.content];
@@ -111,26 +133,37 @@
 	}
 
 	// Flip between versions of their last reply; past the newest writes another
-	async function swipe(message: Message, direction: 'left' | 'right') {
+	async function swipe(direction: 'left' | 'right') {
 		if (busy) return;
-		const swipes = getSwipes(message);
-		const current = message.currentSwipe ?? 0;
-		if (direction === 'right' && current + 1 >= swipes.length) {
+		if (direction === 'right' && currentVersion + 1 >= versions.length) {
 			await regenerate();
 			return;
 		}
-		const next = direction === 'right' ? current + 1 : current - 1 < 0 ? swipes.length - 1 : current - 1;
-		const response = await fetch(`/api/chat/messages/${message.id}/swipe`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ swipeIndex: next })
-		});
-		if (!response.ok) {
-			error = 'Failed to switch version';
-			return;
+		const next =
+			direction === 'right' ? currentVersion + 1 : currentVersion - 1 < 0 ? versions.length - 1 : currentVersion - 1;
+		await change(`/api/phone/${character.id}/version`, 'POST', { index: next }, 'Failed to switch version');
+	}
+
+	// Edit, delete and version changes all return the thread
+	async function change(url: string, method: string, body: object | null, failure: string): Promise<boolean> {
+		try {
+			const response = await fetch(url, {
+				method,
+				headers: body ? { 'Content-Type': 'application/json' } : undefined,
+				body: body ? JSON.stringify(body) : undefined
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || failure;
+				return false;
+			}
+			messages = result.messages;
+			contactsChanged();
+			return true;
+		} catch {
+			error = failure;
+			return false;
 		}
-		messages = messages.map((m) => (m.id === message.id ? { ...m, content: swipes[next], currentSwipe: next } : m));
-		contactsChanged();
 	}
 
 	// Your next text, written for you. Fills the input; never sent, takes no time.
@@ -165,32 +198,16 @@
 	async function saveEdit(message: Message) {
 		const content = editText.trim();
 		if (!content) return;
-		const response = await fetch(`/api/chat/messages/${message.id}/edit`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ content })
-		});
-		if (!response.ok) {
-			error = 'Failed to save edit';
-			return;
+		if (await change(`/api/phone/${character.id}/messages/${message.id}`, 'PATCH', { content }, 'Failed to save edit')) {
+			editingId = null;
 		}
-		const result = await response.json();
-		messages = messages.map((m) => (m.id === message.id ? result.message : m));
-		editingId = null;
-		contactsChanged();
 	}
 
 	// This text and everything after it, as in an encounter. The clock stays.
 	async function remove(message: Message, index: number) {
 		const below = messages.length - index - 1;
 		if (!confirm(`Delete this text${below > 0 ? ` and ${below} after it` : ''}?`)) return;
-		const response = await fetch(`/api/chat/messages/${message.id}/delete`, { method: 'DELETE' });
-		if (!response.ok) {
-			error = 'Failed to delete';
-			return;
-		}
-		messages = messages.slice(0, index);
-		contactsChanged();
+		await change(`/api/phone/${character.id}/messages/${message.id}`, 'DELETE', null, 'Failed to delete');
 	}
 
 	async function scrollToBottom() {
@@ -379,7 +396,6 @@
 								</p>
 							{:else}
 								{@const m = row.message}
-								{@const swipes = getSwipes(m)}
 								{@const isLast = row.index === messages.length - 1}
 								<div class="group flex items-end gap-2 {row.mine ? 'justify-end' : 'justify-start'}">
 									{#if row.mine && m.id > 0 && editingId !== m.id}
@@ -395,10 +411,13 @@
 												rows={Math.max(2, editText.split('\n').length)}
 												onkeydown={(e) => {
 													if (e.key === 'Escape') editingId = null;
+													if (e.key === 'Enter' && !e.shiftKey) {
+														e.preventDefault();
+														saveEdit(m);
+													}
 												}}
 												class="w-full px-4 py-3 rounded-2xl bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] resize-y leading-relaxed"
 											></textarea>
-											<p class="text-xs text-[var(--text-muted)]">Each line is its own text.</p>
 											<div class="flex gap-2 {row.mine ? 'justify-end' : ''}">
 												<button
 													onclick={() => (editingId = null)}
@@ -421,11 +440,11 @@
 												<div
 													class="rounded-2xl px-5 py-3 shadow-lg {row.mine
 														? 'bg-gradient-to-r from-[var(--user-bubble-from)] to-[var(--user-bubble-to)] text-[var(--text-primary)]'
-														: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]'} {regenerating && isLast && !row.mine ? 'opacity-50' : ''}"
+														: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]'} {regenerating && lastReply.some((r) => r.id === m.id) ? 'opacity-50' : ''}"
 												>
 													<p class="whitespace-pre-wrap break-words leading-relaxed">{line}</p>
 													<!-- The time goes on a text's last bubble, as Cupid-AI's does -->
-													{#if i === row.lines.length - 1 && row.at}
+													{#if i === row.lines.length - 1 && row.at && row.stamped}
 														<p class="text-xs mt-2 tabular-nums {row.mine ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
 															{timeLabel(row.at.hour, row.at.minute)}
 														</p>
@@ -438,24 +457,25 @@
 									{#if !row.mine && m.id > 0 && editingId !== m.id}
 										<div class="flex flex-col items-start gap-1">
 											{#if isLast && canReroll}
+												{@const swipes = versions}
 												<!-- Versions of their last reply; past the newest writes another -->
 												<div class="flex items-center gap-0.5 {swipes.length > 1 ? '' : 'opacity-0 group-hover:opacity-100'} transition-opacity">
 													{#if swipes.length > 1}
 														<button
-															onclick={() => swipe(m, 'left')}
+															onclick={() => swipe('left')}
 															disabled={busy}
 															class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
 															title="Previous version"
 														>
 															<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
 														</button>
-														<span class="text-xs text-[var(--text-muted)] tabular-nums min-w-[2rem] text-center">{(m.currentSwipe ?? 0) + 1}/{swipes.length}</span>
+														<span class="text-xs text-[var(--text-muted)] tabular-nums min-w-[2rem] text-center">{currentVersion + 1}/{swipes.length}</span>
 													{/if}
 													<button
-														onclick={() => swipe(m, 'right')}
+														onclick={() => swipe('right')}
 														disabled={busy}
 														class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
-														title={(m.currentSwipe ?? 0) + 1 < swipes.length ? 'Next version' : 'Write another version'}
+														title={currentVersion + 1 < swipes.length ? 'Next version' : 'Write another version'}
 													>
 														<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
 													</button>

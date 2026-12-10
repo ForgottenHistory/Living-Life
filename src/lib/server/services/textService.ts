@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, conversations, games, messages } from '../db/schema';
 import type { Character, Contact, Conversation, Game, Message } from '../db/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gte, inArray } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { contactService } from './contactService';
 import { memoryService } from './memoryService';
@@ -10,7 +10,7 @@ import { llmSettingsService } from './llmSettingsService';
 import { generateChatCompletion, generateImpersonation } from '../llm';
 import type { ImpersonateStyle } from '$lib/types/chat';
 import { phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { stampLabel, withTimeLines } from './textTimeLines';
+import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
 import { spendTime } from '$lib/game/needs';
 
@@ -91,13 +91,39 @@ class TextService {
 				`Where ${character.name} is and what they're doing right now is up to ${character.name}: something that fits the time of day and who they are, and fits anything they've already said in this thread.`
 			].join(' ')
 		];
-		// What they remember of meeting you in person. Not this thread's own
-		// summaries: the whole thread is already in the prompt.
-		const recall = await memoryService.recallFor(game.id, character.id, userId, thread.conversation.id);
-		if (recall.length > 0) {
-			lines.push('', 'Earlier, in person:', ...recall);
-		}
+		// What they remember of meeting you in person is in the thread itself,
+		// where it happened (see promptHistory)
 		return lines.join('\n');
+	}
+
+	/**
+	 * The thread for a prompt, as one timeline: texts, TIME PASSED markers, and
+	 * the encounters they remember ("[IN PERSON - …]" + summary) where they
+	 * happened, within the scene-memory budget. Ends with a TIME PASSED note
+	 * when your latest texts came after a gap or a meeting. `until` leaves out
+	 * meetings after that moment (a reroll of an older reply).
+	 */
+	private async promptHistory(
+		thread: TextThread,
+		history: Message[],
+		userId: number,
+		userName: string,
+		until?: { day: number; hour: number; minute: number }
+	): Promise<Message[]> {
+		const { game, character, conversation } = thread;
+		// Not this thread's own summaries: the whole thread is already here
+		const memories = await memoryService.recallMemoriesFor(game.id, character.id, userId, conversation.id);
+		const limit = until ? (until.day * 24 + until.hour) * 60 + until.minute : null;
+		const inPerson: InPerson[] = memories
+			.filter((m) => limit === null || m.day === null || (m.day * 24 + (m.hour ?? 0)) * 60 + (m.minute ?? 0) <= limit)
+			.map((m) => ({ day: m.day, hour: m.hour, minute: m.minute, place: m.place, summary: m.summary }));
+
+		const timeline = buildTimeline(history, inPerson);
+		const note = timePassedNote(history, inPerson, userName);
+		if (note) {
+			timeline.push({ ...timeline[timeline.length - 1], id: -timeline.length - 1, role: 'system', content: note });
+		}
+		return timeline;
 	}
 
 	/**
@@ -116,16 +142,20 @@ class TextService {
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const userInfo = await personaService.getActiveUserInfo(userId);
 
-		await db.insert(messages).values({
-			conversationId: conversation.id,
-			role: 'user',
-			content: text,
-			senderName: userInfo.name,
-			senderAvatar: userInfo.avatarData,
-			sentDay: game.day,
-			sentHour: game.hour,
-			sentMinute: game.minute
-		});
+		// One row per line, as Cupid-AI stores texts: each bubble is its own
+		// message, so it can be edited or deleted on its own
+		await db.insert(messages).values(
+			splitLines(text).map((line) => ({
+				conversationId: conversation.id,
+				role: 'user' as const,
+				content: line,
+				senderName: userInfo.name,
+				senderAvatar: userInfo.avatarData,
+				sentDay: game.day,
+				sentHour: game.hour,
+				sentMinute: game.minute
+			}))
+		);
 
 		const { set: next } = spendTime(game, TEXT_MINUTES);
 		const [updatedGame] = await db
@@ -143,7 +173,7 @@ class TextService {
 
 		const scenario = await this.buildScenario(thread, updatedGame, userId, userInfo.name);
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
-		const history = withTimeLines(await this.getMessages(conversation.id));
+		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo.name);
 
 		let reply: { content: string; reasoning: string | null };
 		try {
@@ -154,17 +184,11 @@ class TextService {
 			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
 		}
 
-		await db.insert(messages).values({
-			conversationId: conversation.id,
-			role: 'assistant',
-			content: reply.content.trim(),
-			senderName: character.name,
-			senderAvatar: character.thumbnailData || character.imageData,
-			reasoning: reply.reasoning,
-			sentDay: updatedGame.day,
-			sentHour: updatedGame.hour,
-			sentMinute: updatedGame.minute
-		});
+		const lines = splitLines(reply.content);
+		if (lines.length === 0) {
+			throw new GameActionError(`${character.name} couldn't answer: the reply came back empty`, 502);
+		}
+		await this.writeReply(thread, lines, updatedGame, reply.reasoning);
 
 		return { messages: await this.getMessages(conversation.id), game: updatedGame };
 	}
@@ -183,15 +207,82 @@ class TextService {
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const userInfo = await personaService.getActiveUserInfo(userId);
 		const scenario = await this.buildScenario(thread, game, userId, userInfo.name);
-		const history = withTimeLines(await this.getMessages(conversation.id));
+		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo.name);
 		const content = await generateImpersonation(history, character, settings, style, scenario, '', true);
 		return content.trim();
 	}
 
+	/** Their reply that ends the thread: the rows after your last text (none if yours is last). */
+	private lastReply(all: Message[]): Message[] {
+		let start = all.length;
+		while (start > 0 && all[start - 1].role === 'assistant') start--;
+		return all.slice(start);
+	}
+
 	/**
-	 * Write their last reply again, as another version of it (a swipe). A reroll
-	 * of the same moment: written at the time it was sent, and takes no time.
-	 * Only the thread's last text, and only if it's theirs.
+	 * Save a reply, one row per line. The first row carries the reply's
+	 * versions (`swipes`: whole replies, `currentSwipe`), since a reply is
+	 * several rows.
+	 */
+	private async writeReply(
+		thread: TextThread,
+		lines: string[],
+		at: { day: number; hour: number; minute: number },
+		reasoning: string | null,
+		versions?: { swipes: string[]; current: number }
+	): Promise<void> {
+		const { conversation, character } = thread;
+		await db.insert(messages).values(
+			lines.map((line, i) => ({
+				conversationId: conversation.id,
+				role: 'assistant' as const,
+				content: line,
+				senderName: character.name,
+				senderAvatar: character.thumbnailData || character.imageData,
+				reasoning: i === 0 ? reasoning : null,
+				swipes: i === 0 && versions ? JSON.stringify(versions.swipes) : null,
+				currentSwipe: i === 0 && versions ? versions.current : 0,
+				sentDay: at.day,
+				sentHour: at.hour,
+				sentMinute: at.minute
+			}))
+		);
+	}
+
+	private async replaceReply(
+		thread: TextThread,
+		reply: Message[],
+		content: string,
+		reasoning: string | null,
+		versions: { swipes: string[]; current: number }
+	): Promise<void> {
+		const first = reply[0];
+		const at =
+			first.sentDay !== null && first.sentHour !== null && first.sentMinute !== null
+				? { day: first.sentDay, hour: first.sentHour, minute: first.sentMinute }
+				: thread.game;
+		await db.delete(messages).where(inArray(messages.id, reply.map((m) => m.id)));
+		await this.writeReply(thread, splitLines(content), at, reasoning, versions);
+	}
+
+	/** A reply's versions, from its first row; a reply without any is its own only version. */
+	private versionsOf(reply: Message[]): { swipes: string[]; current: number } {
+		const whole = reply.map((m) => m.content).join('\n');
+		try {
+			const swipes = reply[0].swipes ? JSON.parse(reply[0].swipes) : null;
+			if (Array.isArray(swipes) && swipes.length > 0) {
+				return { swipes, current: Math.min(reply[0].currentSwipe ?? 0, swipes.length - 1) };
+			}
+		} catch {
+			// Unreadable versions: start over from what's shown
+		}
+		return { swipes: [whole], current: 0 };
+	}
+
+	/**
+	 * Write their last reply again, as another version of it. A reroll of the
+	 * same moment: written at the time it was sent, and takes no time. Only the
+	 * reply that ends the thread.
 	 */
 	async reroll(userId: number, characterId: number): Promise<{ messages: Message[] } | null> {
 		const thread = await this.open(userId, characterId);
@@ -202,55 +293,112 @@ class TextService {
 		}
 
 		const all = await this.getMessages(conversation.id);
-		const last = all.at(-1);
-		if (!last || last.role !== 'assistant') {
+		const reply = this.lastReply(all);
+		if (reply.length === 0) {
 			throw new GameActionError('There is no reply of theirs to redo.', 409);
 		}
 
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const userInfo = await personaService.getActiveUserInfo(userId);
 		// The time it was written, not now: you may have done things since
+		const first = reply[0];
 		const at =
-			last.sentDay !== null && last.sentHour !== null && last.sentMinute !== null
-				? { ...game, day: last.sentDay, hour: last.sentHour, minute: last.sentMinute }
+			first.sentDay !== null && first.sentHour !== null && first.sentMinute !== null
+				? { ...game, day: first.sentDay, hour: first.sentHour, minute: first.sentMinute }
 				: game;
 		const scenario = await this.buildScenario(thread, at, userId, userInfo.name);
-		const history = withTimeLines(all.slice(0, -1));
+		const history = await this.promptHistory(thread, all.slice(0, all.length - reply.length), userId, userInfo.name, at);
 
-		let reply: { content: string; reasoning: string | null };
+		let generated: { content: string; reasoning: string | null };
 		try {
-			reply = await generateChatCompletion(history, character, settings, 'swipe', scenario, TEXT_PROMPT_KEY);
+			generated = await generateChatCompletion(history, character, settings, 'swipe', scenario, TEXT_PROMPT_KEY);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
 			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
 		}
+		const content = splitLines(generated.content).join('\n');
+		if (!content) {
+			throw new GameActionError(`${character.name} couldn't answer: the reply came back empty`, 502);
+		}
 
-		const content = reply.content.trim();
-		const swipes: string[] = last.swipes ? JSON.parse(last.swipes) : [last.content];
-		const reasoning: (string | null)[] = last.reasoning
-			? (() => {
-					try {
-						const parsed = JSON.parse(last.reasoning!);
-						return Array.isArray(parsed) ? parsed : swipes.map(() => null);
-					} catch {
-						return swipes.map(() => null);
-					}
-				})()
-			: swipes.map(() => null);
+		const { swipes } = this.versionsOf(reply);
 		swipes.push(content);
-		reasoning.push(reply.reasoning);
-		await db
-			.update(messages)
-			.set({
-				content,
-				swipes: JSON.stringify(swipes),
-				currentSwipe: swipes.length - 1,
-				reasoning: JSON.stringify(reasoning)
-			})
-			.where(eq(messages.id, last.id));
-
+		await this.replaceReply(thread, reply, content, generated.reasoning, { swipes, current: swipes.length - 1 });
 		return { messages: await this.getMessages(conversation.id) };
 	}
+
+	/** Show another version of their last reply (`index` into its versions). Takes no time. */
+	async showVersion(userId: number, characterId: number, index: number): Promise<{ messages: Message[] } | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		const all = await this.getMessages(thread.conversation.id);
+		const reply = this.lastReply(all);
+		if (reply.length === 0) {
+			throw new GameActionError('There is no reply of theirs to switch.', 409);
+		}
+		const { swipes } = this.versionsOf(reply);
+		if (!Number.isInteger(index) || index < 0 || index >= swipes.length) {
+			throw new GameActionError('No such version.', 400);
+		}
+		await this.replaceReply(thread, reply, swipes[index], null, { swipes, current: index });
+		return { messages: await this.getMessages(thread.conversation.id) };
+	}
+
+	/**
+	 * After an edit or a delete: the reply that ends the thread keeps the
+	 * version it shows matching its rows, so flipping back to it later shows
+	 * what you left. Older replies' versions are never shown.
+	 */
+	private async syncVersions(conversationId: number): Promise<void> {
+		const reply = this.lastReply(await this.getMessages(conversationId));
+		if (reply.length === 0 || !reply[0].swipes) return;
+		const { swipes, current } = this.versionsOf(reply);
+		swipes[current] = reply.map((m) => m.content).join('\n');
+		await db
+			.update(messages)
+			.set({ swipes: JSON.stringify(swipes), currentSwipe: current })
+			.where(eq(messages.id, reply[0].id));
+	}
+
+	private async findInThread(thread: TextThread, messageId: number): Promise<Message> {
+		const [message] = await db
+			.select()
+			.from(messages)
+			.where(and(eq(messages.id, messageId), eq(messages.conversationId, thread.conversation.id)))
+			.limit(1);
+		if (!message) throw new GameActionError('That text is not in this thread.', 404);
+		return message;
+	}
+
+	/** Change one text (a bubble). Takes no time. */
+	async editText(userId: number, characterId: number, messageId: number, content: string): Promise<{ messages: Message[] } | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		await this.findInThread(thread, messageId);
+		await db.update(messages).set({ content }).where(eq(messages.id, messageId));
+		await this.syncVersions(thread.conversation.id);
+		return { messages: await this.getMessages(thread.conversation.id) };
+	}
+
+	/** Delete one text and everything after it, as in an encounter. The clock stays. */
+	async deleteFrom(userId: number, characterId: number, messageId: number): Promise<{ messages: Message[] } | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		await this.findInThread(thread, messageId);
+		await db
+			.delete(messages)
+			.where(and(eq(messages.conversationId, thread.conversation.id), gte(messages.id, messageId)));
+		await this.syncVersions(thread.conversation.id);
+		return { messages: await this.getMessages(thread.conversation.id) };
+	}
+}
+
+/** A text's lines, each its own bubble (blank lines dropped). */
+function splitLines(text: string): string[] {
+	return text
+		.split('\n')
+		.map((line) => line.trim())
+		.filter(Boolean);
 }
 
 export const textService = new TextService();

@@ -148,7 +148,8 @@ function formatHistory(conversationHistory: Message[], characterName: string, us
 			let name = userName;
 			if (msg.role === 'assistant') name = msg.senderName || characterName;
 			else if (msg.role === 'narrator') name = 'Narrator';
-			else if (msg.role === 'system') name = 'System';
+			// Markers (a text thread's TIME PASSED and IN PERSON lines) read as they are
+			else if (msg.role === 'system') return msg.content;
 			return `${name}: ${msg.content}`;
 		})
 		.join('\n\n');

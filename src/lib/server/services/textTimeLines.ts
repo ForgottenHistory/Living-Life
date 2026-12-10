@@ -1,32 +1,146 @@
 import type { Message } from '../db/schema';
 import { durationLabel, minutesBetween, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 
+type Moment = { day: number; hour: number; minute: number };
+
 /** "Tuesday (day 2), 08:10" */
-export function stampLabel(t: { day: number; hour: number; minute: number }): string {
+export function stampLabel(t: Moment): string {
 	return `${weekdayLabel(t.day)} (day ${t.day}), ${timeLabel(t.hour, t.minute)}`;
 }
 
+/** An encounter remembered in a text thread's timeline: when it began, where, and its summary. */
+export interface InPerson {
+	/** Null for encounters from before the time and place were recorded. */
+	day: number | null;
+	hour: number | null;
+	minute: number | null;
+	place: string | null;
+	summary: string;
+}
+
+function sentAt(m: Message): Moment | null {
+	return m.sentDay !== null && m.sentHour !== null && m.sentMinute !== null
+		? { day: m.sentDay, hour: m.sentHour, minute: m.sentMinute }
+		: null;
+}
+
+function momentOf(e: InPerson): Moment | null {
+	return e.day !== null && e.hour !== null && e.minute !== null ? { day: e.day, hour: e.hour, minute: e.minute } : null;
+}
+
+const toMinutes = (t: Moment) => (t.day * 24 + t.hour) * 60 + t.minute;
+
+/** A marker line in the timeline (role 'system': printed without a name). */
+function marker(content: string, n: number, like: Message | undefined): Message {
+	return {
+		id: -n - 1,
+		conversationId: like?.conversationId ?? 0,
+		role: 'system',
+		content,
+		swipes: null,
+		currentSwipe: 0,
+		senderName: null,
+		senderAvatar: null,
+		reasoning: null,
+		sentDay: null,
+		sentHour: null,
+		sentMinute: null,
+		createdAt: like?.createdAt ?? new Date()
+	};
+}
+
 /**
- * A text thread with a time line ("[Tuesday (day 2), 08:15 - 13 hours later]",
- * role 'system') before the first text and before any sent TEXT_GAP_MINUTES or
- * more after the one before. For the reply prompt and the summary prompt, so
- * both know when things were said. Own module so textService and memoryService
- * share it without importing each other.
+ * A text thread as one timeline, for the reply prompt and the summary prompt:
+ *
+ * - "[Thursday (day 4), 19:45]" before the first text;
+ * - "[TIME PASSED - 13 hours later, now Friday (day 5), 08:15]" before a text
+ *   sent TEXT_GAP_MINUTES or more after whatever came before it (Cupid-AI's
+ *   TIME GAP markers, in game time);
+ * - "[IN PERSON - Monday (day 1), 17:00, The Office]" and its summary, where an
+ *   encounter happened between texts (or before them), so a meeting isn't
+ *   invisible between two texts. Pass `inPerson` oldest first.
+ *
+ * Markers are role 'system', which the transcript prints without a name. Own
+ * module so textService and memoryService share it without importing each other.
  */
-export function withTimeLines(history: Message[]): Message[] {
+export function buildTimeline(history: Message[], inPerson: InPerson[] = []): Message[] {
 	const out: Message[] = [];
-	let last: { day: number; hour: number; minute: number } | null = null;
+	// Meetings without a time go first; the rest in order
+	const pending = [...inPerson].sort((a, b) => {
+		const ma = momentOf(a);
+		const mb = momentOf(b);
+		return (ma ? toMinutes(ma) : -1) - (mb ? toMinutes(mb) : -1);
+	});
+	let last: Moment | null = null;
+
+	// Puts a meeting in; returns when it was, if known
+	const meet = (e: InPerson, like: Message | undefined): Moment | null => {
+		const at = momentOf(e);
+		const when = at ? stampLabel(at) : 'earlier';
+		out.push(marker(`[IN PERSON - ${[when, e.place].filter(Boolean).join(', ')}]\n${e.summary}`, out.length, like));
+		return at;
+	};
+
 	for (const message of history) {
-		if (message.sentDay !== null && message.sentHour !== null && message.sentMinute !== null) {
-			const at = { day: message.sentDay, hour: message.sentHour, minute: message.sentMinute };
-			const gap = last ? minutesBetween(last, at) : null;
-			if (gap === null || gap >= TEXT_GAP_MINUTES) {
-				const later = gap === null ? '' : ` - ${durationLabel(gap)} later`;
-				out.push({ ...message, id: -out.length - 1, role: 'system', content: `[${stampLabel(at)}${later}]` });
+		const at = sentAt(message);
+		// Meetings that began before this text
+		while (pending.length > 0) {
+			const e = pending[0];
+			const eAt = momentOf(e);
+			if (at && eAt && toMinutes(eAt) > toMinutes(at)) break;
+			if (!at && eAt) break;
+			last = meet(pending.shift()!, message) ?? last;
+		}
+		if (at) {
+			const gap: number | null = last ? minutesBetween(last, at) : null;
+			if (gap === null) {
+				out.push(marker(`[${stampLabel(at)}]`, out.length, message));
+			} else if (gap >= TEXT_GAP_MINUTES) {
+				out.push(marker(`[TIME PASSED - ${durationLabel(gap)} later, now ${stampLabel(at)}]`, out.length, message));
 			}
 			last = at;
 		}
 		out.push(message);
 	}
+	// Meetings since the last text
+	for (const e of pending) meet(e, history.at(-1));
 	return out;
+}
+
+/** The thread with its time markers only (no meetings): for summarising a stretch of texts. */
+export function withTimeLines(history: Message[]): Message[] {
+	return buildTimeline(history);
+}
+
+/**
+ * Cupid-AI's closing TIME GAP reminder, for the end of the reply prompt's
+ * transcript: when your latest texts came after a gap or a meeting since the
+ * texts before them, say so plainly, so the reply doesn't pick up the old
+ * topic as if no time had passed. Null when there's nothing to point out.
+ */
+export function timePassedNote(history: Message[], inPerson: InPerson[], userName: string): string | null {
+	// Your latest run of texts, and the one before it
+	let start = history.length;
+	while (start > 0 && history[start - 1].role === 'user') start--;
+	if (start === history.length || start === 0) return null;
+	const before = sentAt(history[start - 1]);
+	const latest = sentAt(history[start]);
+	if (!before || !latest) return null;
+
+	const gap = minutesBetween(before, latest);
+	const met = inPerson.filter((e) => {
+		const at = momentOf(e);
+		return at && toMinutes(at) >= toMinutes(before) && toMinutes(at) <= toMinutes(latest);
+	});
+	if (gap < TEXT_GAP_MINUTES && met.length === 0) return null;
+
+	const parts = [`[TIME PASSED: ${userName}'s latest text came ${durationLabel(gap)} after the texts before it.`];
+	if (met.length > 0) {
+		const where = met.map((e) => e.place ?? 'somewhere').join(', then ');
+		parts.push(`In between, they met in person (${where}): that happened, and the texts go on from there.`);
+	}
+	parts.push(
+		"Don't carry on the old topic as if no time had passed: react to the gap and whatever happened since, the way people do when they text again later.]"
+	);
+	return parts.join(' ');
 }
