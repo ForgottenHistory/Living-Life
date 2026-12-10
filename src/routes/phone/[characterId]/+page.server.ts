@@ -2,6 +2,7 @@ import { redirect, error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { textService } from '$lib/server/services/textService';
+import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	const userId = cookies.get('userId');
@@ -28,8 +29,21 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		throw error(404, 'Not in your phone');
 	}
 
+	// What they remember of meeting you in person (the right-hand panel): the
+	// same summaries the city lists and they recall. Not this thread's own,
+	// which is on the page already. Newest first.
+	const memories = (await memoryService.getMemories(thread.game.id, characterId))
+		.filter((m) => m.kind === 'encounter')
+		.map((m) => ({
+			key: m.key,
+			href: `/scene/${m.conversationId}`,
+			heading: memoryHeading(m),
+			summary: m.summary
+		}));
+
 	return {
 		user,
+		memories,
 		messages: await textService.getMessages(thread.conversation.id),
 		character: {
 			id: thread.character.id,

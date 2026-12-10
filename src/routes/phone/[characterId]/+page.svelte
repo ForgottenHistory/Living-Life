@@ -420,13 +420,13 @@
 											{#each row.lines as line, i (i)}
 												<div
 													class="rounded-2xl px-5 py-3 shadow-lg {row.mine
-														? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)]'
+														? 'bg-gradient-to-r from-[var(--user-bubble-from)] to-[var(--user-bubble-to)] text-[var(--text-primary)]'
 														: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]'} {regenerating && isLast && !row.mine ? 'opacity-50' : ''}"
 												>
 													<p class="whitespace-pre-wrap break-words leading-relaxed">{line}</p>
 													<!-- The time goes on a text's last bubble, as Cupid-AI's does -->
 													{#if i === row.lines.length - 1 && row.at}
-														<p class="text-xs mt-2 tabular-nums {row.mine ? 'text-[var(--on-accent)]/60' : 'text-[var(--text-muted)]'}">
+														<p class="text-xs mt-2 tabular-nums {row.mine ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
 															{timeLabel(row.at.hour, row.at.minute)}
 														</p>
 													{/if}
@@ -479,6 +479,31 @@
 					</div>
 				{/if}
 			</div>
+
+			<!-- Remembered: their memories of meeting you in person, balancing the
+			     portrait so the thread sits in the middle. Wide screens only, as
+			     the encounter page's side columns. -->
+			<aside class="hidden 2xl:flex w-[320px] flex-shrink-0 flex-col rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
+				<h2 class="px-5 pt-5 pb-3 text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">Remembered</h2>
+				<div class="flex-1 min-h-0 overflow-y-auto px-5 pb-5 space-y-5">
+					{#each data.memories as memory (memory.key)}
+						<article>
+							<p class="text-xs text-[var(--text-muted)]">{memory.heading}</p>
+							<p class="mt-1.5 text-sm text-[var(--text-secondary)] leading-relaxed">{memory.summary}</p>
+							<a
+								href={memory.href}
+								class="inline-block mt-2 text-xs text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition"
+							>
+								Read the conversation →
+							</a>
+						</article>
+					{:else}
+						<p class="text-sm text-[var(--text-muted)]">
+							Nothing yet. Meetings are remembered once they end.
+						</p>
+					{/each}
+				</div>
+			</aside>
 		</div>
 
 		<ChatInput

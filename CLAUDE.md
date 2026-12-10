@@ -115,6 +115,10 @@ time-passing screen) and **need levels** (`--need-<tone>`, fine → critical,
 `NeedLevel.tone`). Tailwind needs whole class strings, so the class maps live in
 `src/lib/components/game/tones.ts`.
 
+**Your texts in the phone chat are deep blue** (`--user-bubble-from/to`): the
+bubbles are the main thing to look at there, and the user chose colour over
+white (too bright) and grey (blended in). Theirs stay dark grey.
+
 `src/routes/hero/` is the template's standalone GitHub banner and doesn't use
 `app.css` — ignore it for theming.
 
@@ -567,7 +571,10 @@ mutual (giving yours or getting theirs both count).
   up, remembered in `localStorage`), bubbles with the in-game time on each
   text's last line. Cupid's banner header was tried and was too much; the
   header is the encounter page's (back, name, clock). The phone sidebar's
-  rows match Cupid's.
+  rows match Cupid's. On the right (`2xl` only, so the thread isn't
+  squeezed), **Remembered**: their encounter memories with you in this life
+  (`getMemories(game, character)`, encounters only: the thread's own stretches
+  are on the page), each with a link to its transcript.
 - **Message tools, as in encounters; none take time.** Hover a text for Edit
   and Delete (the generic `/api/chat/messages/[id]/edit|delete`; delete takes
   everything after it too, and the clock stays). **Regenerate** (input button,

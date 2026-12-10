@@ -29,9 +29,10 @@
 	/* Text on an accent fill (buttons, active tabs, avatar placeholders) */
 	--on-accent: #000000;
 
-	/* User message bubble */
-	--user-bubble-from: #262626;
-	--user-bubble-to: #1a1a1a;
+	/* Your texts in the phone chat. Hue on purpose: the bubbles are the main
+	 * thing to look at there, and a white or grey one glared or blended in. */
+	--user-bubble-from: #1e40af;
+	--user-bubble-to: #1e3a8a;
 
 	/* Assistant message bubble */
 	--assistant-bubble: #111111;
