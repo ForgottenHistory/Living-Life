@@ -166,7 +166,9 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `GET|POST /api/scenes/[conversationId]/world`,
 `POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Pages:
 `/scene/[conversationId]`, `/phone/[characterId]` (a text thread).
-`POST /api/phone/[characterId]/send` (`{ message }`), `GET /api/contacts`.
+`POST /api/phone/[characterId]/send` (`{ message }`),
+`POST /api/phone/[characterId]/regenerate`,
+`POST /api/phone/[characterId]/impersonate` (`{ style }`), `GET /api/contacts`.
 
 ### The City (`src/lib/game/city.ts`)
 
@@ -560,8 +562,24 @@ mutual (giving yours or getting theirs both count).
   Minute`). A gap of `TEXT_GAP_MINUTES` (30) or more gets a line in the
   transcript, "[Tuesday (day 2), 08:15 - 13 hours 3 minutes later]", and a
   time line in the thread.
-- **Not yet:** rerolls (glm once returned two drafts glued together, and there's no way to
-  redo it), characters texting first, unread counts.
+- **Looks like Cupid-AI's chat**, minus its own features (status, mood,
+  memories, menu): a portrait panel on the left (hideable, `lg` and
+  up, remembered in `localStorage`), bubbles with the in-game time on each
+  text's last line. Cupid's banner header was tried and was too much; the
+  header is the encounter page's (back, name, clock). The phone sidebar's
+  rows match Cupid's.
+- **Message tools, as in encounters; none take time.** Hover a text for Edit
+  and Delete (the generic `/api/chat/messages/[id]/edit|delete`; delete takes
+  everything after it too, and the clock stays). **Regenerate** (input button,
+  or › past the newest version) is `textService.reroll`: only their reply
+  while it's the thread's last text, written on `text_system` at the time it
+  was sent, stored as another swipe (‹ n/m › flips through them, the generic
+  swipe endpoint). **Impersonate** writes texts, not roleplay:
+  `text_impersonate.txt` and `text_impersonate_<style>.txt`
+  (`generateImpersonation(…, texting)`); like `text_system` they're not on
+  the Prompts page. Edits and deletes don't touch memory: a stretch already
+  summarised keeps its summary.
+- **Not yet:** characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone
 

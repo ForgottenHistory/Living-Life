@@ -294,7 +294,9 @@ export async function generateImpersonation(
 	settings: LlmSettings,
 	style: ImpersonateStyle = 'impersonate',
 	scenarioOverride?: string | null,
-	world = ''
+	world = '',
+	/** A text thread: `text_impersonate` / `text_impersonate_<style>`, texts rather than roleplay */
+	texting = false
 ): Promise<string> {
 	// Parse character card data
 	let characterData: any = {};
@@ -313,8 +315,9 @@ export async function generateImpersonation(
 	const userInfo = await personaService.getActiveUserInfo(settings.userId);
 	const userName = userInfo.name;
 
+	const plainKey = texting ? 'text_impersonate' : IMPERSONATE_PROMPT_KEY;
 	const basePrompt = await readPromptFile(
-		style === 'impersonate' ? IMPERSONATE_PROMPT_KEY : `impersonate_${style}`,
+		style === 'impersonate' ? plainKey : `${texting ? 'text_' : ''}impersonate_${style}`,
 		DEFAULT_IMPERSONATE_PROMPT
 	);
 

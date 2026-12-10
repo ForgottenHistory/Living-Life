@@ -7,7 +7,8 @@ import { contactService } from './contactService';
 import { memoryService } from './memoryService';
 import { personaService } from './personaService';
 import { llmSettingsService } from './llmSettingsService';
-import { generateChatCompletion } from '../llm';
+import { generateChatCompletion, generateImpersonation } from '../llm';
+import type { ImpersonateStyle } from '$lib/types/chat';
 import { phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { stampLabel, withTimeLines } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
@@ -166,6 +167,89 @@ class TextService {
 		});
 
 		return { messages: await this.getMessages(conversation.id), game: updatedGame };
+	}
+
+	/**
+	 * Your next text, written for you (plain or in a tone). Fills the input for
+	 * review: never sent, and takes no time.
+	 */
+	async impersonate(userId: number, characterId: number, style: ImpersonateStyle): Promise<string | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		const { conversation, game, character } = thread;
+		if (game.encounterConversationId !== null) {
+			throw new GameActionError("You're talking to someone in person. Finish that first.", 409);
+		}
+		const settings = await llmSettingsService.getUserSettings(userId);
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const scenario = await this.buildScenario(thread, game, userId, userInfo.name);
+		const history = withTimeLines(await this.getMessages(conversation.id));
+		const content = await generateImpersonation(history, character, settings, style, scenario, '', true);
+		return content.trim();
+	}
+
+	/**
+	 * Write their last reply again, as another version of it (a swipe). A reroll
+	 * of the same moment: written at the time it was sent, and takes no time.
+	 * Only the thread's last text, and only if it's theirs.
+	 */
+	async reroll(userId: number, characterId: number): Promise<{ messages: Message[] } | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		const { conversation, game, character } = thread;
+		if (game.encounterConversationId !== null) {
+			throw new GameActionError("You're talking to someone in person. Finish that first.", 409);
+		}
+
+		const all = await this.getMessages(conversation.id);
+		const last = all.at(-1);
+		if (!last || last.role !== 'assistant') {
+			throw new GameActionError('There is no reply of theirs to redo.', 409);
+		}
+
+		const settings = await llmSettingsService.getUserSettings(userId);
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		// The time it was written, not now: you may have done things since
+		const at =
+			last.sentDay !== null && last.sentHour !== null && last.sentMinute !== null
+				? { ...game, day: last.sentDay, hour: last.sentHour, minute: last.sentMinute }
+				: game;
+		const scenario = await this.buildScenario(thread, at, userId, userInfo.name);
+		const history = withTimeLines(all.slice(0, -1));
+
+		let reply: { content: string; reasoning: string | null };
+		try {
+			reply = await generateChatCompletion(history, character, settings, 'swipe', scenario, TEXT_PROMPT_KEY);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
+		}
+
+		const content = reply.content.trim();
+		const swipes: string[] = last.swipes ? JSON.parse(last.swipes) : [last.content];
+		const reasoning: (string | null)[] = last.reasoning
+			? (() => {
+					try {
+						const parsed = JSON.parse(last.reasoning!);
+						return Array.isArray(parsed) ? parsed : swipes.map(() => null);
+					} catch {
+						return swipes.map(() => null);
+					}
+				})()
+			: swipes.map(() => null);
+		swipes.push(content);
+		reasoning.push(reply.reasoning);
+		await db
+			.update(messages)
+			.set({
+				content,
+				swipes: JSON.stringify(swipes),
+				currentSwipe: swipes.length - 1,
+				reasoning: JSON.stringify(reasoning)
+			})
+			.where(eq(messages.id, last.id));
+
+		return { messages: await this.getMessages(conversation.id) };
 	}
 }
 

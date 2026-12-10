@@ -5,7 +5,8 @@
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { minutesBetween, phaseAt, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import type { ImpersonateStyle } from '$lib/types/chat';
 	import { stickToBottom } from '$lib/components/chat/stickToBottom';
 
 	let { data }: { data: PageData } = $props();
@@ -17,10 +18,20 @@
 	let error = $state<string | null>(null);
 	let scroller = $state<HTMLDivElement | null>(null);
 
+	// Cupid-AI's portrait panel hides; remembered
+	let portraitHidden = $state(false);
+	onMount(() => {
+		portraitHidden = localStorage.getItem('phonePortraitHidden') === 'true';
+	});
+	function togglePortrait() {
+		portraitHidden = !portraitHidden;
+		localStorage.setItem('phonePortraitHidden', String(portraitHidden));
+	}
+
 	type Moment = { day: number; hour: number; minute: number };
 	type Row =
 		| { kind: 'time'; key: string; at: Moment }
-		| { kind: 'bubble'; key: string; mine: boolean; text: string };
+		| { kind: 'text'; key: string; message: Message; index: number; mine: boolean; lines: string[]; at: Moment | null };
 
 	function sentAt(m: Message): Moment | null {
 		return m.sentDay !== null && m.sentHour !== null && m.sentMinute !== null
@@ -29,24 +40,158 @@
 	}
 
 	// Each line of a text arrives as its own bubble, the way people send a few
-	// texts in a row; a time line where the thread picks up after a gap.
+	// texts in a row; a time line where the thread picks up after a gap. The
+	// bubbles of one text are kept together: edit and delete work on the text.
 	let rows = $derived.by(() => {
 		const out: Row[] = [];
 		let last: Moment | null = null;
-		for (const m of messages) {
+		messages.forEach((m, index) => {
 			const at = sentAt(m);
 			if (at && (!last || minutesBetween(last, at) >= TEXT_GAP_MINUTES)) {
 				out.push({ kind: 'time', key: `t${m.id}`, at });
 			}
 			if (at) last = at;
-			m.content
+			const lines = m.content
 				.split('\n')
 				.map((line) => line.trim())
-				.filter(Boolean)
-				.forEach((text, i) => out.push({ kind: 'bubble', key: `${m.id}-${i}`, mine: m.role === 'user', text }));
-		}
+				.filter(Boolean);
+			out.push({ kind: 'text', key: `m${m.id}`, message: m, index, mine: m.role === 'user', lines, at });
+		});
 		return out;
 	});
+
+	// Message tools, as in an encounter. None of them move the clock: only
+	// sending a text does. Not mid-send, and not on the unsaved copy of your
+	// text that shows while it's going out (id -1).
+	let regenerating = $state(false);
+	let impersonating = $state(false);
+	let editingId = $state<number | null>(null);
+	let editText = $state('');
+	let chatInput = $state<ReturnType<typeof ChatInput> | null>(null);
+	let busy = $derived(sending || regenerating || impersonating);
+	let lastMessage = $derived(messages.at(-1));
+	// Their reply can be redone while it's the thread's last text
+	let canReroll = $derived(!data.inEncounter && lastMessage?.role === 'assistant' && lastMessage.id > 0);
+
+	function getSwipes(message: Message): string[] {
+		if (!message.swipes) return [message.content];
+		try {
+			const swipes = JSON.parse(message.swipes);
+			return Array.isArray(swipes) ? swipes : [message.content];
+		} catch {
+			return [message.content];
+		}
+	}
+
+	// The sidebar's Phone view shows the latest text
+	function contactsChanged() {
+		window.dispatchEvent(new Event('contactsUpdated'));
+	}
+
+	async function regenerate() {
+		if (busy || !canReroll) return;
+		regenerating = true;
+		error = null;
+		scrollToBottom();
+		try {
+			const response = await fetch(`/api/phone/${character.id}/regenerate`, { method: 'POST' });
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to regenerate';
+				return;
+			}
+			messages = result.messages;
+			contactsChanged();
+		} catch {
+			error = 'Failed to regenerate';
+		} finally {
+			regenerating = false;
+			scrollToBottom();
+		}
+	}
+
+	// Flip between versions of their last reply; past the newest writes another
+	async function swipe(message: Message, direction: 'left' | 'right') {
+		if (busy) return;
+		const swipes = getSwipes(message);
+		const current = message.currentSwipe ?? 0;
+		if (direction === 'right' && current + 1 >= swipes.length) {
+			await regenerate();
+			return;
+		}
+		const next = direction === 'right' ? current + 1 : current - 1 < 0 ? swipes.length - 1 : current - 1;
+		const response = await fetch(`/api/chat/messages/${message.id}/swipe`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ swipeIndex: next })
+		});
+		if (!response.ok) {
+			error = 'Failed to switch version';
+			return;
+		}
+		messages = messages.map((m) => (m.id === message.id ? { ...m, content: swipes[next], currentSwipe: next } : m));
+		contactsChanged();
+	}
+
+	// Your next text, written for you. Fills the input; never sent, takes no time.
+	async function impersonate(style: ImpersonateStyle) {
+		if (busy || data.inEncounter) return;
+		impersonating = true;
+		error = null;
+		try {
+			const response = await fetch(`/api/phone/${character.id}/impersonate`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ style })
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to impersonate';
+				return;
+			}
+			chatInput?.setInput(result.content);
+		} catch {
+			error = 'Failed to impersonate';
+		} finally {
+			impersonating = false;
+		}
+	}
+
+	function startEdit(message: Message) {
+		editingId = message.id;
+		editText = message.content;
+	}
+
+	async function saveEdit(message: Message) {
+		const content = editText.trim();
+		if (!content) return;
+		const response = await fetch(`/api/chat/messages/${message.id}/edit`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ content })
+		});
+		if (!response.ok) {
+			error = 'Failed to save edit';
+			return;
+		}
+		const result = await response.json();
+		messages = messages.map((m) => (m.id === message.id ? result.message : m));
+		editingId = null;
+		contactsChanged();
+	}
+
+	// This text and everything after it, as in an encounter. The clock stays.
+	async function remove(message: Message, index: number) {
+		const below = messages.length - index - 1;
+		if (!confirm(`Delete this text${below > 0 ? ` and ${below} after it` : ''}?`)) return;
+		const response = await fetch(`/api/chat/messages/${message.id}/delete`, { method: 'DELETE' });
+		if (!response.ok) {
+			error = 'Failed to delete';
+			return;
+		}
+		messages = messages.slice(0, index);
+		contactsChanged();
+	}
 
 	async function scrollToBottom() {
 		await tick();
@@ -55,7 +200,7 @@
 	scrollToBottom();
 
 	async function send(text: string) {
-		if (sending || data.inEncounter) return;
+		if (busy || data.inEncounter) return;
 		sending = true;
 		error = null;
 		// Shown at once; replaced by the server's thread when the reply is in
@@ -94,8 +239,7 @@
 			}
 			messages = result.messages;
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
-			// The sidebar's Phone view shows the latest text
-			window.dispatchEvent(new Event('contactsUpdated'));
+			contactsChanged();
 		} catch (err) {
 			console.error('Failed to send text:', err);
 			error = 'Failed to send';
@@ -107,8 +251,35 @@
 	}
 </script>
 
+<!-- Edit and delete beside a text, shown on hover (Cupid-AI's message tools) -->
+{#snippet tools(m: Message, index: number, theirs: boolean)}
+	<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity {theirs ? '' : 'order-first'}">
+		<button
+			onclick={() => startEdit(m)}
+			disabled={busy}
+			class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
+			title="Edit"
+		>
+			<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+			</svg>
+		</button>
+		<button
+			onclick={() => remove(m, index)}
+			disabled={busy}
+			class="p-1.5 text-[var(--text-muted)] hover:text-[var(--error)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
+			title="Delete this and everything after it"
+		>
+			<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+			</svg>
+		</button>
+	</div>
+{/snippet}
+
 <MainLayout user={data.user} currentPath="/phone/{character.id}">
 	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
+		<!-- Header, as in an encounter: back, who, the clock -->
 		<div class="flex items-center gap-10 flex-wrap px-6 py-4 border-b border-[var(--border-primary)]">
 			<div class="flex items-center gap-4 min-w-0">
 				<a
@@ -120,15 +291,6 @@
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
 					</svg>
 				</a>
-				{#if character.image}
-					<img src={character.image} alt={character.name} class="w-11 h-11 rounded-full object-cover flex-shrink-0" />
-				{:else}
-					<div
-						class="w-11 h-11 rounded-full flex-shrink-0 flex items-center justify-center bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] font-semibold"
-					>
-						{character.name.charAt(0).toUpperCase()}
-					</div>
-				{/if}
 				<div class="min-w-0">
 					<h1 class="text-2xl font-bold text-[var(--text-primary)] leading-tight truncate">{character.name}</h1>
 					<p class="text-sm text-[var(--text-muted)]">{sending ? 'typing…' : 'Texting'}</p>
@@ -149,67 +311,185 @@
 			</div>
 		</div>
 
-		{#if data.inEncounter}
+		<!-- Portrait panel | the thread -->
+		<div class="flex-1 min-h-0 flex gap-4 p-4">
 			<div
-				class="mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-sm"
+				class="relative hidden lg:block overflow-hidden rounded-2xl shadow-2xl flex-shrink-0 border border-[var(--border-primary)] group transition-all duration-300 {portraitHidden
+					? 'lg:hidden'
+					: 'w-[320px]'}"
 			>
-				You're talking to someone in person. Finish that conversation before you text.
-			</div>
-		{/if}
-
-		{#if error}
-			<div
-				class="mx-6 mt-4 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--bg-secondary)] text-[var(--error)] text-sm"
-			>
-				{error}
-			</div>
-		{/if}
-
-		<div bind:this={scroller} use:stickToBottom class="flex-1 min-h-0 overflow-y-auto">
-			<div class="max-w-3xl mx-auto px-6 py-6 flex flex-col gap-1.5">
-				{#if rows.length === 0}
-					<p class="text-center text-sm text-[var(--text-muted)] py-16">
-						No texts yet. Say hi to {character.name}.
-					</p>
+				{#if character.image}
+					<img src={character.image} alt={character.name} class="absolute inset-0 w-full h-full object-cover object-center" />
+				{:else}
+					<div class="absolute inset-0 bg-[var(--bg-tertiary)] flex items-center justify-center text-6xl font-bold text-[var(--text-muted)]">
+						{character.name.charAt(0).toUpperCase()}
+					</div>
 				{/if}
-				{#each rows as row (row.key)}
-					{#if row.kind === 'time'}
-						<p class="text-center text-xs text-[var(--text-muted)] mt-4 mb-1">
-							{weekdayLabel(row.at.day)},
-							<span class="tabular-nums {PHASE_TEXT[phaseAt(row.at.hour).id]}">{timeLabel(row.at.hour, row.at.minute)}</span>
-						</p>
-					{:else}
-						<div class="flex {row.mine ? 'justify-end' : 'justify-start'}">
-							<p
-								class="max-w-[75%] px-4 py-2 rounded-2xl whitespace-pre-wrap break-words {row.mine
-									? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-br-md'
-									: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-bl-md'}"
-							>
-								{row.text}
+				<div class="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-black/50 via-black/20 to-transparent"></div>
+				<button
+					onclick={togglePortrait}
+					class="absolute top-4 right-4 p-2 bg-black/40 hover:bg-black/60 backdrop-blur-sm rounded-lg shadow-lg text-white opacity-0 group-hover:opacity-100 transition-all"
+					title="Hide picture"
+				>
+					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+					</svg>
+				</button>
+				<!-- Name over a blurred fade at the bottom -->
+				<div class="absolute bottom-0 left-0 right-0 h-32">
+					<div
+						class="absolute inset-0 backdrop-blur-sm"
+						style="mask-image: linear-gradient(to top, black 0%, rgba(0,0,0,0.5) 40%, transparent 100%); -webkit-mask-image: linear-gradient(to top, black 0%, rgba(0,0,0,0.5) 40%, transparent 100%);"
+					></div>
+					<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+					<h2 class="absolute bottom-5 left-5 right-5 text-xl font-bold text-white drop-shadow-lg truncate">{character.name}</h2>
+				</div>
+			</div>
+			{#if portraitHidden}
+				<button
+					onclick={togglePortrait}
+					class="hidden lg:flex w-12 flex-shrink-0 items-center justify-center bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl shadow-lg text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] transition-all"
+					title="Show picture"
+				>
+					<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+					</svg>
+				</button>
+			{/if}
+
+			<div class="flex-1 min-w-0 flex flex-col">
+				{#if data.inEncounter}
+					<div class="mx-2 mb-2 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-sm">
+						You're talking to someone in person. Finish that conversation before you text.
+					</div>
+				{/if}
+
+				<div bind:this={scroller} use:stickToBottom class="flex-1 min-h-0 overflow-y-auto">
+					<div class="px-2 py-2 flex flex-col gap-3">
+						{#if rows.length === 0}
+							<p class="text-center text-sm text-[var(--text-muted)] py-16">
+								No texts yet. Say hi to {character.name}.
 							</p>
-						</div>
-					{/if}
-				{/each}
-				{#if sending}
-					<div class="flex justify-start">
-						<p
-							class="px-4 py-2 rounded-2xl rounded-bl-md bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-muted)]"
-						>
-							…
-						</p>
+						{/if}
+						{#each rows as row (row.key)}
+							{#if row.kind === 'time'}
+								<p class="text-center text-xs text-[var(--text-muted)] mt-3">
+									{weekdayLabel(row.at.day)},
+									<span class="tabular-nums {PHASE_TEXT[phaseAt(row.at.hour).id]}">{timeLabel(row.at.hour, row.at.minute)}</span>
+								</p>
+							{:else}
+								{@const m = row.message}
+								{@const swipes = getSwipes(m)}
+								{@const isLast = row.index === messages.length - 1}
+								<div class="group flex items-end gap-2 {row.mine ? 'justify-end' : 'justify-start'}">
+									{#if row.mine && m.id > 0 && editingId !== m.id}
+										{@render tools(m, row.index, false)}
+									{/if}
+
+									{#if editingId === m.id}
+										<div class="w-full max-w-[70%] flex flex-col gap-2">
+											<!-- svelte-ignore a11y_autofocus -->
+											<textarea
+												bind:value={editText}
+												autofocus
+												rows={Math.max(2, editText.split('\n').length)}
+												onkeydown={(e) => {
+													if (e.key === 'Escape') editingId = null;
+												}}
+												class="w-full px-4 py-3 rounded-2xl bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] resize-y leading-relaxed"
+											></textarea>
+											<p class="text-xs text-[var(--text-muted)]">Each line is its own text.</p>
+											<div class="flex gap-2 {row.mine ? 'justify-end' : ''}">
+												<button
+													onclick={() => (editingId = null)}
+													class="px-4 py-1.5 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] transition"
+												>
+													Cancel
+												</button>
+												<button
+													onclick={() => saveEdit(m)}
+													disabled={!editText.trim()}
+													class="px-4 py-1.5 rounded-lg text-sm font-medium bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] hover:opacity-90 disabled:opacity-40 transition"
+												>
+													Save
+												</button>
+											</div>
+										</div>
+									{:else}
+										<div class="max-w-[70%] flex flex-col gap-1.5 {row.mine ? 'items-end' : 'items-start'}">
+											{#each row.lines as line, i (i)}
+												<div
+													class="rounded-2xl px-5 py-3 shadow-lg {row.mine
+														? 'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)]'
+														: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]'} {regenerating && isLast && !row.mine ? 'opacity-50' : ''}"
+												>
+													<p class="whitespace-pre-wrap break-words leading-relaxed">{line}</p>
+													<!-- The time goes on a text's last bubble, as Cupid-AI's does -->
+													{#if i === row.lines.length - 1 && row.at}
+														<p class="text-xs mt-2 tabular-nums {row.mine ? 'text-[var(--on-accent)]/60' : 'text-[var(--text-muted)]'}">
+															{timeLabel(row.at.hour, row.at.minute)}
+														</p>
+													{/if}
+												</div>
+											{/each}
+										</div>
+									{/if}
+
+									{#if !row.mine && m.id > 0 && editingId !== m.id}
+										<div class="flex flex-col items-start gap-1">
+											{#if isLast && canReroll}
+												<!-- Versions of their last reply; past the newest writes another -->
+												<div class="flex items-center gap-0.5 {swipes.length > 1 ? '' : 'opacity-0 group-hover:opacity-100'} transition-opacity">
+													{#if swipes.length > 1}
+														<button
+															onclick={() => swipe(m, 'left')}
+															disabled={busy}
+															class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
+															title="Previous version"
+														>
+															<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+														</button>
+														<span class="text-xs text-[var(--text-muted)] tabular-nums min-w-[2rem] text-center">{(m.currentSwipe ?? 0) + 1}/{swipes.length}</span>
+													{/if}
+													<button
+														onclick={() => swipe(m, 'right')}
+														disabled={busy}
+														class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
+														title={(m.currentSwipe ?? 0) + 1 < swipes.length ? 'Next version' : 'Write another version'}
+													>
+														<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+													</button>
+												</div>
+											{/if}
+											{@render tools(m, row.index, true)}
+										</div>
+									{/if}
+								</div>
+							{/if}
+						{/each}
+						{#if sending || regenerating}
+							<p class="text-sm text-[var(--text-muted)] italic px-1">{character.name} is typing...</p>
+						{/if}
+					</div>
+				</div>
+
+				{#if error}
+					<div class="mx-2 mt-2 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--bg-secondary)] text-[var(--error)] text-sm">
+						{error}
 					</div>
 				{/if}
 			</div>
 		</div>
 
-		<div class="max-w-3xl w-full mx-auto">
-			<ChatInput
-				disabled={sending || data.inEncounter}
-				hasAssistantMessages={false}
-				impersonating={false}
-				generatingImage={false}
-				onSend={send}
-			/>
-		</div>
+		<ChatInput
+			bind:this={chatInput}
+			disabled={busy || data.inEncounter}
+			hasAssistantMessages={canReroll}
+			{impersonating}
+			generatingImage={false}
+			onSend={send}
+			onRegenerate={regenerate}
+			onImpersonate={impersonate}
+		/>
 	</div>
 </MainLayout>

@@ -34,7 +34,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		character: {
 			id: thread.character.id,
 			name: thread.character.name,
-			image: thread.character.thumbnailData || thread.character.imageData
+			// Full size: the banner and portrait panel are large (a thumbnail blurs)
+			image: thread.character.imageData || thread.character.thumbnailData
 		},
 		game: { day: thread.game.day, hour: thread.game.hour, minute: thread.game.minute },
 		// You can't text while you're talking to someone in person
