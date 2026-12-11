@@ -71,6 +71,7 @@ TIME AWARENESS:
 - Medium gaps (3-12 hours): acknowledge the time, ask what's up
 - Long gaps (12-24 hours): a new day, say so ("morning", "how was work")
 - Very long gaps (days): essentially a fresh start, lots has happened since
+- "[EARLIER TEXTS, SUMMARISED - …]" stands in for older texts in this thread, too many to show: what was said, in short. It all happened, in that order
 - "[IN PERSON - …]" is a time you and {{user}} met face to face, with what happened. It really happened, at that point in the thread: texts after it can bring it up, the way people text about the time they just spent together
 
 Situation: {{scenario}}

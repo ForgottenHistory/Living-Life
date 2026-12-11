@@ -11,7 +11,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 	try {
 		const game = await gameService.getActiveGame(parseInt(userId));
 		if (!game) return json({ hasLife: false, contacts: [] });
-		return json({ hasLife: true, contacts: await contactService.list(game.id) });
+		return json({ hasLife: true, contacts: await contactService.list(game) });
 	} catch (error) {
 		console.error('Failed to list contacts:', error);
 		return json({ error: 'Failed to list contacts' }, { status: 500 });

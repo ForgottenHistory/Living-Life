@@ -546,7 +546,10 @@ mutual (giving yours or getting theirs both count).
 - **Each text you send takes `TEXT_MINUTES` (1)** through `spendTime` (needs
   move; like encounter chat you don't pass out mid-thread); the reply is
   written at the new time. **Not during a live encounter** (409). A pending,
-  unengaged encounter is left alone. An empty send (Generate) has them text
+  unengaged encounter is left alone. **Not to someone who's right here**:
+  your encounter (engaged or not) can't be texted (`assertCanText`, 409);
+  their thread redirects to the scene (or the city if not engaged) and their
+  sidebar row (`ContactListItem.nearby`) is unlinked, "Here with you". An empty send (Generate) has them text
   again, for the same minute.
 - **Prompt:** `data/prompts/text_system.txt`, Cupid-AI's texting system
   prompt nearly whole (before-responding checklist, structure, be real, be
@@ -568,7 +571,19 @@ mutual (giving yours or getting theirs both count).
   lines (`textTimeLines.ts`, shared with the reply prompt). `getMemories`
   merges both kinds newest-first (`Memory.kind`, `key`); text memories read
   "…, by text" and link to the thread from the city's Remembered list.
-  Encounters recall them under "Earlier:".
+  Encounters recall them under "Earlier:". **Engage summarises their thread's new
+  texts first** (`memoryService.summariseThread`, awaited, waiting out one
+  already in flight), since Engage moves no clock: texts sent just before
+  meeting would otherwise be missing. A failure goes into engage's
+  `problems`.
+- **Compaction** (Cupid-AI's, `textService.compact`, **prompt only**: no
+  text is deleted, unlike Cupid). Room = context window − max tokens − the
+  rest of the prompt (estimated). Once the thread passes
+  `COMPACT_THRESHOLD_PERCENT` (90) of it, its oldest `text_summaries`
+  stretches replace their texts as "[EARLIER TEXTS, SUMMARISED - from …]"
+  until under `COMPACT_TARGET_PERCENT` (70); the latest `KEEP_UNCOMPACTED`
+  (30) texts are never touched. Older texts not summarised yet are
+  summarised then (`summariseThreadUpTo`). Encounter chats aren't compacted.
 - **Time:** messages store the in-game time sent (`messages.sentDay/Hour/
   Minute`). The prompts get the thread as **one timeline**
   (`textTimeLines.buildTimeline`, Cupid-AI's TIME GAP markers in game time):

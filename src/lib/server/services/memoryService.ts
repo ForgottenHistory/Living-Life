@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, conversations, games, messages, textSummaries, users } from '../db/schema';
 import type { Conversation } from '../db/schema';
-import { and, desc, eq, gt, isNotNull, isNull, max } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, max } from 'drizzle-orm';
 import { stampLabel, withTimeLines } from './textTimeLines';
 import { contentLlmService } from './contentLlmService';
 import { llmSettingsService } from './llmSettingsService';
@@ -57,6 +57,8 @@ export function memoryHeading(m: Pick<Memory, 'day' | 'hour' | 'minute' | 'place
 class MemoryService {
 	/** Conversations being summarised right now, so overlapping triggers don't pay twice. */
 	private inFlight = new Set<number>();
+	/** Text threads being summarised right now, so a caller that needs the result can wait. */
+	private threadsInFlight = new Map<number, Promise<boolean>>();
 
 	/**
 	 * Summarise every ended, unsummarised encounter in this life. Fire and forget:
@@ -104,15 +106,12 @@ class MemoryService {
 		let written = 0;
 
 		for (const thread of threads) {
-			if (this.inFlight.has(thread.id)) continue;
-			this.inFlight.add(thread.id);
+			if (this.threadsInFlight.has(thread.id)) continue;
 			try {
-				if (await this.summariseNewTexts(thread, userId, userInfo.name)) written++;
+				if (await this.summariseThreadOnce(thread, userId, userInfo.name)) written++;
 			} catch (error) {
 				// Stays unsummarised and is retried next time
 				console.error(`Failed to summarise texts in thread ${thread.id}:`, error);
-			} finally {
-				this.inFlight.delete(thread.id);
 			}
 		}
 
@@ -182,10 +181,58 @@ class MemoryService {
 	}
 
 	/**
-	 * The texts in a thread since its last summary, as one more summary. Only
-	 * once there's a back-and-forth: a text they haven't answered waits.
+	 * Remember your texts with them before you meet: their thread's new texts,
+	 * summarised now (and awaited, as is a summary already being written), so
+	 * an encounter recalls them. Otherwise a thread is summarised only after a
+	 * clock-moving action, which Engage isn't. Throws if the summary fails.
 	 */
-	private async summariseNewTexts(thread: Conversation, userId: number, userName: string): Promise<boolean> {
+	async summariseThread(gameId: number, characterId: number, userId: number, userName: string): Promise<void> {
+		const [thread] = await db
+			.select()
+			.from(conversations)
+			.where(
+				and(
+					eq(conversations.gameId, gameId),
+					eq(conversations.characterId, characterId),
+					eq(conversations.isTextThread, true)
+				)
+			)
+			.limit(1);
+		if (!thread) return;
+		// One already under way may not cover the newest texts: wait, then go again
+		await this.threadsInFlight.get(thread.id)?.catch(() => false);
+		await this.summariseThreadOnce(thread, userId, userName);
+	}
+
+	/**
+	 * Summarise a thread's older texts, up to (and including) `upTo`: for
+	 * compacting a thread that's too long for the prompt before you've moved on.
+	 */
+	async summariseThreadUpTo(thread: Conversation, userId: number, userName: string, upTo: number): Promise<boolean> {
+		await this.threadsInFlight.get(thread.id)?.catch(() => false);
+		return this.summariseThreadOnce(thread, userId, userName, upTo);
+	}
+
+	/** summariseNewTexts, registered as in flight while it runs. */
+	private summariseThreadOnce(thread: Conversation, userId: number, userName: string, upTo?: number): Promise<boolean> {
+		const run = this.summariseNewTexts(thread, userId, userName, upTo).finally(() => {
+			if (this.threadsInFlight.get(thread.id) === run) this.threadsInFlight.delete(thread.id);
+		});
+		this.threadsInFlight.set(thread.id, run);
+		return run;
+	}
+
+	/**
+	 * The texts in a thread since its last summary (up to `upTo`, if given), as
+	 * one more summary. Only once there's a back-and-forth: a text they haven't
+	 * answered waits.
+	 */
+	private async summariseNewTexts(
+		thread: Conversation,
+		userId: number,
+		userName: string,
+		upTo?: number
+	): Promise<boolean> {
 		const [done] = await db
 			.select({ last: max(textSummaries.lastMessageId) })
 			.from(textSummaries)
@@ -193,7 +240,13 @@ class MemoryService {
 		const fresh = await db
 			.select()
 			.from(messages)
-			.where(and(eq(messages.conversationId, thread.id), gt(messages.id, done?.last ?? 0)))
+			.where(
+				and(
+					eq(messages.conversationId, thread.id),
+					gt(messages.id, done?.last ?? 0),
+					upTo !== undefined ? lte(messages.id, upTo) : undefined
+				)
+			)
 			.orderBy(messages.createdAt, messages.id);
 		const hasExchange = fresh.some((m) => m.role === 'user') && fresh.some((m) => m.role === 'assistant');
 		const first = fresh[0];

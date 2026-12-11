@@ -282,13 +282,17 @@
 					{:else}
 						<div class="space-y-2">
 							{#each filteredContacts as contact (contact.characterId)}
-								<a
-									href="/phone/{contact.characterId}"
+								<!-- Someone who's right here (your encounter) isn't texted: no link -->
+								<svelte:element
+									this={contact.nearby ? 'div' : 'a'}
+									href={contact.nearby ? undefined : `/phone/${contact.characterId}`}
+									title={contact.nearby ? `${contact.name} is right here. Talk to them in person.` : undefined}
 									aria-current={currentPath === `/phone/${contact.characterId}` ? 'page' : undefined}
-									class="group relative flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 hover:shadow-lg hover:scale-[1.02] {currentPath ===
-									`/phone/${contact.characterId}`
-										? 'border-[var(--accent-primary)]/60'
-										: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
+									class="group relative flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 {contact.nearby
+										? 'border-[var(--border-primary)] opacity-60'
+										: currentPath === `/phone/${contact.characterId}`
+											? 'border-[var(--accent-primary)]/60 hover:shadow-lg hover:scale-[1.02]'
+											: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50 hover:shadow-lg hover:scale-[1.02]'}"
 								>
 									<!-- Portrait in a ringed frame, as in Cupid-AI's sidebar -->
 									<div class="relative flex-shrink-0">
@@ -320,8 +324,10 @@
 												</span>
 											{/if}
 										</div>
-										<p class="text-xs truncate {contact.lastText ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
-											{#if contact.lastText}
+										<p class="text-xs truncate {contact.lastText && !contact.nearby ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
+											{#if contact.nearby}
+												Here with you
+											{:else if contact.lastText}
 												{contact.lastText.mine ? 'You: ' : ''}{contact.lastText.content.split('\n').filter(Boolean).at(-1)}
 											{:else}
 												Met at {contact.place}
@@ -329,14 +335,14 @@
 										</p>
 									</div>
 									<svg
-										class="w-5 h-5 flex-shrink-0 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-hover:translate-x-1 group-hover:text-[var(--text-primary)] transition-all"
+										class="w-5 h-5 flex-shrink-0 text-[var(--text-muted)] opacity-0 transition-all {contact.nearby ? '' : 'group-hover:opacity-100 group-hover:translate-x-1 group-hover:text-[var(--text-primary)]'}"
 										fill="none"
 										stroke="currentColor"
 										viewBox="0 0 24 24"
 									>
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
 									</svg>
-								</a>
+								</svelte:element>
 							{/each}
 						</div>
 					{/if}

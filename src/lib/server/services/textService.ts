@@ -1,10 +1,10 @@
 import { db } from '../db';
-import { characters, conversations, games, messages } from '../db/schema';
+import { characters, conversations, games, messages, textSummaries } from '../db/schema';
 import type { Character, Contact, Conversation, Game, Message } from '../db/schema';
-import { and, eq, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { contactService } from './contactService';
-import { memoryService } from './memoryService';
+import { estimateTokens, memoryService } from './memoryService';
 import { personaService } from './personaService';
 import { llmSettingsService } from './llmSettingsService';
 import { generateChatCompletion, generateImpersonation } from '../llm';
@@ -13,8 +13,22 @@ import { phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock'
 import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
 import { spendTime } from '$lib/game/needs';
+import { readPrompt } from '../prompts';
 
 const TEXT_PROMPT_KEY = 'text_system';
+
+/**
+ * Compaction, Cupid-AI's defaults: once the thread takes COMPACT_THRESHOLD_PERCENT
+ * of the room the prompt has for it, its oldest stretches are swapped for their
+ * summaries until it's under COMPACT_TARGET_PERCENT, never touching the latest
+ * KEEP_UNCOMPACTED texts. Unlike Cupid, nothing is deleted: it's the prompt only.
+ */
+const COMPACT_THRESHOLD_PERCENT = 90;
+const COMPACT_TARGET_PERCENT = 70;
+const KEEP_UNCOMPACTED = 30;
+
+/** What a text costs in the transcript: its words plus the sender's name. */
+const textCost = (m: Message) => estimateTokens(m.content) + 4;
 
 export interface TextThread {
 	conversation: Conversation;
@@ -37,6 +51,19 @@ class TextService {
 	 * Your thread with a contact in the active life, created the first time it's
 	 * opened. Null if there's no active life or they're not in your phone.
 	 */
+	/**
+	 * You don't text someone who's right here (your encounter, engaged or not),
+	 * and you don't text anyone while you're talking to someone in person.
+	 */
+	private assertCanText(game: Game, character: { id: number; name: string }): void {
+		if (game.encounterCharacterId === character.id) {
+			throw new GameActionError(`${character.name} is right here. Talk to them in person.`, 409);
+		}
+		if (game.encounterConversationId !== null) {
+			throw new GameActionError("You're talking to someone in person. Finish that first.", 409);
+		}
+	}
+
 	async open(userId: number, characterId: number): Promise<TextThread | null> {
 		const [game] = await db
 			.select()
@@ -107,10 +134,13 @@ class TextService {
 		thread: TextThread,
 		history: Message[],
 		userId: number,
-		userName: string,
+		userInfo: { name: string; description: string | null },
+		scenario: string,
 		until?: { day: number; hour: number; minute: number }
 	): Promise<Message[]> {
 		const { game, character, conversation } = thread;
+		const userName = userInfo.name;
+		history = await this.compact(thread, history, userId, userInfo, scenario);
 		// Not this thread's own summaries: the whole thread is already here
 		const memories = await memoryService.recallMemoriesFor(game.id, character.id, userId, conversation.id);
 		const limit = until ? (until.day * 24 + until.hour) * 60 + until.minute : null;
@@ -127,6 +157,93 @@ class TextService {
 	}
 
 	/**
+	 * The thread for the prompt, compacted if it's grown too long for it
+	 * (Cupid-AI's compaction, prompt only: the texts stay in the thread). The
+	 * room is the context window less the reply and the rest of the prompt.
+	 * Over the threshold, the oldest summarised stretches (text_summaries, the
+	 * same ones encounters recall) replace their texts until it's under the
+	 * target. Older texts not summarised yet are summarised first.
+	 */
+	private async compact(
+		thread: TextThread,
+		history: Message[],
+		userId: number,
+		userInfo: { name: string; description: string | null },
+		scenario: string
+	): Promise<Message[]> {
+		if (history.length <= KEEP_UNCOMPACTED) return history;
+		const { character, conversation } = thread;
+		const settings = await llmSettingsService.getUserSettings(userId);
+		let card: Record<string, unknown> = {};
+		try {
+			const parsed = JSON.parse(character.cardData);
+			card = parsed.data ?? parsed;
+		} catch {
+			// The reply would fail on it anyway; count what's left
+		}
+		const fixed = estimateTokens(
+			[
+				await readPrompt(TEXT_PROMPT_KEY),
+				character.description || card.description,
+				card.personality,
+				card.mes_example,
+				userInfo.description,
+				scenario
+			]
+				.filter((part) => typeof part === 'string')
+				.join('\n')
+		);
+		const room = settings.contextWindow - settings.maxTokens - fixed;
+		const threshold = (room * COMPACT_THRESHOLD_PERCENT) / 100;
+		const target = (room * COMPACT_TARGET_PERCENT) / 100;
+		let total = history.reduce((sum, m) => sum + textCost(m), 0);
+		if (total < threshold) return history;
+
+		// The latest texts are never compacted
+		const keepFrom = history[history.length - KEEP_UNCOMPACTED].id;
+		const summaries = () =>
+			db
+				.select()
+				.from(textSummaries)
+				.where(eq(textSummaries.conversationId, conversation.id))
+				.orderBy(asc(textSummaries.lastMessageId));
+		let stretches = await summaries();
+		const summarisedTo = stretches.at(-1)?.lastMessageId ?? 0;
+		const older = history.filter((m) => m.id > summarisedTo && m.id < keepFrom);
+		if (older.length > 0) {
+			try {
+				await memoryService.summariseThreadUpTo(conversation, userId, userInfo.name, older[older.length - 1].id);
+				stretches = await summaries();
+			} catch (error) {
+				// Compacts what's already summarised
+				console.error(`Failed to summarise older texts in thread ${conversation.id}:`, error);
+			}
+		}
+
+		let out = history;
+		let from = 0;
+		for (const [i, stretch] of stretches.entries()) {
+			if (total < target || stretch.lastMessageId >= keepFrom) break;
+			const covered = out.filter((m) => m.id > from && m.id <= stretch.lastMessageId);
+			from = stretch.lastMessageId;
+			if (covered.length === 0) continue;
+			// Dated by its last text, so the time markers after it measure from there
+			const end = covered[covered.length - 1];
+			const summary: Message = {
+				...end,
+				id: -1_000_000 - i,
+				role: 'system',
+				content: `[EARLIER TEXTS, SUMMARISED - from ${stampLabel(stretch)}]\n${stretch.summary}`
+			};
+			const at = out.indexOf(covered[0]);
+			const gone = new Set(covered.map((m) => m.id));
+			out = [...out.slice(0, at), summary, ...out.slice(at).filter((m) => !gone.has(m.id))];
+			total += textCost(summary) - covered.reduce((sum, m) => sum + textCost(m), 0);
+		}
+		return out;
+	}
+
+	/**
 	 * Send a text. Takes TEXT_MINUTES (needs move, but as in encounter chat you
 	 * don't pass out mid-thread), then they answer at the new time.
 	 */
@@ -135,9 +252,7 @@ class TextService {
 		if (!thread) return null;
 		const { conversation, game, character } = thread;
 
-		if (game.encounterConversationId !== null) {
-			throw new GameActionError("You're talking to someone in person. Finish that first.", 409);
-		}
+		this.assertCanText(game, character);
 
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const userInfo = await personaService.getActiveUserInfo(userId);
@@ -178,7 +293,7 @@ class TextService {
 
 		const scenario = await this.buildScenario(thread, updatedGame, userId, userInfo.name);
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
-		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo.name);
+		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo, scenario);
 
 		let reply: { content: string; reasoning: string | null };
 		try {
@@ -206,13 +321,11 @@ class TextService {
 		const thread = await this.open(userId, characterId);
 		if (!thread) return null;
 		const { conversation, game, character } = thread;
-		if (game.encounterConversationId !== null) {
-			throw new GameActionError("You're talking to someone in person. Finish that first.", 409);
-		}
+		this.assertCanText(game, character);
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const userInfo = await personaService.getActiveUserInfo(userId);
 		const scenario = await this.buildScenario(thread, game, userId, userInfo.name);
-		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo.name);
+		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo, scenario);
 		const content = await generateImpersonation(history, character, settings, style, scenario, '', true);
 		return content.trim();
 	}
@@ -293,9 +406,7 @@ class TextService {
 		const thread = await this.open(userId, characterId);
 		if (!thread) return null;
 		const { conversation, game, character } = thread;
-		if (game.encounterConversationId !== null) {
-			throw new GameActionError("You're talking to someone in person. Finish that first.", 409);
-		}
+		this.assertCanText(game, character);
 
 		const all = await this.getMessages(conversation.id);
 		const reply = this.lastReply(all);
@@ -312,7 +423,7 @@ class TextService {
 				? { ...game, day: first.sentDay, hour: first.sentHour, minute: first.sentMinute }
 				: game;
 		const scenario = await this.buildScenario(thread, at, userId, userInfo.name);
-		const history = await this.promptHistory(thread, all.slice(0, all.length - reply.length), userId, userInfo.name, at);
+		const history = await this.promptHistory(thread, all.slice(0, all.length - reply.length), userId, userInfo, scenario, at);
 
 		let generated: { content: string; reasoning: string | null };
 		try {

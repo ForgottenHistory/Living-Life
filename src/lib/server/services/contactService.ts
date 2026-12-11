@@ -28,6 +28,8 @@ export interface ContactListItem {
 	minute: number;
 	/** Null until you've texted. */
 	lastText: LastText | null;
+	/** They're your encounter right now: right here, so no texting them. */
+	nearby: boolean;
 }
 
 /**
@@ -59,7 +61,8 @@ class ContactService {
 	 * Everyone in your phone in this life, as a messaging app lists them: the
 	 * latest texts first, then those you haven't texted, by name.
 	 */
-	async list(gameId: number): Promise<ContactListItem[]> {
+	async list(game: Pick<Game, 'id' | 'encounterCharacterId'>): Promise<ContactListItem[]> {
+		const gameId = game.id;
 		const rows = await db
 			.select({
 				characterId: contacts.characterId,
@@ -84,6 +87,7 @@ class ContactService {
 					...row,
 					image: thumbnail || image,
 					place: getLocation(locationId).name,
+					nearby: game.encounterCharacterId === row.characterId,
 					lastText: last && {
 						content: last.content,
 						mine: last.role === 'user',

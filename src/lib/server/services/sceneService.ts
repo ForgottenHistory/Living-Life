@@ -231,6 +231,18 @@ class SceneService {
 		}
 
 		const userInfo = await personaService.getActiveUserInfo(userId);
+
+		// Your latest texts with them, remembered before you meet: a thread is
+		// otherwise summarised only after a clock-moving action, and Engage isn't
+		// one. Without this, what you just texted wouldn't be in their "Earlier:".
+		let textsForgotten = false;
+		try {
+			await memoryService.summariseThread(game.id, character.id, userId, userInfo.name);
+		} catch (error) {
+			console.error(`Failed to summarise texts with ${character.name} before engaging:`, error);
+			textsForgotten = true;
+		}
+
 		const scenario = await this.buildScenario(game, userId, userInfo.name, character);
 
 		const [conversation] = await db
@@ -259,6 +271,7 @@ class SceneService {
 		// What failed on the way in (intro, opener), for the scene page to say once:
 		// a missing opener otherwise just looks like they're taking their time.
 		const problems: string[] = [];
+		if (textsForgotten) problems.push(`Your latest texts with ${character.name} couldn't be summarised, so they won't remember them here`);
 		const reason = (error: unknown) => (error instanceof Error ? error.message : 'unknown error');
 
 		// The narrator sets the scene. If you spotted them, you speak first; if they

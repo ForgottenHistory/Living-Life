@@ -29,6 +29,14 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		throw error(404, 'Not in your phone');
 	}
 
+	// They're right here (your encounter): talk to them, don't text them
+	if (thread.game.encounterCharacterId === characterId) {
+		throw redirect(
+			303,
+			thread.game.encounterConversationId !== null ? `/scene/${thread.game.encounterConversationId}` : '/city'
+		);
+	}
+
 	// What they remember of meeting you in person (the right-hand panel): the
 	// same summaries the city lists and they recall. Not this thread's own,
 	// which is on the page already. Newest first.
