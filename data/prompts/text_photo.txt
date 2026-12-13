@@ -1,0 +1,2 @@
+[PHOTO: {{photo}}]
+{{char}} has just taken this photo and is sending it to {{user}} with this reply. Write the text that goes with it: usually a short caption or comment, in {{char}}'s own voice. Don't describe the photo in detail; {{user}} can see it.

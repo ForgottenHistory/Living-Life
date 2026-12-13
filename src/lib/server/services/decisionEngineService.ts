@@ -1,139 +1,89 @@
 import { readPrompt } from '../prompts';
+import { processConditionals } from '../llm';
 import { decisionEngineSettingsService } from './decisionEngineSettingsService';
 import { callLlm } from './llmCallService';
 
+const TEXT_DECISION_PROMPT_KEY = 'text_decision';
 
-export interface DecisionResult {
-	send_image: boolean;
-	reason: string;
+/** What the Decision LLM chose for a text reply. */
+export interface TextDecision {
+	sendImage: boolean;
+	reason: string | null;
 }
 
+/**
+ * Cupid-AI's decision engine, for the phone: before a character texts back,
+ * the Decision LLM reads the thread and decides what goes with the reply
+ * (`text_decision.txt`, plain `Key: value` lines, parsed by their prefix as
+ * Cupid's `parseDecisionResponse` does). It never writes the reply itself.
+ *
+ * For now it only decides whether a photo goes with it.
+ */
 class DecisionEngineService {
 	/**
-	 * Load decision prompt from file (always reads fresh from disk)
+	 * Throws when the call fails, so the caller can say so (Cupid fell back to
+	 * "no" silently).
 	 */
-	async loadPrompt(): Promise<string> {
-		try {
-			const content = await readPrompt('decision_system');
-			return content.trim();
-		} catch (error) {
-			console.error('Failed to load decision prompt, using default:', error);
-			return 'Analyze the conversation and decide if an image should be sent. Respond with send_image: true/false';
-		}
-	}
-
-	/**
-	 * Analyze conversation and make a decision about sending an image
-	 */
-	async analyzeForImageDecision({
+	async decideText({
 		userId,
-		conversationContext,
-		lastImageTimestamp
+		characterName,
+		userName,
+		description,
+		scenario,
+		transcript,
+		recentPhotos
 	}: {
 		userId: number;
-		conversationContext: string;
-		lastImageTimestamp?: Date | null;
-	}): Promise<DecisionResult> {
-		try {
-			console.log('🧠 Decision Engine analyzing conversation...');
+		characterName: string;
+		userName: string;
+		description: string;
+		scenario: string;
+		transcript: string;
+		/** A note that photos went out lately, or '' */
+		recentPhotos: string;
+	}): Promise<TextDecision> {
+		const settings = await decisionEngineSettingsService.getUserSettings(userId);
+		// Cards use {{char}} / {{user}} in their own text too
+		const fill = (text: string) =>
+			text.replace(/\{\{char\}\}/gi, () => characterName).replace(/\{\{user\}\}/gi, () => userName);
+		// Values go in through functions, so `$&` in what people wrote stays literal
+		const prompt = processConditionals(await readPrompt(TEXT_DECISION_PROMPT_KEY), { recent_photos: recentPhotos })
+			.replace(/\{\{char\}\}/g, () => characterName)
+			.replace(/\{\{user\}\}/g, () => userName)
+			.replace(/\{\{description\}\}/g, () => fill(description))
+			.replace(/\{\{scenario\}\}/g, () => scenario)
+			.replace(/\{\{recent_photos\}\}/g, () => recentPhotos)
+			.replace(/\{\{history\}\}/g, () => transcript)
+			.replace(/\n{3,}/g, '\n\n')
+			.trim();
 
-			// Get user's Decision LLM settings
-			const settings = await decisionEngineSettingsService.getUserSettings(userId);
-			console.log(`🧠 Using Decision LLM settings:`, {
-				provider: settings.provider,
-				model: settings.model,
-				temperature: settings.temperature
-			});
-
-			// Load prompt
-			const systemPrompt = await this.loadPrompt();
-
-			// Build context with timing info
-			let contextInfo = '';
-			if (lastImageTimestamp) {
-				const timeSinceLastImage = Date.now() - lastImageTimestamp.getTime();
-				const minutesSinceLastImage = Math.floor(timeSinceLastImage / 60000);
-				contextInfo = `\n\nTime since last image: ${minutesSinceLastImage} minutes`;
-			} else {
-				contextInfo = '\n\nNo images have been sent in this conversation yet.';
-			}
-
-			const userPrompt = `Recent conversation:
-${conversationContext}
-${contextInfo}
-
-Analyze and respond with your decision:`;
-
-			// Call LLM
-			const response = await this.callDecisionLLM({
-				messages: [
-					{ role: 'system', content: systemPrompt },
-					{ role: 'user', content: userPrompt }
-				],
-				settings
-			});
-
-			// Parse response
-			const result = this.parseDecisionResponse(response);
-			console.log('🧠 Decision result:', result);
-
-			return result;
-		} catch (error: any) {
-			console.error('❌ Decision Engine failed:', error.message);
-			return {
-				send_image: false,
-				reason: 'Decision engine error'
-			};
-		}
-	}
-
-	/**
-	 * Call Decision LLM with specific settings
-	 */
-	private async callDecisionLLM({
-		messages,
-		settings
-	}: {
-		messages: { role: string; content: string }[];
-		settings: any;
-	}): Promise<string> {
 		const result = await callLlm({
-			messages,
+			messages: [{ role: 'user', content: prompt }],
 			settings,
 			logType: 'decision',
-			logCharacterName: 'Decision LLM',
-			timeout: 30000
+			logCharacterName: characterName,
+			logUserName: userName
 		});
-		return result.content;
+		const decision = parseTextDecision(result.content);
+		console.log(`🧠 Decision for ${characterName}:`, decision);
+		return decision;
 	}
+}
 
-	/**
-	 * Parse key-value response from LLM
-	 */
-	private parseDecisionResponse(response: string): DecisionResult {
-		const result: DecisionResult = {
-			send_image: false,
-			reason: ''
-		};
-
-		// Parse key: value pairs
-		const lines = response.split('\n');
-		for (const line of lines) {
-			const match = line.match(/^(\w+):\s*(.+)$/i);
-			if (match) {
-				const [, key, value] = match;
-				const keyLower = key.toLowerCase();
-
-				if (keyLower === 'send_image') {
-					result.send_image = value.toLowerCase().trim() === 'true';
-				} else if (keyLower === 'reason') {
-					result.reason = value.trim();
-				}
-			}
-		}
-
-		return result;
+/** Cupid's parser: each line by its label; anything missing stays "no". */
+export function parseTextDecision(content: string): TextDecision {
+	const decision: TextDecision = { sendImage: false, reason: null };
+	for (const raw of content.split('\n')) {
+		// Models sometimes bold or bullet the labels
+		const line = raw.replace(/[*_`]/g, '').replace(/^\s*[-•]\s*/, '').trim();
+		const value = (label: string) =>
+			line.toLowerCase().startsWith(label.toLowerCase()) ? line.slice(label.length).trim() : null;
+		const image = value('Send Image:');
+		if (image !== null) decision.sendImage = image.toLowerCase().startsWith('yes');
+		const reason = value('Reason:');
+		if (reason) decision.reason = reason;
 	}
+	return decision;
 }
 
 export const decisionEngineService = new DecisionEngineService();

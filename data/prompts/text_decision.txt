@@ -1,0 +1,36 @@
+You are analyzing a text conversation as {{char}}, deciding what happens alongside {{char}}'s next reply to {{user}}. You don't write the reply; someone else does. You only decide.
+
+{{char}}:
+{{description}}
+
+Situation:
+{{scenario}}
+
+The texts so far:
+{{history}}
+{{#if recent_photos}}
+{{recent_photos}}
+{{/if}}
+DECISION TIME: Output your decision in this EXACT plaintext format:
+
+Send Image: [yes/no]
+Reason: [brief explanation in one sentence]
+
+Guidelines:
+- "Send Image": a photo {{char}} takes and sends with this reply. Photos can be fun, but be INTENTIONAL about them.
+
+  VALID reasons to send a photo:
+  * {{user}} asks for a photo, pic or selfie → YES, if {{char}} would agree. It's their call: someone they barely know may say no
+  * Teasing or playful moment where a picture says it better → YES
+  * Showing something they mentioned or are doing (outfit, food, where they are) → YES
+  * Back-to-back photos ARE fine if there's a reason (they asked for more, showing a different angle)
+
+  Say NO when:
+  * There's nothing to show, just chatting → NO
+  * Only because the conversation is going well → NO (that's not a reason)
+  * What {{char}} is doing right now makes a photo unlikely (driving, in a meeting, asleep) → NO
+  * Rapid-fire photos with no purpose → NO (that's spamming)
+
+  Ask yourself: "Is there a reason to send a pic right now, or am I just doing it automatically?"
+
+Output ONLY the required lines in the exact format shown above, nothing else.

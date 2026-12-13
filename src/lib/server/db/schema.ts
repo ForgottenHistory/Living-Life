@@ -21,6 +21,7 @@ export const users = sqliteTable('users', {
 	autoWorldStateEnabled: integer('auto_world_state_enabled', { mode: 'boolean' }).notNull().default(false), // Refresh the World panel by itself every few messages
 	autoWorldStateMinMessages: integer('auto_world_state_min_messages').notNull().default(5), // Fewest messages between automatic refreshes
 	autoWorldStateMaxMessages: integer('auto_world_state_max_messages').notNull().default(12), // Most messages between automatic refreshes
+	textImageCooldown: integer('text_image_cooldown').notNull().default(3), // Fewest replies between photos in a text thread (0 = none), Cupid-AI's image cooldown
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

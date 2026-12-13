@@ -5,6 +5,7 @@
 	import { getContactsCache, setContactsCache, type ContactList } from '$lib/stores/contacts';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
+	import { parseSdImage } from '$lib/sdImage';
 
 	interface Props {
 		// getUserById strips the hash before anything reaches the client
@@ -328,7 +329,7 @@
 											{#if contact.nearby}
 												Here with you
 											{:else if contact.lastText}
-												{contact.lastText.mine ? 'You: ' : ''}{contact.lastText.content.split('\n').filter(Boolean).at(-1)}
+												{contact.lastText.mine ? 'You: ' : ''}{parseSdImage(contact.lastText.content) ? 'Photo' : contact.lastText.content.split('\n').filter(Boolean).at(-1)}
 											{:else}
 												Met at {contact.place}
 											{/if}

@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, conversations, games, messages, textSummaries } from '../db/schema';
+import { characters, conversations, games, messages, textSummaries, users } from '../db/schema';
 import type { Character, Contact, Conversation, Game, Message } from '../db/schema';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
@@ -14,6 +14,17 @@ import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './text
 import { getLocation } from '$lib/game/city';
 import { spendTime } from '$lib/game/needs';
 import { readPrompt } from '../prompts';
+import { decisionEngineService } from './decisionEngineService';
+import { imageTagGenerationService } from './imageTagGenerationService';
+import { sdService } from './sdService';
+import { sdSettingsService } from './sdSettingsService';
+import { parseSdImage, sdImageContent } from '$lib/sdImage';
+import fs from 'fs/promises';
+import path from 'path';
+
+const IMAGES_DIR = 'data/images';
+/** Replies looked back over for "photos lately" (Cupid's last 5 assistant messages) */
+const RECENT_REPLIES = 5;
 
 const TEXT_PROMPT_KEY = 'text_system';
 
@@ -29,6 +40,13 @@ const KEEP_UNCOMPACTED = 30;
 
 /** What a text costs in the transcript: its words plus the sender's name. */
 const textCost = (m: Message) => estimateTokens(m.content) + 4;
+
+/** A photo to go with a reply, or why there isn't one when something failed. */
+interface PhotoOutcome {
+	/** The image row's content (`[SD_IMAGE]…`) and what's in the picture */
+	photo?: { content: string; inPicture: string };
+	problem?: string;
+}
 
 export interface TextThread {
 	conversation: Conversation;
@@ -247,7 +265,11 @@ class TextService {
 	 * Send a text. Takes TEXT_MINUTES (needs move, but as in encounter chat you
 	 * don't pass out mid-thread), then they answer at the new time.
 	 */
-	async send(userId: number, characterId: number, text: string): Promise<{ messages: Message[]; game: Game } | null> {
+	async send(
+		userId: number,
+		characterId: number,
+		text: string
+	): Promise<{ messages: Message[]; game: Game; problems: string[] } | null> {
 		const thread = await this.open(userId, characterId);
 		if (!thread) return null;
 		const { conversation, game, character } = thread;
@@ -293,24 +315,161 @@ class TextService {
 
 		const scenario = await this.buildScenario(thread, updatedGame, userId, userInfo.name);
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
-		const history = await this.promptHistory(thread, await this.getMessages(conversation.id), userId, userInfo, scenario);
+		const raw = await this.getMessages(conversation.id);
+		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
+		const outcome = await this.decidePhoto(thread, raw, history, scenario, userId, userInfo.name);
 
 		let reply: { content: string; reasoning: string | null };
 		try {
-			reply = await generateChatCompletion(history, character, settings, 'text', scenario, TEXT_PROMPT_KEY);
+			reply = await generateChatCompletion(
+				history,
+				character,
+				settings,
+				'text',
+				await this.replyScenario(scenario, outcome, character.name, userInfo.name),
+				TEXT_PROMPT_KEY
+			);
 		} catch (error) {
 			// Your text stays, as in encounter chat; say why there's no answer.
 			const reason = error instanceof Error ? error.message : 'unknown error';
 			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
 		}
 
-		const replyLines = splitLines(reply.content);
+		// The photo goes first, then what they wrote with it
+		const replyLines = [...(outcome.photo ? [outcome.photo.content] : []), ...splitLines(reply.content)];
 		if (replyLines.length === 0) {
 			throw new GameActionError(`${character.name} couldn't answer: the reply came back empty`, 502);
 		}
 		await this.writeReply(thread, replyLines, updatedGame, reply.reasoning);
 
-		return { messages: await this.getMessages(conversation.id), game: updatedGame };
+		return {
+			messages: await this.getMessages(conversation.id),
+			game: updatedGame,
+			problems: outcome.problem ? [outcome.problem] : []
+		};
+	}
+
+	/**
+	 * Cupid-AI's decision engine, before a reply: the Decision LLM decides
+	 * whether a photo goes with it; if so the Image LLM picks tags for it from
+	 * the thread and the place and time, and SD renders it on top of the
+	 * character's base appearance (`imageTags`). Like Cupid, only characters
+	 * with Image Tags send photos (the picture can't stay them otherwise), and
+	 * not within the cooldown (`users.textImageCooldown` replies), in which case
+	 * there's no decision call at all. `raw` is the thread before the reply;
+	 * `history` the same as the reply prompt sees it.
+	 *
+	 * Failures don't stop the reply: it goes without a photo, and the problem
+	 * is returned to be shown.
+	 */
+	private async decidePhoto(
+		thread: TextThread,
+		raw: Message[],
+		history: Message[],
+		scenario: string,
+		userId: number,
+		userName: string
+	): Promise<PhotoOutcome> {
+		const { character, conversation } = thread;
+		const baseTags = character.imageTags?.trim();
+		if (!baseTags) return {};
+		const [user] = await db.select({ cooldown: users.textImageCooldown }).from(users).where(eq(users.id, userId)).limit(1);
+		const replies = replyRuns(raw);
+		const lastPhoto = replies.findLastIndex((run) => run.some((m) => parseSdImage(m.content)));
+		const sinceLast = lastPhoto === -1 ? Infinity : replies.length - 1 - lastPhoto;
+		if (sinceLast < (user?.cooldown ?? 0)) return {};
+
+		const recent = replies.slice(-RECENT_REPLIES).filter((run) => run.some((m) => parseSdImage(m.content))).length;
+		const transcript = transcriptOf(history, character.name, userName);
+		let card: Record<string, unknown> = {};
+		try {
+			const parsed = JSON.parse(character.cardData);
+			card = parsed.data ?? parsed;
+		} catch {
+			// The description column is enough
+		}
+
+		try {
+			const decision = await decisionEngineService.decideText({
+				userId,
+				characterName: character.name,
+				userName,
+				description: character.description || (typeof card.description === 'string' ? card.description : ''),
+				scenario,
+				transcript,
+				recentPhotos:
+					recent > 0
+						? `RECENT PHOTOS: ${character.name} sent ${recent} photo${recent === 1 ? '' : 's'} in their last few replies. Space them out!`
+						: ''
+			});
+			if (!decision.sendImage) return {};
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			return { problem: `The Decision LLM failed, so no photo was considered: ${reason}` };
+		}
+
+		const { generatedTags } = await imageTagGenerationService.generateTags({
+			userId,
+			conversationContext: [
+				`${character.name} is taking a photo right now and texting it to ${userName}. ${userName} is not with them.`,
+				scenario,
+				transcript
+			].join('\n\n'),
+			characterName: character.name,
+			imageTags: baseTags,
+			contextualTags: character.contextualTags || ''
+		});
+		if (!generatedTags) {
+			return { problem: `${character.name} meant to send a photo, but the Image LLM chose no tags for it.` };
+		}
+
+		const sd = await sdSettingsService.getUserSettings(userId);
+		const result = await sdService.generateImage({
+			characterTags: baseTags,
+			contextTags: generatedTags,
+			settings: {
+				steps: sd.steps,
+				cfgScale: sd.cfgScale,
+				sampler: sd.sampler,
+				scheduler: sd.scheduler,
+				enableHr: sd.enableHr,
+				hrScale: sd.hrScale,
+				hrUpscaler: sd.hrUpscaler,
+				hrSteps: sd.hrSteps,
+				denoisingStrength: sd.denoisingStrength,
+				enableAdetailer: sd.enableAdetailer,
+				adetailerModel: sd.adetailerModel,
+				mainPrompt: sd.mainPrompt,
+				negativePrompt: sd.negativePrompt,
+				model: sd.model
+			},
+			mainPromptOverride: character.mainPromptOverride || undefined,
+			negativePromptOverride: character.negativePromptOverride || undefined
+		});
+		if (!result.success || !result.imageBuffer) {
+			return { problem: `${character.name} meant to send a photo, but Stable Diffusion failed: ${result.error || 'no image'}` };
+		}
+
+		await fs.mkdir(IMAGES_DIR, { recursive: true });
+		const filename = `${conversation.id}_${Date.now()}.png`;
+		await fs.writeFile(path.join(IMAGES_DIR, filename), result.imageBuffer);
+		const inPicture = `${baseTags}, ${generatedTags}`;
+		return { photo: { content: sdImageContent(`/api/images/${filename}`, inPicture), inPicture } };
+	}
+
+	/**
+	 * The scenario for the reply itself, with a note for this reply only (never
+	 * stored): with a photo, `text_photo.txt`, so they write what goes with it;
+	 * without, `text_no_photo.txt`, since models otherwise fake one ("*sends a
+	 * pic*") when the decision or the cooldown said no.
+	 */
+	private async replyScenario(scenario: string, outcome: PhotoOutcome, characterName: string, userName: string): Promise<string> {
+		const note = (await readPrompt(outcome.photo ? 'text_photo' : 'text_no_photo'))
+			.replace(/\{\{photo\}\}/g, () => outcome.photo?.inPicture ?? '')
+			.replace(/\{\{char\}\}/g, () => characterName)
+			.replace(/\{\{user\}\}/g, () => userName)
+			.trim();
+		return `${scenario}\n\n${note}`;
 	}
 
 	/**
@@ -402,7 +561,7 @@ class TextService {
 	 * same moment: written at the time it was sent, and takes no time. Only the
 	 * reply that ends the thread.
 	 */
-	async reroll(userId: number, characterId: number): Promise<{ messages: Message[] } | null> {
+	async reroll(userId: number, characterId: number): Promise<{ messages: Message[]; problems: string[] } | null> {
 		const thread = await this.open(userId, characterId);
 		if (!thread) return null;
 		const { conversation, game, character } = thread;
@@ -423,16 +582,26 @@ class TextService {
 				? { ...game, day: first.sentDay, hour: first.sentHour, minute: first.sentMinute }
 				: game;
 		const scenario = await this.buildScenario(thread, at, userId, userInfo.name);
-		const history = await this.promptHistory(thread, all.slice(0, all.length - reply.length), userId, userInfo, scenario, at);
+		const before = all.slice(0, all.length - reply.length);
+		const history = await this.promptHistory(thread, before, userId, userInfo, scenario, at);
+		// A reroll decides again: this version may come with a photo or without
+		const outcome = await this.decidePhoto(thread, before, history, scenario, userId, userInfo.name);
 
 		let generated: { content: string; reasoning: string | null };
 		try {
-			generated = await generateChatCompletion(history, character, settings, 'swipe', scenario, TEXT_PROMPT_KEY);
+			generated = await generateChatCompletion(
+				history,
+				character,
+				settings,
+				'swipe',
+				await this.replyScenario(scenario, outcome, character.name, userInfo.name),
+				TEXT_PROMPT_KEY
+			);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
 			throw new GameActionError(`${character.name} couldn't answer: ${reason}`, 502);
 		}
-		const content = splitLines(generated.content).join('\n');
+		const content = [...(outcome.photo ? [outcome.photo.content] : []), ...splitLines(generated.content)].join('\n');
 		if (!content) {
 			throw new GameActionError(`${character.name} couldn't answer: the reply came back empty`, 502);
 		}
@@ -440,7 +609,7 @@ class TextService {
 		const { swipes } = this.versionsOf(reply);
 		swipes.push(content);
 		await this.replaceReply(thread, reply, content, generated.reasoning, { swipes, current: swipes.length - 1 });
-		return { messages: await this.getMessages(conversation.id) };
+		return { messages: await this.getMessages(conversation.id), problems: outcome.problem ? [outcome.problem] : [] };
 	}
 
 	/** Show another version of their last reply (`index` into its versions). Takes no time. */
@@ -507,6 +676,30 @@ class TextService {
 		await this.syncVersions(thread.conversation.id);
 		return { messages: await this.getMessages(thread.conversation.id) };
 	}
+}
+
+/** Their replies in a thread: each run of their texts with nothing of yours between. */
+function replyRuns(all: Message[]): Message[][] {
+	const runs: Message[][] = [];
+	let current: Message[] = [];
+	for (const m of all) {
+		if (m.role === 'assistant') current.push(m);
+		else if (current.length > 0) {
+			runs.push(current);
+			current = [];
+		}
+	}
+	if (current.length > 0) runs.push(current);
+	return runs;
+}
+
+/** A prompt timeline as a transcript, as the reply prompt prints it (markers without a name). */
+function transcriptOf(timeline: Message[], characterName: string, userName: string): string {
+	return timeline
+		.map((m) =>
+			m.role === 'system' ? m.content : `${m.role === 'user' ? userName : (m.senderName ?? characterName)}: ${m.content}`
+		)
+		.join('\n\n');
 }
 
 /** A text's lines, each its own bubble (blank lines dropped). */

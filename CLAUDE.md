@@ -21,8 +21,8 @@ chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
 a narrator intro, each message moves the clock 1–2 minutes, Leave ends it;
 the **World panel** and **scene actions** in it (from Tenants), and
-**swapping numbers** in encounters, a **Phone** view in the left sidebar, and
-**texting** them.
+**swapping numbers** in encounters, a **Phone** view in the left sidebar,
+**texting** them, and **photos in texts** (a Cupid-style decision engine).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
@@ -639,6 +639,32 @@ mutual (giving yours or getting theirs both count).
   (`generateImpersonation(…, texting)`); like `text_system` they're not on
   the Prompts page. Edits and deletes don't touch memory: a stretch already
   summarised keeps its summary.
+- **Decision engine and photos** (Cupid-AI's, `decisionEngineService`,
+  `textService.decidePhoto`): before a reply (send and reroll), the
+  **Decision** LLM reads the thread (`text_decision.txt`, Cupid's prompt,
+  `Key: value` lines parsed by prefix) and decides `Send Image`. Yes → the
+  **Image** LLM picks Danbooru tags (`imageTagGenerationService`, told it's a
+  photo they're texting, plus the scenario) → `sdService` renders them on the
+  character's base `imageTags` → saved to `data/images/`, served by
+  `/api/images/[filename]` (was missing from the copy). The photo is a row of
+  its own, first in the reply, in the template's `[SD_IMAGE]url|tags[/SD_IMAGE]`
+  form (`$lib/sdImage.ts`), but holding **what's in the picture** (base +
+  chosen tags), not the full SD prompt. Transcripts read it as `[Photo: …]`
+  (`buildTimeline`), the sidebar as "Photo". The reply gets `text_photo.txt`
+  (caption it) or, without a photo, `text_no_photo.txt` (models faked "*sends a
+  pic*" otherwise), both for that reply only, like `number_exchange`.
+  - **Only characters with Image Tags** send photos (as Cupid's `hasImage`).
+    No decision call at all without them or inside the cooldown
+    (`users.textImageCooldown`, General settings → Phone, default 3 of their
+    replies since the last photo, 0 = none). "Photos lately" (last 5 replies)
+    goes in the decision prompt.
+  - **Failures are said:** decision, tag or SD failures return `problems`, shown
+    in the page's error box; the reply still comes, without a photo.
+  - A photo row can be deleted, not edited. Rerolls decide again.
+  - `sdService` sends `hr_additional_modules` (Cupid's fix): Forge 500s on a
+    hires-fix request without it.
+  - **Next (agreed):** Reaction, Thought, Character Mood / Goal / State, added
+    one at a time to the same decision. Not voice, not unmatch.
 - **Not yet:** characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone

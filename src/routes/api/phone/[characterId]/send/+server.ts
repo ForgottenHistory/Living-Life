@@ -4,7 +4,9 @@ import { GameActionError } from '$lib/server/services/gameActionError';
 import { textService } from '$lib/server/services/textService';
 
 // POST /api/phone/[characterId]/send - Text a contact in the active life.
-// Takes TEXT_MINUTES; returns the thread and the game (its clock moved).
+// Takes TEXT_MINUTES; returns the thread, the game (its clock moved) and
+// `problems`: what went wrong on the way to a photo, if anything (the reply
+// still came).
 export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const userId = cookies.get('userId');
 	if (!userId) {

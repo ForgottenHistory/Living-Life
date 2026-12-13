@@ -35,6 +35,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		autoWorldStateEnabled: user.autoWorldStateEnabled,
 		autoWorldStateMinMessages: user.autoWorldStateMinMessages,
 		autoWorldStateMaxMessages: user.autoWorldStateMaxMessages,
+		textImageCooldown: user.textImageCooldown,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -47,7 +48,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -83,6 +84,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		autoWorldStateEnabled?: boolean;
 		autoWorldStateMinMessages?: number;
 		autoWorldStateMaxMessages?: number;
+		textImageCooldown?: number;
 	} = {};
 	if (chatLayout) updateData.chatLayout = chatLayout;
 	if (avatarStyle) updateData.avatarStyle = avatarStyle;
@@ -99,7 +101,15 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	if (typeof autoWorldStateMinMessages === 'number') updateData.autoWorldStateMinMessages = autoWorldStateMinMessages;
 	if (typeof autoWorldStateMaxMessages === 'number') updateData.autoWorldStateMaxMessages = autoWorldStateMaxMessages;
 
+	// Replies between photos: a whole number, 0 for none
+	if (textImageCooldown !== undefined) {
+		if (typeof textImageCooldown !== 'number' || !Number.isInteger(textImageCooldown) || textImageCooldown < 0) {
+			return json({ error: 'Replies between photos must be a whole number, 0 or more' }, { status: 400 });
+		}
+		updateData.textImageCooldown = textImageCooldown;
+	}
+
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown });
 };

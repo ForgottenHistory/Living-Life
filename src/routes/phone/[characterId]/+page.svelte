@@ -8,6 +8,8 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import type { ImpersonateStyle } from '$lib/types/chat';
 	import { stickToBottom } from '$lib/components/chat/stickToBottom';
+	import ChatMessage from '$lib/components/ChatMessage.svelte';
+	import { parseSdImage } from '$lib/sdImage';
 
 	let { data }: { data: PageData } = $props();
 
@@ -153,6 +155,8 @@
 				return;
 			}
 			contactsChanged();
+			// The reply came, but a photo that was meant to go with it didn't
+			if (result.problems?.length) error = result.problems.join(' ');
 			await showThread(result.messages);
 		} catch {
 			error = 'Failed to regenerate';
@@ -287,6 +291,7 @@
 			}
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
 			contactsChanged();
+			if (result.problems?.length) error = result.problems.join(' ');
 			await showThread(result.messages);
 		} catch (err) {
 			console.error('Failed to send text:', err);
@@ -302,16 +307,19 @@
 <!-- Edit and delete beside a text, shown on hover (Cupid-AI's message tools) -->
 {#snippet tools(m: Message, index: number, theirs: boolean)}
 	<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity {theirs ? '' : 'order-first'}">
-		<button
-			onclick={() => startEdit(m)}
-			disabled={busy}
-			class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
-			title="Edit"
-		>
-			<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-			</svg>
-		</button>
+		<!-- A photo can be deleted, not edited -->
+		{#if !parseSdImage(m.content)}
+			<button
+				onclick={() => startEdit(m)}
+				disabled={busy}
+				class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-lg transition disabled:opacity-40"
+				title="Edit"
+			>
+				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+				</svg>
+			</button>
+		{/if}
 		<button
 			onclick={() => remove(m, index)}
 			disabled={busy}
@@ -467,6 +475,15 @@
 										</div>
 									{:else}
 										<div class="max-w-[70%] flex flex-col gap-1.5 {row.mine ? 'items-end' : 'items-start'}">
+											{#if parseSdImage(m.content)}
+												<!-- A photo: the template's chat image (thumbnail, lightbox), its time under it -->
+												<div class="flex flex-col gap-1 {row.mine ? 'items-end' : 'items-start'} {regenerating && lastReply.some((r) => r.id === m.id) ? 'opacity-50' : ''}">
+													<ChatMessage content={m.content} role={row.mine ? 'user' : 'assistant'} />
+													{#if row.at && row.stamped}
+														<p class="text-xs tabular-nums text-[var(--text-muted)] px-1">{timeLabel(row.at.hour, row.at.minute)}</p>
+													{/if}
+												</div>
+											{:else}
 											{#each row.lines as line, i (i)}
 												<div
 													class="rounded-2xl px-5 py-3 shadow-lg {row.mine
@@ -482,6 +499,7 @@
 													{/if}
 												</div>
 											{/each}
+											{/if}
 										</div>
 									{/if}
 

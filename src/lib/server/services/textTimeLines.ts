@@ -1,4 +1,5 @@
 import type { Message } from '../db/schema';
+import { parseSdImage, photoLine } from '$lib/sdImage';
 import { durationLabel, minutesBetween, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 
 type Moment = { day: number; hour: number; minute: number };
@@ -60,6 +61,8 @@ function marker(content: string, n: number, like: Message | undefined): Message 
  *   encounter happened between texts (or before them), so a meeting isn't
  *   invisible between two texts. Pass `inPerson` oldest first.
  *
+ * Photos read as "[Photo: <what's in it>]".
+ *
  * Markers are role 'system', which the transcript prints without a name. Own
  * module so textService and memoryService share it without importing each other.
  */
@@ -100,7 +103,8 @@ export function buildTimeline(history: Message[], inPerson: InPerson[] = []): Me
 			}
 			last = at;
 		}
-		out.push(message);
+		// A photo reads as what's in it, not as its file
+		out.push(parseSdImage(message.content) ? { ...message, content: photoLine(message.content) } : message);
 	}
 	// Meetings since the last text
 	for (const e of pending) meet(e, history.at(-1));

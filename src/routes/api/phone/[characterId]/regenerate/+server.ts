@@ -5,7 +5,7 @@ import { textService } from '$lib/server/services/textService';
 
 // POST /api/phone/[characterId]/regenerate - Write their last reply again, as
 // another version (swipe). A reroll of the same moment: takes no time.
-// Returns the thread.
+// Returns the thread and `problems` (as send).
 export const POST: RequestHandler = async ({ cookies, params }) => {
 	const userId = cookies.get('userId');
 	if (!userId) {

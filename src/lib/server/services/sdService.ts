@@ -152,6 +152,9 @@ class SDService {
 				payload.hr_upscaler = mergedSettings.hrUpscaler;
 				payload.hr_second_pass_steps = mergedSettings.hrSteps;
 				payload.denoising_strength = mergedSettings.denoisingStrength;
+				// Forge's API fails with a TypeError (500) on a hires pass without
+				// this; Cupid-AI's sdService sends the same
+				payload.hr_additional_modules = ['Use same choices'];
 			}
 
 			// Add ADetailer if enabled
