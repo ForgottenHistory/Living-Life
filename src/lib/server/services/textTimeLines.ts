@@ -43,6 +43,7 @@ function marker(content: string, n: number, like: Message | undefined): Message 
 		senderName: null,
 		senderAvatar: null,
 		reasoning: null,
+		reaction: null,
 		sentDay: null,
 		sentHour: null,
 		sentMinute: null,

@@ -22,6 +22,7 @@ export const users = sqliteTable('users', {
 	autoWorldStateMinMessages: integer('auto_world_state_min_messages').notNull().default(5), // Fewest messages between automatic refreshes
 	autoWorldStateMaxMessages: integer('auto_world_state_max_messages').notNull().default(12), // Most messages between automatic refreshes
 	textImageCooldown: integer('text_image_cooldown').notNull().default(3), // Fewest replies between photos in a text thread (0 = none), Cupid-AI's image cooldown
+	textReactionCooldown: integer('text_reaction_cooldown').notNull().default(4), // Fewest texts of yours between reactions to them (0 = none)
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
@@ -306,6 +307,7 @@ export const messages = sqliteTable('messages', {
 	reasoning: text('reasoning'), // LLM reasoning/thinking content (if available)
 	// In-game time it was sent (texts): the thread shows it, and the transcript
 	// marks gaps with it. Null for messages that don't record it.
+	reaction: text('reaction'), // An emoji on this text of yours from the one you're texting (the phone's decision engine)
 	sentDay: integer('sent_day'),
 	sentHour: integer('sent_hour'),
 	sentMinute: integer('sent_minute'),

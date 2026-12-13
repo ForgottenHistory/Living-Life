@@ -10,6 +10,7 @@
 	import { stickToBottom } from '$lib/components/chat/stickToBottom';
 	import ChatMessage from '$lib/components/ChatMessage.svelte';
 	import { parseSdImage } from '$lib/sdImage';
+	import { getSocket, initSocket, joinConversation, leaveConversation } from '$lib/stores/socket';
 
 	let { data }: { data: PageData } = $props();
 
@@ -52,8 +53,25 @@
 		}
 	}
 
+	// Their reaction to your text comes over the socket before the reply
+	// (Cupid-AI's early reaction). While your text is still the unsaved copy
+	// (id -1), it goes on your last text.
+	function onReaction({ messageId, reaction }: { messageId: number; reaction: string | null }) {
+		let index = messages.findIndex((m) => m.id === messageId);
+		if (index === -1) index = messages.findLastIndex((m) => m.role === 'user');
+		if (index === -1) return;
+		messages[index] = { ...messages[index], reaction };
+	}
+
 	onMount(() => {
 		portraitHidden = localStorage.getItem('phonePortraitHidden') === 'true';
+		initSocket();
+		joinConversation(data.conversationId);
+		getSocket()?.on('text-reaction', onReaction);
+	});
+	onDestroy(() => {
+		getSocket()?.off('text-reaction', onReaction);
+		leaveConversation(data.conversationId);
 	});
 	function togglePortrait() {
 		portraitHidden = !portraitHidden;
@@ -269,6 +287,7 @@
 				senderName: null,
 				senderAvatar: null,
 				reasoning: null,
+				reaction: null,
 				sentDay: clock.day,
 				sentHour: clock.hour,
 				sentMinute: clock.minute,
@@ -486,7 +505,7 @@
 											{:else}
 											{#each row.lines as line, i (i)}
 												<div
-													class="rounded-2xl px-5 py-3 shadow-lg {row.mine
+													class="relative rounded-2xl px-5 py-3 shadow-lg {row.mine
 														? 'bg-gradient-to-r from-[var(--user-bubble-from)] to-[var(--user-bubble-to)] text-[var(--text-primary)]'
 														: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]'} {regenerating && lastReply.some((r) => r.id === m.id) ? 'opacity-50' : ''}"
 												>
@@ -496,6 +515,10 @@
 														<p class="text-xs mt-2 tabular-nums {row.mine ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
 															{timeLabel(row.at.hour, row.at.minute)}
 														</p>
+													{/if}
+													<!-- Their reaction to your text (Cupid-AI's badge), on its last bubble -->
+													{#if i === row.lines.length - 1 && m.reaction}
+														<span class="absolute -bottom-2 -right-2 rounded-full px-1.5 py-0.5 text-base leading-none bg-[var(--bg-secondary)] border border-[var(--border-secondary)] shadow-lg animate-slide-up" title="{character.name} reacted">{m.reaction}</span>
 													{/if}
 												</div>
 											{/each}

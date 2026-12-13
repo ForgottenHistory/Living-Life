@@ -19,6 +19,7 @@ import { imageTagGenerationService } from './imageTagGenerationService';
 import { sdService } from './sdService';
 import { sdSettingsService } from './sdSettingsService';
 import { parseSdImage, sdImageContent } from '$lib/sdImage';
+import { getSocketServer } from '../socket';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -41,7 +42,7 @@ const KEEP_UNCOMPACTED = 30;
 /** What a text costs in the transcript: its words plus the sender's name. */
 const textCost = (m: Message) => estimateTokens(m.content) + 4;
 
-/** A photo to go with a reply, or why there isn't one when something failed. */
+/** What the decision brought: a photo to go with the reply, or why not when something failed. */
 interface PhotoOutcome {
 	/** The image row's content (`[SD_IMAGE]…`) and what's in the picture */
 	photo?: { content: string; inPicture: string };
@@ -317,7 +318,7 @@ class TextService {
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
 		const raw = await this.getMessages(conversation.id);
 		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
-		const outcome = await this.decidePhoto(thread, raw, history, scenario, userId, userInfo.name);
+		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name);
 
 		let reply: { content: string; reasoning: string | null };
 		try {
@@ -350,19 +351,27 @@ class TextService {
 	}
 
 	/**
-	 * Cupid-AI's decision engine, before a reply: the Decision LLM decides
-	 * whether a photo goes with it; if so the Image LLM picks tags for it from
-	 * the thread and the place and time, and SD renders it on top of the
-	 * character's base appearance (`imageTags`). Like Cupid, only characters
-	 * with Image Tags send photos (the picture can't stay them otherwise), and
-	 * not within the cooldown (`users.textImageCooldown` replies), in which case
-	 * there's no decision call at all. `raw` is the thread before the reply;
-	 * `history` the same as the reply prompt sees it.
+	 * Cupid-AI's decision engine, before a reply. The Decision LLM decides:
 	 *
-	 * Failures don't stop the reply: it goes without a photo, and the problem
-	 * is returned to be shown.
+	 * - a **reaction** to your latest texts (an emoji, rarely): stored on your
+	 *   last text (`messages.reaction`), not on the reply, whose rows are
+	 *   rewritten by versions; sent over the socket at once (Cupid's early
+	 *   reaction), so it shows while they're typing. Nothing new from you
+	 *   (Generate) means no reaction. A reroll decides it again. Spaced out:
+	 *   not within `users.textReactionCooldown` texts of yours since the last
+	 *   one (the prompt doesn't ask then).
+	 * - whether a **photo** goes with the reply: if so the Image LLM picks tags
+	 *   for it from the thread and the place and time, and SD renders it on top
+	 *   of the character's base appearance (`imageTags`). Like Cupid, only
+	 *   characters with Image Tags send photos (the picture can't stay them
+	 *   otherwise), and not within the cooldown (`users.textImageCooldown`
+	 *   replies); the prompt doesn't ask then.
+	 *
+	 * With nothing to decide there's no call. `raw` is the thread before the
+	 * reply; `history` the same as the reply prompt sees it. Failures don't stop
+	 * the reply: it goes without, and the problem is returned to be shown.
 	 */
-	private async decidePhoto(
+	private async decide(
 		thread: TextThread,
 		raw: Message[],
 		history: Message[],
@@ -371,13 +380,33 @@ class TextService {
 		userName: string
 	): Promise<PhotoOutcome> {
 		const { character, conversation } = thread;
-		const baseTags = character.imageTags?.trim();
-		if (!baseTags) return {};
-		const [user] = await db.select({ cooldown: users.textImageCooldown }).from(users).where(eq(users.id, userId)).limit(1);
+		const baseTags = character.imageTags?.trim() ?? '';
+		const [user] = await db
+			.select({ cooldown: users.textImageCooldown, reactionGap: users.textReactionCooldown })
+			.from(users)
+			.where(eq(users.id, userId))
+			.limit(1);
 		const replies = replyRuns(raw);
 		const lastPhoto = replies.findLastIndex((run) => run.some((m) => parseSdImage(m.content)));
 		const sinceLast = lastPhoto === -1 ? Infinity : replies.length - 1 - lastPhoto;
-		if (sinceLast < (user?.cooldown ?? 0)) return {};
+		const canSendImage = !!baseTags && sinceLast >= (user?.cooldown ?? 0);
+
+		// Your texts this reply answers: the run of yours that ends the thread
+		let from = raw.length;
+		while (from > 0 && raw[from - 1].role === 'user') from--;
+		const yours = raw.slice(from);
+		// Reactions are spaced out: at least `textReactionCooldown` texts of
+		// yours between them. Your earlier texts, not this one (a reroll's own
+		// reaction is decided again)
+		const earlier = sendRuns(raw.slice(0, from));
+		const lastReacted = earlier.findLastIndex((run) => run.some((m) => m.reaction));
+		const textsBetween = lastReacted === -1 ? Infinity : earlier.length - 1 - lastReacted;
+		const canReact = yours.length > 0 && textsBetween >= (user?.reactionGap ?? 0);
+		if (!canSendImage && !canReact) {
+			// Nothing to decide; a reroll inside the gap drops its old reaction
+			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, null);
+			return {};
+		}
 
 		const recent = replies.slice(-RECENT_REPLIES).filter((run) => run.some((m) => parseSdImage(m.content))).length;
 		const transcript = transcriptOf(history, character.name, userName);
@@ -389,6 +418,7 @@ class TextService {
 			// The description column is enough
 		}
 
+		let sendImage: boolean;
 		try {
 			const decision = await decisionEngineService.decideText({
 				userId,
@@ -397,16 +427,21 @@ class TextService {
 				description: character.description || (typeof card.description === 'string' ? card.description : ''),
 				scenario,
 				transcript,
+				lastText: yours.map((m) => m.content).join('\n'),
+				canReact,
+				canSendImage,
 				recentPhotos:
 					recent > 0
 						? `RECENT PHOTOS: ${character.name} sent ${recent} photo${recent === 1 ? '' : 's'} in their last few replies. Space them out!`
 						: ''
 			});
-			if (!decision.sendImage) return {};
+			sendImage = decision.sendImage;
+			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, decision.reaction);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
-			return { problem: `The Decision LLM failed, so no photo was considered: ${reason}` };
+			return { problem: `The Decision LLM failed, so there's no reaction${canSendImage ? ' or photo' : ''}: ${reason}` };
 		}
+		if (!sendImage) return {};
 
 		const { generatedTags } = await imageTagGenerationService.generateTags({
 			userId,
@@ -455,6 +490,12 @@ class TextService {
 		await fs.writeFile(path.join(IMAGES_DIR, filename), result.imageBuffer);
 		const inPicture = `${baseTags}, ${generatedTags}`;
 		return { photo: { content: sdImageContent(`/api/images/${filename}`, inPicture), inPicture } };
+	}
+
+	/** Their reaction on a text of yours, sent over the socket at once so it shows before the reply. */
+	private async setReaction(conversationId: number, messageId: number, reaction: string | null): Promise<void> {
+		await db.update(messages).set({ reaction }).where(eq(messages.id, messageId));
+		getSocketServer()?.to(`conversation-${conversationId}`).emit('text-reaction', { messageId, reaction });
 	}
 
 	/**
@@ -585,7 +626,7 @@ class TextService {
 		const before = all.slice(0, all.length - reply.length);
 		const history = await this.promptHistory(thread, before, userId, userInfo, scenario, at);
 		// A reroll decides again: this version may come with a photo or without
-		const outcome = await this.decidePhoto(thread, before, history, scenario, userId, userInfo.name);
+		const outcome = await this.decide(thread, before, history, scenario, userId, userInfo.name);
 
 		let generated: { content: string; reasoning: string | null };
 		try {
@@ -684,6 +725,21 @@ function replyRuns(all: Message[]): Message[][] {
 	let current: Message[] = [];
 	for (const m of all) {
 		if (m.role === 'assistant') current.push(m);
+		else if (current.length > 0) {
+			runs.push(current);
+			current = [];
+		}
+	}
+	if (current.length > 0) runs.push(current);
+	return runs;
+}
+
+/** Your texts in a thread, a run of rows at a time (one send). */
+function sendRuns(all: Message[]): Message[][] {
+	const runs: Message[][] = [];
+	let current: Message[] = [];
+	for (const m of all) {
+		if (m.role === 'user') current.push(m);
 		else if (current.length > 0) {
 			runs.push(current);
 			current = [];

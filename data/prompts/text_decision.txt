@@ -8,16 +8,21 @@ Situation:
 
 The texts so far:
 {{history}}
-{{#if recent_photos}}
+{{#if last_text}}
+{{user}} just sent: "{{last_text}}"
+{{/if}}{{#if recent_photos}}
 {{recent_photos}}
 {{/if}}
 DECISION TIME: Output your decision in this EXACT plaintext format:
 
-Send Image: [yes/no]
-Reason: [brief explanation in one sentence]
+{{#if react}}Reaction: [emoji or "none"]
+{{/if}}{{#if image}}Send Image: [yes/no]
+{{/if}}Reason: [brief explanation in one sentence]
 
 Guidelines:
-- "Send Image": a photo {{char}} takes and sends with this reply. Photos can be fun, but be INTENTIONAL about them.
+{{#if react}}- "Reaction": an emoji {{char}} puts on {{user}}'s text. IMPORTANT - Reactions should be RARE (only 1 in 5 messages or less). Only react to texts that are genuinely funny, sweet, exciting, or emotionally significant. Most texts should get "none". Don't react to every text!
+- If you do react, choose ONE emoji that represents a strong emotional reaction (❤️, 😂, 🔥, 😍, 😭, etc.)
+{{/if}}{{#if image}}- "Send Image": a photo {{char}} takes and sends with this reply. Photos can be fun, but be INTENTIONAL about them.
 
   VALID reasons to send a photo:
   * {{user}} asks for a photo, pic or selfie → YES, if {{char}} would agree. It's their call: someone they barely know may say no
@@ -32,5 +37,5 @@ Guidelines:
   * Rapid-fire photos with no purpose → NO (that's spamming)
 
   Ask yourself: "Is there a reason to send a pic right now, or am I just doing it automatically?"
-
+{{/if}}
 Output ONLY the required lines in the exact format shown above, nothing else.

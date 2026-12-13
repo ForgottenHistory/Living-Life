@@ -663,8 +663,19 @@ mutual (giving yours or getting theirs both count).
   - A photo row can be deleted, not edited. Rerolls decide again.
   - `sdService` sends `hr_additional_modules` (Cupid's fix): Forge 500s on a
     hires-fix request without it.
-  - **Next (agreed):** Reaction, Thought, Character Mood / Goal / State, added
-    one at a time to the same decision. Not voice, not unmatch.
+  - **Reaction** (same call): an emoji on your latest texts, stored on your
+    last row (`messages.reaction`), not on the reply (its rows are rewritten
+    by versions). Emitted over the socket (`text-reaction`, the thread's
+    conversation room) before the reply is written, Cupid's early reaction;
+    the page shows it as a badge on your bubble. Nothing new from you
+    (Generate) = no reaction; a reroll decides it again. **Spaced out**: not
+    within `users.textReactionCooldown` (default 4) of your texts since the
+    last one; the prompt's Reaction part is left out then (`{{#if react}}`).
+    With neither a reaction nor a photo possible there's no decision call.
+  - **Your personal `text_decision.txt`** is Cupid's Explicit preset wording
+    (flirty image guidelines); the tracked default is toned down.
+  - **Next (agreed):** Thought, Character Mood / Goal / State, added one at a
+    time to the same decision. Not voice, not unmatch.
 - **Not yet:** characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone

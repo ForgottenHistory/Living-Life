@@ -53,6 +53,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		user,
 		memories,
 		messages: await textService.getMessages(thread.conversation.id),
+		// Its socket room: their reaction to your text arrives before the reply
+		conversationId: thread.conversation.id,
 		character: {
 			id: thread.character.id,
 			name: thread.character.name,
