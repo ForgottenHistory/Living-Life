@@ -15,7 +15,7 @@ far: monochrome theme, renamed to Living Life, **game setup** (city name,
 starting money; multiple saves, one active), and **the city view** — prebuilt
 locations, travel (1 hour), wait (1 hour), and **employment** — find a job by
 asking at a workplace, work shifts for pay, quit; **sleep** at home until a
-chosen hour; **needs** — hunger and fatigue, eating out at the café and bar;
+chosen hour; **needs** — hunger and fatigue, eating out at the café, bar and ramen shop;
 **location art** (one image per place and phase of the day);
 **random encounters** with library characters in public places
 (shown, can be ignored), and **encounter chat** — engaging opens a scene with
@@ -139,7 +139,7 @@ the home.
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
 `encounterCharacterId` (who you've run into, if anyone), `encounterApproach`
-('player' | 'character', who made the move), `encounterActivity` (what you
+('player' | 'character' | 'called', who made the move), `encounterActivity` (what you
 were doing when it rolled),
 `encounterConversationId` (the live chat with them, once engaged), `day`,
 `hour` (0-23), `minute` (0-59),
@@ -162,13 +162,15 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/games/[gameId]/job/quit`, `POST /api/games/[gameId]/work`,
 `POST /api/games/[gameId]/sleep` (`{ wakeHour }`, default `WAKE_HOUR`),
 `POST /api/games/[gameId]/eat` (`{ mealId }`),
+`POST /api/games/[gameId]/call-over` (`{ characterId }`),
 `POST /api/games/[gameId]/encounter/dismiss`,
 `POST /api/games/[gameId]/encounter/engage` (→ `{ conversationId }`),
 `POST /api/scenes/[conversationId]/send` (`{ message }`),
 `POST /api/scenes/[conversationId]/impersonate` (`{ style }`),
 `POST /api/scenes/[conversationId]/leave`,
 `GET|POST /api/scenes/[conversationId]/world`,
-`POST /api/scenes/[conversationId]/action` (`{ type, item? }`). Pages:
+`POST /api/scenes/[conversationId]/action` (`{ type, item? }`),
+`POST /api/scenes/[conversationId]/move` (`{ locationId }`). Pages:
 `/scene/[conversationId]`, `/phone/[characterId]` (a text thread).
 `POST /api/phone/[characterId]/send` (`{ message }`),
 `POST /api/phone/[characterId]/regenerate`, `POST /api/phone/[characterId]/version`
@@ -231,7 +233,7 @@ greyed when closed on arrival) and **Remembered**.
 
 ### Location art (`scripts/gen_scene.py`, `static/scenes/`)
 
-One image per location **and phase** (28 for 7 places), anime background
+One image per location **and phase** (32 for 8 places), anime background
 style, **`bytedance/seedream-v5.5`** on NanoGPT (~$0.02-0.03 each, ~35 s).
 nano-banana-2.1 was tried and looked more anime and followed text more closely,
 but the user preferred Seedream.
@@ -302,7 +304,7 @@ more pressing**). Rates are per in-game minute; the tuning is Housemates'.
   **end** of an action, so a shift that exhausts you is still paid. **Not
   mid-chat**: chat moves needs but fatigue stops at 100, and the next action
   outside it passes you out.
-- **Meals** (`MEALS`) belong to a location like jobs: café and bar. **No food at
+- **Meals** (`MEALS`) belong to a location like jobs: café, bar and ramen shop. **No food at
   home**, on purpose, so hunger sends you out. Eating needs the place open and
   the money, takes `MEAL_MINUTES` (30), and rolls an encounter like waiting.
 - Clock-moving actions return `{ game, passedOut }` (work adds `minutes`,
@@ -504,6 +506,46 @@ name). Types in `$lib/types/chat.ts` (`SCENE_ACTIONS`, `ItemContext`).
   {{item_description}}` for `look_item`.
 - Not ported: Tenants' random narration (actions fired by themselves every few
   messages).
+
+### Location actions in encounters (`sceneService.moveTogether()`)
+
+The 📍 menu in `ChatInput` (`onGoSomewhere`), beside ⚡: things to do with
+where you are. So far one: **Go somewhere together**.
+
+- `GoTogetherModal.svelte` lists the city's places like the city page's Go
+  somewhere rows (art at the arrival phase, greyed when closed on arrival).
+- **You agree in the chat; the button just goes.** The character doesn't get
+  a say (the user's call). Costs `TRAVEL_HOURS`, checked by the same
+  `assertCanTravel()` as travelling alone (judged on arrival). Needs move
+  awake the whole way: no pass-out mid-walk (not `spendTime`, whose pass-out
+  sends you home). No encounter roll: you're with someone.
+- `games.locationId` changes; the encounter goes on. `encounterLocationId`
+  stays where it **began** (memory and the sidebar date and place it by that).
+  `buildScenario` then says "met at X and came to Y together" and drops the
+  activity line, which belonged to the first place.
+- The narrator (`action_move.txt`, `{{from}}` `{{to}}`, Content LLM via the
+  shared `narrate()`) describes the way over and the arrival; a failure is
+  returned in `problems`, the move stands.
+- The page runs `TimePassing` as the city does, then switches its place and
+  stage art. Live scenes show where you are now; ended ones where they began.
+
+### Calling someone over (`gameService.callOver()`)
+
+How you meet someone you know on purpose (a night at the bar you agreed by
+text): **Call someone over** in the city page's Do here (public places only,
+like every encounter) opens `CallOverModal` with the people in your phone.
+
+- **Here and now, no scheduling** (the user's call over a plan stored from the
+  texts). They don't get a say, as with going somewhere together.
+- You wait `TRAVEL_HOURS` while they get here (`spendTime`, so you can pass
+  out, and then nobody is there). The place must still be open when they
+  arrive (409). Then they're the encounter with approach **`'called'`**
+  (activity `waited`): card "You asked them over / Mara is here to meet
+  you.", optional like any encounter (Pulled Into Conversation only acts on
+  `'character'`).
+- Engaging: the scenario says you asked them to meet you here and they've just
+  arrived; the narrator uses `encounter_called_intro.txt` (them arriving and
+  finding you), and they open, as for `'character'`.
 
 ### Contacts: swapping numbers (`contactService.ts`, `contacts` table)
 

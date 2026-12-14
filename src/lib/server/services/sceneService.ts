@@ -4,7 +4,7 @@ import type { Character, Conversation, Game, Message } from '../db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
-import { activityLine, encounterService, NO_ENCOUNTER } from './encounterService';
+import { activityLine, encounterService, NO_ENCOUNTER, type EncounterApproach } from './encounterService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
 import { worldInfoService, type WorldStateData } from './worldInfoService';
@@ -17,12 +17,15 @@ import { generateChatCompletion, generateImpersonation, processConditionals } fr
 import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { getLocation, placeAt } from '$lib/game/city';
-import { spendTime } from '$lib/game/needs';
+import { TRAVEL_HOURS, getLocation, placeAt } from '$lib/game/city';
+import { MINUTES_PER_HOUR, addMinutes } from '$lib/game/clock';
+import { assertCanTravel } from './gameService';
+import { advanceNeeds, spendTime } from '$lib/game/needs';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
 const APPROACH_INTRO_PROMPT_KEY = 'encounter_approach_intro';
+const CALLED_INTRO_PROMPT_KEY = 'encounter_called_intro';
 
 export interface Scene {
 	conversation: Conversation;
@@ -84,10 +87,22 @@ class SceneService {
 		conversationId?: number
 	): Promise<string> {
 		const place = getLocation(game.locationId);
+		// Where it began: after going somewhere together, that's not here
+		const [began] = conversationId
+			? await db
+					.select({ locationId: conversations.encounterLocationId })
+					.from(conversations)
+					.where(eq(conversations.id, conversationId))
+					.limit(1)
+			: [];
+		const moved = !!began?.locationId && began.locationId !== game.locationId;
 		// Who made the move, and what you were doing when it happened (ate, arrived,
 		// finished a shift…): the narrator, the character and the World panel use it.
-		const meeting =
-			game.encounterApproach === 'character'
+		const meeting = moved
+			? `${userName} and ${character.name} met at ${getLocation(began.locationId!).name} and came to ${place.name} together, in the city of ${game.cityName}.`
+			: game.encounterApproach === 'called'
+				? `${userName} asked ${character.name} to come and meet them at ${place.name}, in the city of ${game.cityName}, and ${character.name} has just arrived.`
+				: game.encounterApproach === 'character'
 				? `${character.name} came over to ${userName} at ${place.name}, in the city of ${game.cityName}.`
 				: `${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`;
 		const lines = [
@@ -96,7 +111,8 @@ class SceneService {
 				`It is ${weekdayLabel(game.day)} ${phaseAt(game.hour).label.toLowerCase()}, ${timeLabel(game.hour, game.minute)}.`,
 				place.description,
 				placeAt(place, game.hour),
-				activityLine(game.encounterActivity, userName)
+				// What you were doing when you met belongs to the first place
+				moved ? '' : activityLine(game.encounterActivity, userName)
 			]
 				.filter(Boolean)
 				.join(' ')
@@ -267,7 +283,9 @@ class SceneService {
 			.set({ encounterConversationId: conversation.id, updatedAt: new Date() })
 			.where(eq(games.id, game.id));
 
-		const theyApproach = game.encounterApproach === 'character';
+		// They came over, or came to meet you: either way they open
+		const approach = game.encounterApproach ?? 'player';
+		const theyApproach = approach !== 'player';
 		// What failed on the way in (intro, opener), for the scene page to say once:
 		// a missing opener otherwise just looks like they're taking their time.
 		const problems: string[] = [];
@@ -278,7 +296,7 @@ class SceneService {
 		// came over to you, they do. If narration fails the scene still opens — it
 		// just starts without an introduction.
 		try {
-			const intro = await this.narrateIntro(userId, character, userInfo, scenario, theyApproach);
+			const intro = await this.narrateIntro(userId, character, userInfo, scenario, approach);
 			if (intro) {
 				await db.insert(messages).values({
 					conversationId: conversation.id,
@@ -321,10 +339,12 @@ class SceneService {
 		character: Character,
 		userInfo: { name: string; description: string | null },
 		scenario: string,
-		theyApproach: boolean
+		approach: EncounterApproach
 	): Promise<string> {
 		const card = cardData(character);
-		const template = await readPrompt(theyApproach ? APPROACH_INTRO_PROMPT_KEY : INTRO_PROMPT_KEY);
+		const template = await readPrompt(
+			approach === 'called' ? CALLED_INTRO_PROMPT_KEY : approach === 'character' ? APPROACH_INTRO_PROMPT_KEY : INTRO_PROMPT_KEY
+		);
 		const prompt = template
 			.replace(/\{\{scenario\}\}/g, scenario)
 			.replace(/\{\{description\}\}/g, character.description || card.description || '')
@@ -494,6 +514,79 @@ class SceneService {
 			throw new GameActionError('Nothing to look at', 400);
 		}
 
+		return this.narrate(scene, userId, `action_${type}`, `action-${type}`, {
+			item_owner: item?.owner ?? '',
+			item_name: item?.itemName ?? '',
+			item_description: item?.itemDescription ?? ''
+		});
+	}
+
+	/**
+	 * Go somewhere else in the city together, from a live encounter: you agreed
+	 * on it in the chat, so they come along. Costs the same as travelling alone
+	 * (TRAVEL_HOURS, judged on arrival), the encounter goes on at the new place,
+	 * and the narrator describes the way over and the arrival. Needs move, but
+	 * as in the chat you don't pass out mid-conversation. Nobody new turns up:
+	 * you're with someone.
+	 */
+	async moveTogether(
+		conversationId: number,
+		userId: number,
+		locationId: string
+	): Promise<{ game: Game; message: Message | null; problems: string[] } | null> {
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		const { game, character } = scene;
+		assertCanTravel(game, locationId);
+		const from = getLocation(game.locationId);
+
+		// Awake the whole way: not spendTime, whose pass-out would send you home
+		const minutes = TRAVEL_HOURS * MINUTES_PER_HOUR;
+		const clock = addMinutes(game.day, game.hour, game.minute, minutes);
+		const needs = advanceNeeds(game, minutes, 'awake');
+		const [updatedGame] = await db
+			.update(games)
+			.set({ locationId, ...clock, ...needs, updatedAt: new Date() })
+			.where(eq(games.id, game.id))
+			.returning();
+
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const scenario = await this.buildScenario(updatedGame, userId, userInfo.name, character, conversationId);
+		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversationId));
+
+		// The move has happened either way; a failed narration is said, not fatal
+		const problems: string[] = [];
+		let message: Message | null = null;
+		try {
+			message = await this.narrate(
+				{ ...scene, game: updatedGame, conversation: { ...scene.conversation, scenario } },
+				userId,
+				'action_move',
+				'action-move',
+				{ from: from.name, to: getLocation(locationId).name }
+			);
+		} catch (error) {
+			problems.push(error instanceof Error ? error.message : 'The narrator failed');
+		}
+		return { game: updatedGame, message, problems };
+	}
+
+	/**
+	 * A narrator message from a prompt (`data/prompts/<promptKey>.txt`) on the
+	 * Content LLM, saved and emitted. Variables: char, user, description,
+	 * scenario, world, writing_style, history, plus `extra`.
+	 */
+	private async narrate(
+		scene: Scene,
+		userId: number,
+		promptKey: string,
+		logType: string,
+		extra: Record<string, string>
+	): Promise<Message> {
+		const conversationId = scene.conversation.id;
 		const { character } = scene;
 		const card = cardData(character);
 		const userInfo = await personaService.getActiveUserInfo(userId);
@@ -520,13 +613,11 @@ class SceneService {
 			scenario: scene.conversation.scenario ?? '',
 			world,
 			writing_style: writingStyle,
-			item_owner: item?.owner ?? '',
-			item_name: item?.itemName ?? '',
-			item_description: item?.itemDescription ?? '',
+			...extra,
 			char: character.name,
 			user: userInfo.name
 		};
-		let prompt = processConditionals(await readPrompt(`action_${type}`), values);
+		let prompt = processConditionals(await readPrompt(promptKey), values);
 		for (const [name, value] of Object.entries(values)) {
 			prompt = prompt.replaceAll(`{{${name}}}`, () => value);
 		}
@@ -540,7 +631,7 @@ class SceneService {
 			const result = await callLlm({
 				messages: [{ role: 'user', content: prompt.trim() }],
 				settings,
-				logType: `action-${type}`,
+				logType,
 				logCharacterName: 'Narrator',
 				logUserName: userInfo.name
 			});

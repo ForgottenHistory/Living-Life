@@ -15,18 +15,21 @@
 		onGenerateImage?: (type: 'character' | 'user' | 'scene' | 'raw') => void;
 		/** Scene actions menu (encounters): the narrator looks, explores, narrates. */
 		onSceneAction?: (type: SceneActionType) => void;
+		/** Location actions menu (encounters): go somewhere else together. */
+		onGoSomewhere?: () => void;
 		/** Who "Look at …" names, in the scene actions menu. */
 		characterName?: string;
 		/** See-through bar, for pages with art behind the chat (encounter scene stage). */
 		translucent?: boolean;
 	}
 
-	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, characterName = 'them', translucent = false }: Props = $props();
+	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, characterName = 'them', translucent = false }: Props = $props();
 
 	let input = $state('');
 	let showImageDropdown = $state(false);
 	let showImpersonateDropdown = $state(false);
 	let showActionsDropdown = $state(false);
+	let showLocationDropdown = $state(false);
 	let textareaRef = $state<HTMLTextAreaElement | undefined>(undefined);
 	let highlightRef = $state<HTMLDivElement | undefined>(undefined);
 
@@ -131,6 +134,9 @@
 		if (!target.closest('.actions-dropdown-container')) {
 			showActionsDropdown = false;
 		}
+		if (!target.closest('.location-dropdown-container')) {
+			showLocationDropdown = false;
+		}
 		if (!target.closest('.impersonate-dropdown-container')) {
 			showImpersonateDropdown = false;
 		}
@@ -200,6 +206,39 @@
 									</svg>
 									<span class="truncate">Narrate Scene</span>
 								</button>
+						</div>
+					{/if}
+				</div>
+			{/if}
+			<!-- Location actions (encounters): things to do with where you are -->
+			{#if onGoSomewhere}
+				<div class="relative location-dropdown-container">
+					<button
+						onclick={() => (showLocationDropdown = !showLocationDropdown)}
+						{disabled}
+						class="p-3 text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
+						title="Location"
+						aria-label="Location"
+					>
+						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+						</svg>
+					</button>
+					{#if showLocationDropdown}
+						<div class="absolute bottom-full left-0 mb-2 w-56 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-xl shadow-xl overflow-hidden z-50">
+							<button
+								onclick={() => {
+									showLocationDropdown = false;
+									onGoSomewhere?.();
+								}}
+								class="w-full px-4 py-2.5 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition flex items-center gap-3"
+							>
+								<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+								</svg>
+								<span class="truncate">Go somewhere together</span>
+							</button>
 						</div>
 					{/if}
 				</div>

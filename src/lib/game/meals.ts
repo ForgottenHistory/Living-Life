@@ -17,7 +17,8 @@ export const MEAL_MINUTES = 30;
 
 export const MEALS: readonly Meal[] = [
 	{ id: 'cafe-lunch', locationId: 'cafe', name: 'Sandwich and coffee', price: 9 },
-	{ id: 'bar-food', locationId: 'bar', name: 'Burger and fries', price: 15 }
+	{ id: 'bar-food', locationId: 'bar', name: 'Burger and fries', price: 15 },
+	{ id: 'ramen-bowl', locationId: 'ramen', name: 'Bowl of ramen', price: 12 }
 ];
 
 export function getMeal(id: string): Meal | null {

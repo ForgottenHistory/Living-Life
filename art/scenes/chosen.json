@@ -40,5 +40,11 @@
 		"afternoon": 1,
 		"evening": 2,
 		"night": 1
+	},
+	"ramen": {
+		"morning": 2,
+		"afternoon": 1,
+		"evening": 1,
+		"night": 2
 	}
 }

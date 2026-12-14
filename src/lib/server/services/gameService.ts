@@ -23,9 +23,30 @@ import {
 import { GameActionError } from './gameActionError';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
+import { contactService } from './contactService';
 
 // Re-exported so endpoints keep importing it from here.
 export { GameActionError };
+
+/**
+ * Whether you can go from where you are to `locationId`: a known place, not
+ * this one, and open when you'd arrive (judged on arrival, not departure).
+ * Shared by travelling alone and going somewhere together from an encounter.
+ */
+export function assertCanTravel(game: Game, locationId: string): void {
+	if (!isKnownLocation(locationId)) {
+		throw new GameActionError('No such place in the city', 400);
+	}
+	if (locationId === game.locationId) {
+		throw new GameActionError("You're already here", 400);
+	}
+	const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
+	const destination = getLocation(locationId);
+	if (!isOpenAt(destination, arrival.hour)) {
+		const opens = destination.hours ? ` It opens at ${hourLabel(destination.hours.open)}.` : '';
+		throw new GameActionError(`${destination.name} would be closed by the time you got there.${opens}`, 409);
+	}
+}
 export { spendTime };
 
 /** The outcome of an action that moves the clock. */
@@ -141,22 +162,7 @@ class GameService {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
-		if (!isKnownLocation(locationId)) {
-			throw new GameActionError('No such place in the city', 400);
-		}
-		if (locationId === game.locationId) {
-			throw new GameActionError("You're already here", 400);
-		}
-
-		const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
-		const destination = getLocation(locationId);
-		if (!isOpenAt(destination, arrival.hour)) {
-			const opens = destination.hours ? ` It opens at ${hourLabel(destination.hours.open)}.` : '';
-			throw new GameActionError(
-				`${destination.name} would be closed by the time you got there.${opens}`,
-				409
-			);
-		}
+		assertCanTravel(game, locationId);
 
 		const spent = spendTime(game, TRAVEL_HOURS * MINUTES_PER_HOUR);
 		const [updated] = await db
@@ -186,6 +192,56 @@ class GameService {
 			.set({
 				// Whoever was here has moved on; spending time may bring someone new.
 				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId, 'waited') : NO_ENCOUNTER),
+				...spent.set,
+				updatedAt: new Date()
+			})
+			.where(eq(games.id, gameId))
+			.returning();
+		// Any encounter that just ended can now be remembered (in the background)
+		memoryService.summariseEnded(gameId, userId);
+		return { game: updated, passedOut: spent.passedOut };
+	}
+
+	/**
+	 * Ask someone in your phone to come and meet you here. They take
+	 * TRAVEL_HOURS to arrive, which you spend waiting (needs move, and you can
+	 * pass out, in which case they find nobody); then they're your encounter,
+	 * 'called', and open the scene once engaged. Only in public places, like
+	 * every encounter, and the place must still be open when they get there.
+	 * They don't get a say: you've agreed it by text, or you just ask.
+	 */
+	async callOver(gameId: number, userId: number, characterId: number): Promise<ActionResult | null> {
+		const game = await this.getGameById(gameId, userId);
+		if (!game) return null;
+
+		const here = getLocation(game.locationId);
+		if (!here.isPublic) {
+			throw new GameActionError('You can only meet people out in the city', 400);
+		}
+		if (!(await contactService.get(game.id, characterId))) {
+			throw new GameActionError("You don't have their number", 400);
+		}
+		if (game.encounterCharacterId === characterId) {
+			throw new GameActionError("They're already here", 400);
+		}
+		const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
+		if (!isOpenAt(here, arrival.hour)) {
+			throw new GameActionError(`${here.name} would be closed by the time they got here`, 409);
+		}
+
+		const spent = spendTime(game, TRAVEL_HOURS * MINUTES_PER_HOUR);
+		const [updated] = await db
+			.update(games)
+			.set({
+				// Whoever was here has moved on; they arrive (unless you passed out)
+				...(spent.passedOut === null
+					? {
+							encounterCharacterId: characterId,
+							encounterApproach: 'called' as const,
+							encounterActivity: 'waited' as const,
+							encounterConversationId: null
+						}
+					: NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})

@@ -4,6 +4,7 @@ import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
 import { encounterService } from '$lib/server/services/encounterService';
 import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
+import { contactService } from '$lib/server/services/contactService';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -45,5 +46,14 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		summary: m.summary
 	}));
 
-	return { user, game, encounter, pulledIntoChat, memories };
+	// Who you can call over: the people in your phone
+	const contacts = (await contactService.list(game)).map(({ characterId, name, image, place, nearby }) => ({
+		characterId,
+		name,
+		image,
+		place,
+		nearby
+	}));
+
+	return { user, game, encounter, pulledIntoChat, memories, contacts };
 };

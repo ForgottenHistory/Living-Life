@@ -17,7 +17,11 @@ export const ENCOUNTER_CHANCE = 0.33;
 /** Of those encounters, the share where they come over to you rather than you to them. */
 export const CHARACTER_APPROACH_CHANCE = 0.5;
 
-export type EncounterApproach = 'player' | 'character';
+/**
+ * Who made the move: you spotted them ('player'), they came over ('character'),
+ * or you called them over and they came to meet you ('called').
+ */
+export type EncounterApproach = 'player' | 'character' | 'called';
 
 /**
  * What you were doing when the encounter rolled, stored with it
@@ -69,7 +73,7 @@ export interface Encounter {
 	name: string | null;
 	/** Null with no portrait, and while they're a stranger. */
 	image: string | null;
-	/** 'player': you spot them. 'character': they come over to you. */
+	/** 'player': you spot them. 'character': they come over to you. 'called': you asked them over. */
 	approach: EncounterApproach;
 }
 

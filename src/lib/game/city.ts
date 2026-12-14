@@ -137,6 +137,20 @@ export const LOCATIONS: readonly Location[] = [
 			evening: 'The after-work rush: every rack and bench taken, music up, the windows dark and full of reflections.',
 			night: 'Nearly empty under the fluorescent lights: one or two late lifters with headphones in, the desk unstaffed, the street outside asleep.'
 		}
+	},
+	{
+		id: 'ramen',
+		name: 'Noodle Lantern',
+		description:
+			'A tiny ramen shop behind a split cloth curtain: a single wooden counter of a dozen stools facing the open kitchen, steam rising from the big stockpots, a paper lantern hanging over the door.',
+		hours: { open: 10, close: 2 },
+		isPublic: true,
+		atPhase: {
+			morning: 'Just opened: the curtain freshly hung, cool morning light, a couple of early customers at the counter while the cook rolls out the first noodles of the day.',
+			afternoon: 'The lunch crowd: office workers elbow to elbow at the counter, slurping fast, a short queue waiting by the door.',
+			evening: 'Warm and busy: the lantern lit outside, every stool taken, bowls passed over the counter through clouds of steam.',
+			night: 'The late crowd: a few night owls and people on their way home from the bars, hunched over bowls, the cook leaning on the counter chatting.'
+		}
 	}
 ];
 

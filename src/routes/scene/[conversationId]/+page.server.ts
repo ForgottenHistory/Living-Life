@@ -2,7 +2,6 @@ import { redirect, error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { sceneService } from '$lib/server/services/sceneService';
-import { getLocation } from '$lib/game/city';
 import { contactService } from '$lib/server/services/contactService';
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
@@ -45,12 +44,16 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 			id: scene.game.id,
 			day: scene.game.day,
 			hour: scene.game.hour,
-			minute: scene.game.minute
+			minute: scene.game.minute,
+			hunger: scene.game.hunger,
+			fatigue: scene.game.fatigue
 		},
-		// Where the encounter happened: fixed at Engage, so an ended scene read
-		// later still names (and shows) the right place.
-		locationId: scene.conversation.encounterLocationId ?? scene.game.locationId,
-		placeName: getLocation(scene.conversation.encounterLocationId ?? scene.game.locationId).name,
+		// Where you are: while it's live, where you are now (you may have gone
+		// somewhere together); once it's over, where the encounter happened,
+		// fixed at Engage, so an ended scene read later still names the place.
+		locationId: scene.isLive
+			? scene.game.locationId
+			: (scene.conversation.encounterLocationId ?? scene.game.locationId),
 		isLive: scene.isLive,
 		// Whether they're in your phone (swapped here or in an earlier encounter)
 		hasNumber: (await contactService.get(scene.game.id, scene.character.id)) !== null

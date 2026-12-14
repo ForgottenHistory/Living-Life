@@ -3,6 +3,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import SleepModal from '$lib/components/game/SleepModal.svelte';
+	import CallOverModal from '$lib/components/game/CallOverModal.svelte';
 	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -75,6 +76,7 @@
 	let phase = $derived(phaseAt(game.hour));
 	let hereScene = $derived(sceneImage(here, game.hour));
 	let sleepOpen = $state(false);
+	let callOverOpen = $state(false);
 
 	function whenLabel(at: { day: number; hour: number }): string {
 		if (at.day === game.day && at.hour === game.hour) return 'now';
@@ -208,6 +210,14 @@
 		notice = passedOutNotice(result);
 	}
 
+	// Someone in your phone comes to meet you here: you wait while they get here
+	async function callOver(characterId: number, name: string) {
+		const result = await passTime(`call:${characterId}`, `Waiting for ${name}…`, here.name, `/api/games/${game.id}/call-over`, {
+			body: { characterId }
+		});
+		notice = passedOutNotice(result);
+	}
+
 	async function eat(mealId: string, name: string) {
 		const result = await passTime(`eat:${mealId}`, `Eating: ${name.toLowerCase()}…`, here.name, `/api/games/${game.id}/eat`, {
 			body: { mealId }
@@ -252,7 +262,9 @@
 		if (busy || entering) return;
 		enteringLabel = game.encounterConversationId
 			? `Back to ${encounterName}…`
-			: encounter?.approach === 'character'
+			: encounter?.approach === 'called'
+				? `${encounterName} arrives…`
+				: encounter?.approach === 'character'
 				? `${encounterName} comes over to you…`
 				: `You go over to ${encounterName}…`;
 		entering = true;
@@ -416,12 +428,18 @@
 							</div>
 						{/if}
 						<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mt-3">
-							{encounter.approach === 'character' ? 'Someone comes over' : 'You run into someone'}
+							{encounter.approach === 'called'
+								? 'You asked them over'
+								: encounter.approach === 'character'
+									? 'Someone comes over'
+									: 'You run into someone'}
 						</p>
 						<p class="text-lg font-semibold text-[var(--text-primary)] mt-1">
-							{encounter.approach === 'character'
-								? `${encounterName} comes over to you.`
-								: `${encounterName} is here.`}
+							{encounter.approach === 'called'
+								? `${encounterName} is here to meet you.`
+								: encounter.approach === 'character'
+									? `${encounterName} comes over to you.`
+									: `${encounterName} is here.`}
 						</p>
 						<div class="flex items-center gap-2 mt-3">
 							<button
@@ -489,6 +507,33 @@
 								{busy === 'wait' ? 'Waiting…' : 'Wait'}
 							</button>
 						</div>
+
+						<!-- Meeting someone you know: only out in the city, like every encounter -->
+						{#if here.isPublic}
+							<div
+								class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
+							>
+								<div class="min-w-0">
+									<p class="font-semibold text-[var(--text-primary)]">Call someone over</p>
+									<p class="text-xs text-[var(--text-muted)] mt-1">
+										{TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} for them to get here
+									</p>
+								</div>
+								{#if data.contacts.length === 0}
+									<span class="text-xs text-[var(--text-muted)]">Nobody in your phone yet</span>
+								{:else if !isOpenAt(here, arrivalHour)}
+									<span class="text-xs text-[var(--text-muted)]">Closed before they'd get here</span>
+								{:else}
+									<button
+										onclick={() => (callOverOpen = true)}
+										disabled={busy !== null}
+										class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+									>
+										Call…
+									</button>
+								{/if}
+							</div>
+						{/if}
 
 						{#if atHome}
 							<div
@@ -711,6 +756,8 @@
 		sleeping={busy === 'sleep'}
 		onSleep={sleep}
 	/>
+
+	<CallOverModal bind:show={callOverOpen} placeName={here.name} contacts={data.contacts} onCall={callOver} />
 
 	{#if passing}
 		<TimePassing

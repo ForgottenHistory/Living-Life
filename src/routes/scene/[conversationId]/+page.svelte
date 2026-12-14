@@ -7,6 +7,8 @@
 	import ChatMessages from '$lib/components/chat/ChatMessages.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import ChatWorldPanel, { type WorldStateData } from '$lib/components/chat/ChatWorldPanel.svelte';
+	import GoTogetherModal from '$lib/components/game/GoTogetherModal.svelte';
+	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -28,6 +30,12 @@
 	let messages = $state<Message[]>(data.messages as Message[]);
 	// svelte-ignore state_referenced_locally
 	let clock = $state({ day: data.game.day, hour: data.game.hour, minute: data.game.minute });
+	// svelte-ignore state_referenced_locally
+	let needs = $state({ hunger: data.game.hunger, fatigue: data.game.fatigue });
+	// Where you are: changes when you go somewhere together
+	// svelte-ignore state_referenced_locally
+	let locationId = $state(data.locationId);
+	let placeName = $derived(getLocation(locationId).name);
 
 	let character = $derived(data.character);
 	let sending = $state(false);
@@ -54,7 +62,7 @@
 	// at the phase the clock is in, so it changes as the chat moves time on.
 	// Off gives the plain chat.
 	let stage = $derived(data.user.sceneStageChat);
-	let sceneSrc = $derived(sceneImage(getLocation(data.locationId), clock.hour));
+	let sceneSrc = $derived(sceneImage(getLocation(locationId), clock.hour));
 
 	// World panel (General settings, off by default; ported from Tenants). Shows
 	// what's stored at once, then rewrites it, since the clock has usually moved
@@ -185,6 +193,7 @@
 			}
 			messages = result.messages;
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+			needs = { hunger: result.game.hunger, fatigue: result.game.fatigue };
 			if (result.newContact) {
 				hasNumber = true;
 				gotNumberNotice = true;
@@ -253,6 +262,69 @@
 	function lookAtItem(entity: string, itemName: string, itemDescription: string) {
 		const owner = entity === 'user' ? userName || data.user.displayName : entity;
 		sceneAction('look_item', { owner, itemName, itemDescription });
+	}
+
+	// Going somewhere together (the location menu): the travel time runs on the
+	// time-passing screen, as in the city, then the narrator's way over arrives
+	let showGoTogether = $state(false);
+	let passing = $state<{
+		label: string;
+		place: string;
+		from: TimeSnapshot;
+		to: TimeSnapshot | null;
+		fromScene: string;
+		toScene: string | null;
+	} | null>(null);
+	let finishPassing: (() => void) | null = null;
+
+	async function goTogether(to: string) {
+		if (sending || !data.isLive) return;
+		sending = true;
+		error = null;
+		const from = { ...clock, ...needs };
+		passing = {
+			label: `Heading to ${getLocation(to).name} with ${character.name}…`,
+			place: `From ${placeName}`,
+			from,
+			to: null,
+			fromScene: sceneSrc,
+			toScene: null
+		};
+		try {
+			const response = await fetch(`/api/scenes/${data.conversationId}/move`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ locationId: to })
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'You could not go there';
+				passing = null;
+				return;
+			}
+			const game = result.game;
+			passing = {
+				...passing!,
+				to: { day: game.day, hour: game.hour, minute: game.minute, hunger: game.hunger, fatigue: game.fatigue },
+				toScene: sceneImage(getLocation(game.locationId), game.hour)
+			};
+			await new Promise<void>((resolve) => (finishPassing = resolve));
+			finishPassing = null;
+			passing = null;
+			clock = { day: game.day, hour: game.hour, minute: game.minute };
+			needs = { hunger: game.hunger, fatigue: game.fatigue };
+			locationId = game.locationId;
+			if (result.message && !messages.find((m) => m.id === result.message.id)) {
+				messages = [...messages, result.message];
+			}
+			if (result.problems?.length) error = result.problems.join(' ');
+			setTimeout(() => chatMessages?.scrollToBottom(), 100);
+		} catch {
+			error = 'You could not go there';
+			passing = null;
+		} finally {
+			sending = false;
+		}
 	}
 
 	async function leave() {
@@ -383,7 +455,7 @@
 </script>
 
 <svelte:head>
-	<title>{character.name} · {data.placeName} | Living Life</title>
+	<title>{character.name} · {placeName} | Living Life</title>
 </svelte:head>
 
 <MainLayout user={data.user} currentPath="/scene/{data.conversationId}">
@@ -424,7 +496,7 @@
 						{character.name}
 					</h1>
 					<p class="text-sm text-[var(--text-muted)] truncate">
-						{data.placeName}{#if hasNumber}{' · '}<span class="text-[var(--text-secondary)]">In your phone</span>{/if}
+						{placeName}{#if hasNumber}{' · '}<span class="text-[var(--text-secondary)]">In your phone</span>{/if}
 					</p>
 				</div>
 			</div>
@@ -559,10 +631,31 @@
 				onRegenerate={regenerateLastMessage}
 				onImpersonate={impersonate}
 				onSceneAction={(type) => sceneAction(type)}
+				onGoSomewhere={() => (showGoTogether = true)}
 				characterName={character.name}
 				translucent={stage}
 			/>
 			</div>
 		{/if}
 	</div>
+
+	<GoTogetherModal
+		bind:show={showGoTogether}
+		day={clock.day}
+		hour={clock.hour}
+		{locationId}
+		characterName={character.name}
+		onGo={goTogether}
+	/>
+	{#if passing}
+		<TimePassing
+			label={passing.label}
+			place={passing.place}
+			from={passing.from}
+			to={passing.to}
+			fromScene={passing.fromScene}
+			toScene={passing.toScene}
+			onDone={() => finishPassing?.()}
+		/>
+	{/if}
 </MainLayout>
