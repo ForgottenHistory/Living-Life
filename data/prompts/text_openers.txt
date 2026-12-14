@@ -1,0 +1,13 @@
+# One opener style per line: Name | what it is | examples, separated by ; | how to use it.
+# A proactive text picks one at random. Lines starting with # are ignored.
+Vibe | Share your current mood or state | bored out of my mind; can't sleep; having one of those days | Show what state you're in and invite conversation naturally
+Life update | Share what's happening | just got home from the craziest day; finally done with [thing]; stuck in [place] rn | Update them on your life without asking for input, just share
+Back to when you met | A moment from meeting in person | still thinking about [moment from when you met]; you were right about [thing from then] | Bring up something specific from a time you met in person, as it comes back to you now
+Callback | Something from your texts | been thinking about what you said about [topic]; so I actually tried [thing we talked about] | Reference something from earlier texts and build on it
+Check-in | Follow up on something they mentioned | how'd [thing they mentioned] go?; did you end up [doing that thing]? | Only if you're following up on something specific they shared
+Opinion | Ask for their take | need your opinion on something; help me settle a debate; honest question | Ask for their take on something specific
+Something happened | Lead with something that happened | you won't believe what just happened; okay so weird thing | Lead with something funny, weird or interesting that happened
+Hot take | Start with something thought-provoking | okay controversial opinion:; weird question but | Start with something thought-provoking or playful
+Random thought | A random observation | shower thought:; random but; been wondering | Share a random observation or thought
+Playful challenge | Make it interactive | okay quick: would you rather; bet you can't | Make it interactive and fun
+Excitement or frustration | Share a strong feeling about something | I'm SO excited about; ugh I can't stand when | Share something you're feeling strongly about right now

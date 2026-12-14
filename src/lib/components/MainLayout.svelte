@@ -6,6 +6,7 @@
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { parseSdImage } from '$lib/sdImage';
+	import { initSocket } from '$lib/stores/socket';
 
 	interface Props {
 		// getUserById strips the hash before anything reaches the client
@@ -31,6 +32,8 @@
 	// The Phone view: the life's contacts, latest texts first
 	let contactList = $state<ContactList>(getContactsCache());
 	let contacts = $derived(contactList.contacts);
+	// Texts you haven't read, across the phone (the Phone tab's badge)
+	let unread = $derived(contacts.reduce((sum, c) => sum + c.unread, 0));
 
 	// Encounters or Phone. A thread opens on Phone and a scene on Encounters;
 	// elsewhere it's whichever you picked last.
@@ -111,6 +114,9 @@
 		loadContacts();
 		// A thread page says when you've texted, so the latest text shows here
 		window.addEventListener('contactsUpdated', loadContacts);
+		// Someone texted you out of the blue (the server's user room)
+		const socket = initSocket();
+		socket?.on('text-received', loadContacts);
 
 		// Load active persona
 		loadActivePersona();
@@ -124,6 +130,7 @@
 		return () => {
 			window.removeEventListener('personaUpdated', handlePersonaUpdate);
 			window.removeEventListener('contactsUpdated', loadContacts);
+			socket?.off('text-received', loadContacts);
 		};
 	});
 
@@ -208,6 +215,16 @@
 								: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
 						>
 							{tab.label}
+							{#if tab.id === 'phone' && unread > 0}
+								<span
+									class="ml-1 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full text-xs font-bold tabular-nums {view === tab.id
+										? 'bg-[var(--on-accent)] text-[var(--accent-primary)]'
+										: 'bg-[var(--accent-primary)] text-[var(--on-accent)]'}"
+									aria-label="{unread} unread"
+								>
+									{unread}
+								</span>
+							{/if}
 						</button>
 					{/each}
 				</div>
@@ -325,13 +342,27 @@
 												</span>
 											{/if}
 										</div>
-										<p class="text-xs truncate {contact.lastText && !contact.nearby ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
+										<p class="text-xs truncate flex items-center gap-2 {contact.unread > 0
+											? 'text-[var(--text-primary)] font-semibold'
+											: contact.lastText && !contact.nearby
+												? 'text-[var(--text-secondary)]'
+												: 'text-[var(--text-muted)]'}">
+											<span class="truncate flex-1">
 											{#if contact.nearby}
 												Here with you
 											{:else if contact.lastText}
 												{contact.lastText.mine ? 'You: ' : ''}{parseSdImage(contact.lastText.content) ? 'Photo' : contact.lastText.content.split('\n').filter(Boolean).at(-1)}
 											{:else}
 												Met at {contact.place}
+											{/if}
+											</span>
+											{#if contact.unread > 0 && !contact.nearby}
+												<span
+													class="inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums flex-shrink-0"
+													aria-label="{contact.unread} unread"
+												>
+													{contact.unread}
+												</span>
 											{/if}
 										</p>
 									</div>
@@ -509,8 +540,11 @@
 		class="fixed left-{sidebarCollapsed
 			? '0'
 			: '[312px]'} top-1/2 -translate-y-1/2 z-50 bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-secondary)] p-2 rounded-r-lg shadow-md hover:bg-[var(--bg-tertiary)] transition"
-		title={sidebarCollapsed ? 'Show encounters' : 'Hide encounters'}
+		title={sidebarCollapsed ? (unread > 0 ? `Show encounters (${unread} unread texts)` : 'Show encounters') : 'Hide encounters'}
 	>
+		{#if sidebarCollapsed && unread > 0}
+			<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[var(--accent-primary)] border-2 border-[var(--bg-secondary)]"></span>
+		{/if}
 		<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 			{#if sidebarCollapsed}
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />

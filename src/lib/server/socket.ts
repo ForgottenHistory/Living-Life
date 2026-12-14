@@ -31,6 +31,11 @@ export function initSocketServer(httpServer: Server) {
 	io.on('connection', (socket) => {
 		logger.info(`Socket connected: ${socket.id}`);
 
+		// The user's own room, for things not tied to a page (a text out of the
+		// blue). Auth is the userId cookie, as everywhere else.
+		const userId = /(?:^|;\s*)userId=(\d+)/.exec(socket.handshake.headers.cookie ?? '')?.[1];
+		if (userId) socket.join(`user-${userId}`);
+
 		socket.on('disconnect', () => {
 			logger.info(`Socket disconnected: ${socket.id}`);
 		});

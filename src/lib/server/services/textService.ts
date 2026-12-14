@@ -9,7 +9,7 @@ import { personaService } from './personaService';
 import { llmSettingsService } from './llmSettingsService';
 import { generateChatCompletion, generateImpersonation } from '../llm';
 import type { ImpersonateStyle } from '$lib/types/chat';
-import { phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { durationLabel, minutesBetween, phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
 import { spendTimeAwake } from '$lib/game/needs';
@@ -123,6 +123,106 @@ class TextService {
 			.from(messages)
 			.where(eq(messages.conversationId, conversationId))
 			.orderBy(messages.createdAt, messages.id);
+	}
+
+	/**
+	 * The thread's messages, all marked read: what the thread page shows after
+	 * anything you do there. Their texts after `lastReadMessageId` are unread
+	 * (the phone's badges); rewritten rows get new ids, so this runs after each.
+	 */
+	async seen(conversationId: number): Promise<Message[]> {
+		const all = await this.getMessages(conversationId);
+		const lastId = all.reduce((max, m) => Math.max(max, m.id), 0);
+		await db.update(conversations).set({ lastReadMessageId: lastId }).where(eq(conversations.id, conversationId));
+		return all;
+	}
+
+	/**
+	 * Cupid-AI's proactive message, at a moment of the game: after an action
+	 * that turned up no encounter, a contact may text you out of the blue
+	 * (`users.textProactiveChance` percent, 0 = never), picked at random from
+	 * your phone. Run in the background, never awaited: it costs no time and
+	 * the text arrives when it's written, stamped at `game`'s time.
+	 *
+	 * The first text since swapping numbers is an icebreaker
+	 * (`text_proactive_first.txt`) and always goes. Later ones ask the Decision
+	 * LLM first (`text_proactive_decision.txt`: yes unless a timing expectation
+	 * in the thread is still open), then write a fresh opener
+	 * (`text_proactive.txt` with a random style from `text_openers.txt`). The
+	 * thread comes with the meetings they remember, so they can bring one up.
+	 * Like a reply, the decision engine may add a photo and sets a new mood.
+	 * The sidebar hears of it over the socket (`text-received`, the user's room)
+	 * and shows it unread. Failures are only logged: nobody is waiting on it.
+	 */
+	async textFirst(game: Game, userId: number): Promise<void> {
+		const [user] = await db.select({ chance: users.textProactiveChance }).from(users).where(eq(users.id, userId)).limit(1);
+		if (!user || Math.random() * 100 >= user.chance) return;
+		const people = (await contactService.list(game)).filter((c) => !c.nearby);
+		if (people.length === 0) return;
+		const pick = people[Math.floor(Math.random() * people.length)];
+		const thread = await this.open(userId, pick.characterId);
+		// The life must still be this one, and nobody must be with you by now
+		if (!thread || thread.game.id !== game.id || thread.game.encounterConversationId !== null) return;
+		const { conversation, character, contact } = thread;
+
+		const settings = await llmSettingsService.getUserSettings(userId);
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const raw = await this.getMessages(conversation.id);
+		const last = [...raw].reverse().find((m) => m.sentDay !== null);
+		const since = last ? { day: last.sentDay!, hour: last.sentHour ?? 0, minute: last.sentMinute ?? 0 } : contact;
+		const gapMinutes = Math.max(0, minutesBetween(since, game));
+		const first = raw.length === 0;
+		const gap = `${durationLabel(gapMinutes)} after ${first ? 'swapping numbers' : 'the last text'}`;
+		console.log(`📨 ${character.name} may text first (${gap})`);
+
+		const scenario = await this.buildScenario(thread, game, userId, userInfo.name);
+		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
+		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
+
+		if (!first) {
+			let card: Record<string, unknown> = {};
+			try {
+				const parsed = JSON.parse(character.cardData);
+				card = parsed.data ?? parsed;
+			} catch {
+				// The description column is enough
+			}
+			const decision = await decisionEngineService.decideProactive({
+				userId,
+				characterName: character.name,
+				userName: userInfo.name,
+				description: character.description || (typeof card.description === 'string' ? card.description : ''),
+				scenario,
+				transcript: transcriptOf(history, character.name, userInfo.name),
+				gap: durationLabel(gapMinutes)
+			});
+			if (!decision.shouldSend) return;
+		}
+
+		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, true);
+		if (outcome.problem) console.error(`📨 ${character.name}'s text: ${outcome.problem}`);
+		const note = await readPrompt(first ? 'text_proactive_first' : 'text_proactive');
+		const filled = fillProactive(note, {
+			char: character.name,
+			user: userInfo.name,
+			gap,
+			gap_note: gapNote(gapMinutes),
+			opener: first ? '' : await randomOpener()
+		});
+		const reply = await generateChatCompletion(
+			history,
+			character,
+			settings,
+			'text',
+			`${await this.replyScenario(scenario, outcome, thread, userInfo.name)}\n\n${filled}`,
+			TEXT_PROMPT_KEY
+		);
+		const lines = [...(outcome.photo ? [outcome.photo.content] : []), ...splitLines(reply.content)];
+		if (lines.length === 0) return;
+		await this.writeReply(thread, lines, game, reply.reasoning);
+		getSocketServer()
+			?.to(`user-${userId}`)
+			.emit('text-received', { characterId: character.id, name: character.name });
 	}
 
 	/** The `{{scenario}}` for a reply: how you know each other, where you are, when it is, and what they remember. */
@@ -346,7 +446,7 @@ class TextService {
 		await this.writeReply(thread, replyLines, updatedGame, reply.reasoning);
 
 		return {
-			messages: await this.getMessages(conversation.id),
+			messages: await this.seen(conversation.id),
 			game: updatedGame,
 			problems: outcome.problem ? [outcome.problem] : []
 		};
@@ -382,7 +482,8 @@ class TextService {
 		history: Message[],
 		scenario: string,
 		userId: number,
-		userName: string
+		userName: string,
+		proactive = false
 	): Promise<PhotoOutcome> {
 		const { character, conversation } = thread;
 		const baseTags = character.imageTags?.trim() ?? '';
@@ -418,7 +519,9 @@ class TextService {
 		// Mood, goal and state, Cupid's triggers: none yet, time passed (or a
 		// meeting) before your latest texts (the closing TIME PASSED note; the
 		// old ones no longer apply), or every Nth reply
-		const timePassed = history.at(-1)?.role === 'system' && history.at(-1)!.content.startsWith('[TIME PASSED');
+		// A text out of the blue starts fresh, as Cupid resets mood for one
+		const timePassed =
+			proactive || (history.at(-1)?.role === 'system' && history.at(-1)!.content.startsWith('[TIME PASSED'));
 		const moodEvery = user?.moodEvery ?? 0;
 		const wantMood =
 			!conversation.characterMood || timePassed || (moodEvery > 0 && (replies.length + 1) % moodEvery === 0);
@@ -718,7 +821,7 @@ class TextService {
 		const { swipes } = this.versionsOf(reply);
 		swipes.push(content);
 		await this.replaceReply(thread, reply, content, generated.reasoning, { swipes, current: swipes.length - 1 });
-		return { messages: await this.getMessages(conversation.id), problems: outcome.problem ? [outcome.problem] : [] };
+		return { messages: await this.seen(conversation.id), problems: outcome.problem ? [outcome.problem] : [] };
 	}
 
 	/** Show another version of their last reply (`index` into its versions). Takes no time. */
@@ -735,7 +838,7 @@ class TextService {
 			throw new GameActionError('No such version.', 400);
 		}
 		await this.replaceReply(thread, reply, swipes[index], null, { swipes, current: index });
-		return { messages: await this.getMessages(thread.conversation.id) };
+		return { messages: await this.seen(thread.conversation.id) };
 	}
 
 	/**
@@ -771,7 +874,7 @@ class TextService {
 		await this.findInThread(thread, messageId);
 		await db.update(messages).set({ content }).where(eq(messages.id, messageId));
 		await this.syncVersions(thread.conversation.id);
-		return { messages: await this.getMessages(thread.conversation.id) };
+		return { messages: await this.seen(thread.conversation.id) };
 	}
 
 	/** Delete one text and everything after it, as in an encounter. The clock stays. */
@@ -783,7 +886,7 @@ class TextService {
 			.delete(messages)
 			.where(and(eq(messages.conversationId, thread.conversation.id), gte(messages.id, messageId)));
 		await this.syncVersions(thread.conversation.id);
-		return { messages: await this.getMessages(thread.conversation.id) };
+		return { messages: await this.seen(thread.conversation.id) };
 	}
 }
 
@@ -854,6 +957,42 @@ function transcriptOf(timeline: Message[], characterName: string, userName: stri
 }
 
 /** A text's lines, each its own bubble (blank lines dropped). */
+/** Cupid's time-specific line for a proactive text. */
+function gapNote(minutes: number): string {
+	const hours = minutes / 60;
+	if (hours < 3) return 'The time gap is short: keep it casual and immediate, like you just thought of it.';
+	if (hours < 12) return 'Several hours have passed: you can mention "earlier" or "this morning/afternoon" if it comes naturally.';
+	if (hours < 24) return "It's been most of a day: you can acknowledge the gap if it fits.";
+	return 'It\'s been over a day: you can mention "yesterday" or the time since if it feels natural.';
+}
+
+/**
+ * One opener style from `text_openers.txt`, at random, in Cupid's format:
+ * `Name | description | examples; … | instruction` per line, `#` for comments.
+ */
+async function randomOpener(): Promise<string> {
+	const styles = (await readPrompt('text_openers'))
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line && !line.startsWith('#'))
+		.map((line) => line.split('|').map((part) => part.trim()))
+		.filter((parts) => parts.length >= 4);
+	if (styles.length === 0) return 'Start with something interesting and engaging.';
+	const [name, description, examples, instruction] = styles[Math.floor(Math.random() * styles.length)];
+	const quoted = examples
+		.split(';')
+		.map((e) => e.trim())
+		.filter(Boolean)
+		.map((e) => `"${e}"`)
+		.join(', ');
+	return `${name} (${description}):\n- Examples: ${quoted}\n- ${instruction}`;
+}
+
+/** Fill a proactive prompt's `{{key}}`s; values go in through functions, so `$&` stays literal. */
+function fillProactive(template: string, values: Record<string, string>): string {
+	return template.replace(/\{\{(\w+)\}\}/g, (match, key: string) => (key in values ? values[key] : match)).trim();
+}
+
 function splitLines(text: string): string[] {
 	return text
 		.split('\n')

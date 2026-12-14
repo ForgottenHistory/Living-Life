@@ -136,6 +136,7 @@ class EmploymentService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		gameService.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut, minutes, earned };
 	}
 }

@@ -772,7 +772,32 @@ mutual (giving yours or getting theirs both count).
     the socket (`text-character`). Cupid's edit modals not ported.
   - The parser strips `*` and backticks but not `_` (state ids have them).
   - Not ported from Cupid: voice, unmatch, background "Mood" effects.
-- **Not yet:** characters texting first, unread counts.
+- **Texts out of the blue** (Cupid-AI's proactive messages,
+  `textService.textFirst`): when travel, wait, eat or a work shift turns up
+  no encounter (and you didn't pass out; not Call over, someone's coming),
+  `users.textProactiveChance` percent (General settings → Phone, default 20,
+  0 = never) that a random contact texts you. **Background, never awaited**
+  (`gameService.maybeTextFirst`): costs no time, stamped at the action's end
+  time, failures only logged. The first text since swapping numbers is an
+  icebreaker (`text_proactive_first.txt`, always sent); later ones ask the
+  Decision LLM first (`text_proactive_decision.txt`, Cupid's: yes unless a
+  timing expectation in the thread is still open), then write a fresh opener
+  (`text_proactive.txt` + a random style from `text_openers.txt`, `Name |
+  description | examples; … | instruction` per line, and Cupid's gap line).
+  The note goes on the reply's scenario only, like `number_exchange`. The
+  thread carries the [IN PERSON] meetings, so they bring up last night. The
+  usual decision call runs with `proactive` (mood/goal/state decided fresh;
+  a photo possible). No cap on unanswered texts in a row (Cupid had one).
+- **Unread:** `conversations.lastReadMessageId`; their texts after it are
+  unread (`ContactListItem.unread`). `textService.seen()` marks the thread
+  read: the thread page's load and every thread action's returned messages
+  (rewritten rows get new ids). The sidebar shows a count on each row, a
+  total on the Phone tab, and a dot on the collapsed sidebar's toggle; it
+  refetches on `text-received`, emitted to the user's socket room
+  (`user-<id>`, joined from the `userId` cookie on connect; `MainLayout`
+  inits the socket).
+- **Not yet:** characters texting first on their own schedule (only after
+  your actions).
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone
 

@@ -1,0 +1,22 @@
+You decide whether {{char}} texts {{user}} right now, unprompted.
+
+{{char}}:
+{{description}}
+
+{{scenario}}
+
+THE THREAD SO FAR:
+{{history}}
+
+It's been {{gap}} since the last text.
+
+The default is YES: people text the people they're into. Say NO only if one of these applies:
+1. Either of them set a specific time to talk that hasn't come yet ("text me at 5", "talk tomorrow").
+2. Either of them said they're busy and would reach out when free, and not enough time has passed.
+3. Some other timing expectation from either side is still open.
+
+If none apply, YES.
+
+Output exactly these two lines, nothing else:
+Should Send: [yes/no]
+Reason: [one short sentence]

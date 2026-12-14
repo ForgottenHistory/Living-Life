@@ -24,6 +24,7 @@ export const users = sqliteTable('users', {
 	textImageCooldown: integer('text_image_cooldown').notNull().default(3), // Fewest replies between photos in a text thread (0 = none), Cupid-AI's image cooldown
 	textReactionCooldown: integer('text_reaction_cooldown').notNull().default(4), // Fewest texts of yours between reactions to them (0 = none)
 	textThoughtFrequency: integer('text_thought_frequency').notNull().default(5), // Their inner thought shows every N replies in a text thread (0 = off), Cupid-AI's thought frequency
+	textProactiveChance: integer('text_proactive_chance').notNull().default(20), // Percent chance a contact texts you after an action that turns up no encounter (0 = never), Cupid-AI's proactive messages
 	textMoodFrequency: integer('text_mood_frequency').notNull().default(5), // A text thread's mood, goal and state are decided again every N replies (0 = only when unset or after time passes)
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
@@ -286,6 +287,7 @@ export const conversations = sqliteTable('conversations', {
 	// A text thread with a contact (textService), not an encounter: one per
 	// contact per life. Kept out of the encounter list and encounter memory.
 	isTextThread: integer('is_text_thread', { mode: 'boolean' }).notNull().default(false),
+	lastReadMessageId: integer('last_read_message_id').notNull().default(0), // A text thread's newest message you've seen; their texts after it are unread
 	// A text thread's character mood, goal and state (Cupid-AI's), set by the phone's decision engine
 	characterMood: text('character_mood'),
 	characterGoal: text('character_goal'),

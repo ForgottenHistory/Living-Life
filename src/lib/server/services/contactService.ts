@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, contacts, conversations, messages } from '../db/schema';
 import type { Contact, Game } from '../db/schema';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt } from 'drizzle-orm';
 import { getLocation } from '$lib/game/city';
 import { readPrompt } from '../prompts';
 
@@ -30,6 +30,8 @@ export interface ContactListItem {
 	lastText: LastText | null;
 	/** They're your encounter right now: right here, so no texting them. */
 	nearby: boolean;
+	/** Their texts you haven't seen (after the thread's `lastReadMessageId`). */
+	unread: number;
 }
 
 /**
@@ -88,6 +90,7 @@ class ContactService {
 					image: thumbnail || image,
 					place: getLocation(locationId).name,
 					nearby: game.encounterCharacterId === row.characterId,
+					unread: await this.unreadCount(gameId, row.characterId),
 					lastText: last && {
 						content: last.content,
 						mine: last.role === 'user',
@@ -101,6 +104,24 @@ class ContactService {
 		}
 		// Newest text first (message ids only grow); the untexted keep name order
 		return items.sort((a, b) => b.latestId - a.latestId).map(({ item }) => item);
+	}
+
+	/** Their texts in your thread with them that came after the last one you saw. */
+	private async unreadCount(gameId: number, characterId: number): Promise<number> {
+		const [row] = await db
+			.select({ n: count() })
+			.from(messages)
+			.innerJoin(conversations, eq(conversations.id, messages.conversationId))
+			.where(
+				and(
+					eq(conversations.gameId, gameId),
+					eq(conversations.characterId, characterId),
+					eq(conversations.isTextThread, true),
+					eq(messages.role, 'assistant'),
+					gt(messages.id, conversations.lastReadMessageId)
+				)
+			);
+		return row?.n ?? 0;
 	}
 
 	/** The newest message in your thread with them, if you've texted. */

@@ -24,6 +24,7 @@ import { GameActionError } from './gameActionError';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
+import { textService } from './textService';
 
 // Re-exported so endpoints keep importing it from here.
 export { GameActionError };
@@ -178,6 +179,7 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		this.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut };
 	}
 
@@ -199,6 +201,7 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		this.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut };
 	}
 
@@ -289,6 +292,7 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		this.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut };
 	}
 
@@ -323,6 +327,15 @@ class GameService {
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
 		return { game: updated, minutes };
+	}
+
+	/**
+	 * Nobody turned up: someone in your phone may text you instead
+	 * (`textService.textFirst`, in the background). Not if you passed out.
+	 */
+	maybeTextFirst(game: Game, userId: number, passedOut: number | null): void {
+		if (passedOut !== null || game.encounterCharacterId !== null) return;
+		textService.textFirst(game, userId).catch((error) => console.error('📨 Text out of the blue failed:', error));
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

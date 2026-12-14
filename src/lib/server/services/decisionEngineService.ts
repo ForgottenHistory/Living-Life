@@ -5,6 +5,7 @@ import { callLlm } from './llmCallService';
 import type { CharacterState } from '../characterStates';
 
 const TEXT_DECISION_PROMPT_KEY = 'text_decision';
+const PROACTIVE_DECISION_PROMPT_KEY = 'text_proactive_decision';
 
 /** What the Decision LLM chose for a text reply. */
 export interface TextDecision {
@@ -127,6 +128,61 @@ class DecisionEngineService {
 		}
 		console.log(`🧠 Decision for ${characterName}:`, decision);
 		return decision;
+	}
+
+	/**
+	 * Cupid-AI's proactive decision: should they text you now, unprompted?
+	 * Yes by default; no only when a timing expectation in the thread is still
+	 * open ("text me at 5", "I'll message you when I'm done").
+	 * `text_proactive_decision.txt`, `Should Send:` / `Reason:` lines. Throws
+	 * when the call fails.
+	 */
+	async decideProactive({
+		userId,
+		characterName,
+		userName,
+		description,
+		scenario,
+		transcript,
+		gap
+	}: {
+		userId: number;
+		characterName: string;
+		userName: string;
+		description: string;
+		scenario: string;
+		transcript: string;
+		/** How long since the last text, e.g. "13 hours 3 minutes" */
+		gap: string;
+	}): Promise<{ shouldSend: boolean; reason: string | null }> {
+		const settings = await decisionEngineSettingsService.getUserSettings(userId);
+		const fill = (text: string) =>
+			text.replace(/\{\{char\}\}/gi, () => characterName).replace(/\{\{user\}\}/gi, () => userName);
+		const prompt = (await readPrompt(PROACTIVE_DECISION_PROMPT_KEY))
+			.replace(/\{\{char\}\}/g, () => characterName)
+			.replace(/\{\{user\}\}/g, () => userName)
+			.replace(/\{\{description\}\}/g, () => fill(description))
+			.replace(/\{\{scenario\}\}/g, () => scenario)
+			.replace(/\{\{gap\}\}/g, () => gap)
+			.replace(/\{\{history\}\}/g, () => transcript)
+			.trim();
+		const result = await callLlm({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			logType: 'decision',
+			logCharacterName: characterName,
+			logUserName: userName
+		});
+		// Cupid's parser: the line by its label, "no" when it's missing
+		let shouldSend = false;
+		let reason: string | null = null;
+		for (const line of result.content.split('\n')) {
+			const clean = line.replace(/[*`]/g, '').trim();
+			if (/^should send:/i.test(clean)) shouldSend = clean.split(':')[1].trim().toLowerCase().startsWith('yes');
+			else if (/^reason:/i.test(clean)) reason = clean.slice(clean.indexOf(':') + 1).trim() || null;
+		}
+		console.log(`📨 Proactive decision for ${characterName}: ${shouldSend ? 'SEND' : "DON'T SEND"} - ${reason}`);
+		return { shouldSend, reason };
 	}
 }
 

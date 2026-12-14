@@ -12,6 +12,7 @@
 	let autoWrapActions = $state(false);
 	let sceneRecallPercent = $state(15);
 	let textImageCooldown = $state(3);
+	let textProactiveChance = $state(20);
 	let textReactionCooldown = $state(4);
 	let textThoughtFrequency = $state(5);
 	let textMoodFrequency = $state(5);
@@ -40,6 +41,7 @@
 				autoWrapActions = data.autoWrapActions ?? false;
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 				textImageCooldown = data.textImageCooldown ?? 3;
+				textProactiveChance = data.textProactiveChance ?? 20;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
 				textThoughtFrequency = data.textThoughtFrequency ?? 5;
 				textMoodFrequency = data.textMoodFrequency ?? 5;
@@ -66,13 +68,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -565,6 +567,25 @@
 							</p>
 
 							<div class="space-y-4">
+								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
+									<p class="font-medium text-[var(--text-primary)] mb-1">Texts Out of the Blue</p>
+									<p class="text-sm text-[var(--text-muted)] mb-4">
+										When travelling, waiting, eating or a work shift turns up nobody, the chance
+										that someone in your phone texts you first. They may bring up a time you met.
+										0 turns it off.
+									</p>
+									<label class="flex items-center gap-4">
+										<input
+											type="number"
+											min="0"
+											max="100"
+											step="1"
+											bind:value={textProactiveChance}
+											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+										/>
+										<span class="text-[var(--text-muted)]">%</span>
+									</label>
+								</div>
 								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
 									<p class="font-medium text-[var(--text-primary)] mb-1">Replies Between Photos</p>
 									<p class="text-sm text-[var(--text-muted)] mb-4">
