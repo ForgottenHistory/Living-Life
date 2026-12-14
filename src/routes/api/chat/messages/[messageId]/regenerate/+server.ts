@@ -164,10 +164,19 @@ export const POST: RequestHandler = async ({ params, cookies }) => {
 
 		// Parse existing swipes and reasoning arrays
 		const swipes = message.swipes ? JSON.parse(message.swipes) : [message.content];
-		// Get existing reasoning array or create with null for existing swipes
-		const existingReasoning: (string | null)[] = message.reasoning
-			? JSON.parse(message.reasoning)
-			: new Array(swipes.length).fill(null);
+		// Reasoning per swipe. A reply that has never been swiped stores its
+		// reasoning as plain text, not an array (as the display already allows):
+		// that's the first swipe's.
+		let existingReasoning: (string | null)[] = [];
+		if (message.reasoning) {
+			try {
+				const parsed = JSON.parse(message.reasoning);
+				existingReasoning = Array.isArray(parsed) ? parsed : [message.reasoning];
+			} catch {
+				existingReasoning = [message.reasoning];
+			}
+		}
+		while (existingReasoning.length < swipes.length) existingReasoning.push(null);
 
 		// Add new variant to swipes and reasoning
 		swipes.push(newContent);
