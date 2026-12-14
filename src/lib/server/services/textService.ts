@@ -443,17 +443,35 @@ class TextService {
 		}
 		if (!sendImage) return {};
 
-		const { generatedTags } = await imageTagGenerationService.generateTags({
-			userId,
-			conversationContext: [
-				`${character.name} is taking a photo right now and texting it to ${userName}. ${userName} is not with them.`,
-				scenario,
-				transcript
-			].join('\n\n'),
-			characterName: character.name,
-			imageTags: baseTags,
-			contextualTags: character.contextualTags || ''
+		// Earlier photos as the prompt sees them, and whether time has passed
+		// (a TIME PASSED or IN PERSON marker) since the last: they've changed
+		const photoAt = history.flatMap((m, i) => (m.role === 'assistant' && m.content.startsWith('[Photo: ') ? [i] : []));
+		const previousPhotos = photoAt.map((i) => {
+			const tags = history[i].content.slice('[Photo: '.length, -1);
+			return tags.startsWith(`${baseTags}, `) ? tags.slice(baseTags.length + 2) : tags;
 		});
+		const timePassed =
+			photoAt.length > 0 &&
+			history
+				.slice(photoAt[photoAt.length - 1] + 1)
+				.some((m) => m.role === 'system' && /^\[(TIME PASSED|IN PERSON)/.test(m.content));
+		let generatedTags: string;
+		try {
+			generatedTags = await imageTagGenerationService.generateTextPhotoTags({
+				userId,
+				characterName: character.name,
+				userName,
+				baseTags,
+				contextualTags: character.contextualTags || '',
+				scenario,
+				transcript,
+				previousPhotos,
+				timePassed
+			});
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			return { problem: `${character.name} meant to send a photo, but the Image LLM failed: ${reason}` };
+		}
 		if (!generatedTags) {
 			return { problem: `${character.name} meant to send a photo, but the Image LLM chose no tags for it.` };
 		}

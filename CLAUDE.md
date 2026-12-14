@@ -640,11 +640,17 @@ mutual (giving yours or getting theirs both count).
   the Prompts page. Edits and deletes don't touch memory: a stretch already
   summarised keeps its summary.
 - **Decision engine and photos** (Cupid-AI's, `decisionEngineService`,
-  `textService.decidePhoto`): before a reply (send and reroll), the
+  `textService.decide`): before a reply (send and reroll), the
   **Decision** LLM reads the thread (`text_decision.txt`, Cupid's prompt,
   `Key: value` lines parsed by prefix) and decides `Send Image`. Yes → the
-  **Image** LLM picks Danbooru tags (`imageTagGenerationService`, told it's a
-  photo they're texting, plus the scenario) → `sdService` renders them on the
+  **Image** LLM picks Danbooru tags in one call, Cupid's way
+  (`imageTagGenerationService.generateTextPhotoTags`, `text_image_tags.txt`:
+  Cupid's tag prompt sections in its order, with your tag library
+  `data/tags_<userId>.txt` from the Tags page, the base appearance, the
+  scenario and the thread). Earlier photos in the timeline are listed so the
+  **outfit stays the same**, unless a TIME PASSED or IN PERSON marker came
+  since the last one (Cupid's time-gap rule: new clothes). Library chat keeps
+  the template's three-call tagging → `sdService` renders them on the
   character's base `imageTags` → saved to `data/images/`, served by
   `/api/images/[filename]` (was missing from the copy). The photo is a row of
   its own, first in the reply, in the template's `[SD_IMAGE]url|tags[/SD_IMAGE]`
@@ -672,8 +678,10 @@ mutual (giving yours or getting theirs both count).
     within `users.textReactionCooldown` (default 4) of your texts since the
     last one; the prompt's Reaction part is left out then (`{{#if react}}`).
     With neither a reaction nor a photo possible there's no decision call.
-  - **Your personal `text_decision.txt`** is Cupid's Explicit preset wording
-    (flirty image guidelines); the tracked default is toned down.
+  - **Your personal `text_decision.txt` and `text_image_tags.txt`** are your
+    Cupid wording (Explicit preset, `imageTagPrompts.json`); the tracked
+    defaults are Cupid's clean built-ins, toned down. Your tag library is
+    Cupid's `danbooru_tags.txt`.
   - **Next (agreed):** Thought, Character Mood / Goal / State, added one at a
     time to the same decision. Not voice, not unmatch.
 - **Not yet:** characters texting first, unread counts.

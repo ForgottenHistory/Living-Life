@@ -1,4 +1,5 @@
 import { readPrompt } from '../prompts';
+import { processConditionals } from '../llm';
 import { imageLlmSettingsService } from './imageLlmSettingsService';
 import { callLlm } from './llmCallService';
 import fs from 'fs/promises';
@@ -165,6 +166,76 @@ class ImageTagGenerationService {
 			console.error('❌ Failed to generate image tags:', error.message);
 			return { generatedTags: '', alwaysTags: imageTags };
 		}
+	}
+
+	/**
+	 * Tags for a photo someone texts you, Cupid-AI's way: one Image LLM call
+	 * on `text_image_tags.txt` (Cupid's tag prompt sections in its order), with
+	 * your tag library, the base appearance, the thread and the situation.
+	 * Earlier photos in the thread are listed so the outfit stays the same
+	 * (`same_outfit`), unless time has passed since the last one
+	 * (`new_outfit`: they've changed). Returns the chosen tags, or '' on
+	 * failure (thrown errors included, so the caller can say so).
+	 */
+	async generateTextPhotoTags({
+		userId,
+		characterName,
+		userName,
+		baseTags,
+		contextualTags,
+		scenario,
+		transcript,
+		previousPhotos,
+		timePassed
+	}: {
+		userId: number;
+		characterName: string;
+		userName: string;
+		baseTags: string;
+		contextualTags: string;
+		scenario: string;
+		transcript: string;
+		/** Tags of the photos they sent earlier, oldest first (without the base tags) */
+		previousPhotos: string[];
+		/** Time passed (or a meeting) since the last of them */
+		timePassed: boolean;
+	}): Promise<string> {
+		const [settings, template, tagLibrary] = await Promise.all([
+			imageLlmSettingsService.getUserSettings(userId),
+			readPrompt('text_image_tags'),
+			this.loadTagLibrary(userId)
+		]);
+		const previous = previousPhotos.map((tags, i) => `Image ${i + 1}: ${tags}`).join('\n');
+		// Values go in through functions, so `$&` in what people wrote stays literal
+		const prompt = processConditionals(template, {
+			tag_library: tagLibrary.trim(),
+			same_outfit: previous && !timePassed ? 'yes' : '',
+			new_outfit: previous && timePassed ? 'yes' : ''
+		})
+			.replace(/\{\{char\}\}/g, () => characterName)
+			.replace(/\{\{user\}\}/g, () => userName)
+			.replace(/\{\{tag_library\}\}/g, () => tagLibrary.trim())
+			.replace(/\{\{base_tags\}\}/g, () => baseTags)
+			.replace(/\{\{contextual_tags\}\}/g, () => contextualTags || 'none')
+			.replace(/\{\{scenario\}\}/g, () => scenario)
+			.replace(/\{\{previous_photos\}\}/g, () => previous)
+			.replace(/\{\{history\}\}/g, () => transcript)
+			.replace(/\n{3,}/g, '\n\n')
+			.trim();
+
+		const content = await this.callImageLLM({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			tagType: 'text-photo'
+		});
+		// One line of tags; drop a "Tags:" label or stray line breaks
+		const tags = content
+			.replace(/^[^:\n]*tags\s*:/i, '')
+			.split(/[,\n]/)
+			.map((tag) => tag.trim())
+			.filter(Boolean);
+		console.log(`🎨 Photo tags for ${characterName}:`, tags.join(', '));
+		return [...new Set(tags)].join(', ');
 	}
 
 	/**

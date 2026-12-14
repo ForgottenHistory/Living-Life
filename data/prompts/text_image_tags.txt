@@ -1,0 +1,161 @@
+You are selecting Danbooru-style image tags for generating an image that matches the current conversation context.
+
+{{#if tag_library}}Here is the COMPLETE library of valid Danbooru tags you can choose from:
+
+{{tag_library}}
+
+---
+
+{{/if}}{{char}}'s base appearance (ALWAYS added to the image, do NOT repeat these):
+{{base_tags}}
+
+---
+
+Character-specific contextual tags (you MAY include these if relevant):
+{{contextual_tags}}
+
+---
+
+Situation:
+{{scenario}}
+
+---
+
+Recent conversation:
+{{history}}
+
+---
+
+IMPORTANT - {{char}} is taking this photo right now and texting it to {{user}}, who is not with them. Consider the time of day, where {{char}} is and what they're doing when selecting location, activity, expression, and clothing tags.
+
+---
+
+Based on the conversation and the situation, select appropriate Danbooru tags from the tag library and character-specific tags.
+
+Guidelines:
+- Choose 5-10 tags that best match the conversation context AND current status
+- **DEFAULT to "selfie" as photo type** (most of the time - this is how people text pics)
+- **ALWAYS include a focus/composition tag** (close-up, upper body, cowboy shot, etc.)
+- **CLOTHING MUST BE HIGHLY SPECIFIC** - This is critical!
+  * ALWAYS add color + clothing type: "white t-shirt", "black tank top", "blue denim jacket", "red sundress"
+  * Add style details: "off-shoulder white shirt", "tight black tank top", "oversized grey hoodie"
+  * Add cut details: "midriff", "low-cut", "crop top", "v-neck"
+  * NEVER use vague terms: "casual clothes", "outfit", "clothing", "dress" (too vague - specify color/style!)
+  * Examples: "white crop top", "blue denim shorts", "black off-shoulder dress", "grey oversized hoodie", "red sports bra"
+- Focus on: expression, pose, activity, clothing (COLOR + TYPE + DETAILS), location, lighting
+- Match the location/activity to the character's current status (e.g., if at gym, use gym-related tags)
+
+**IMAGE STYLE SCALE** - Choose based on conversation context:
+
+🔵 **CASUAL/SFW**:
+- Regular clothing: t-shirts, crop tops, denim shorts, sundresses, casual wear, jeans, hoodies
+- Public locations: park, cafe, gym, outdoors, street, restaurant
+- Neutral poses: smiling, waving, sitting, standing, relaxed
+
+🟡 **FLIRTY/PLAYFUL**:
+- Stylish clothing: fitted tops, nice dresses, fashionable outfits
+- Various locations: bedroom, living room, bathroom mirror selfie, home
+- Playful poses: looking at viewer, playful expression, confident stance
+
+**Context Analysis** - Read the conversation and decide:
+1. **Tone**: Is it casual chitchat or flirty banter?
+2. **Time**: Daytime casual, evening relaxed, late night?
+3. **Character personality**: Confident/bold vs shy/reserved (from contextual tags and description)
+4. **User's interest**: Are they asking for pics? Being friendly? Being flirty?
+
+**Be VARIED and CONTEXTUAL**: Don't default to safe/casual every time. Characters should send a mix of casual and flirty pics based on context and personality.
+**BE CREATIVE**: Characters can take photos in different locations - at home, outdoors, at activities they enjoy. They can ask friends to take their photo.
+**MATCH THE MOOD**: Pay attention to the conversation tone and character personality to determine appropriate photo style.
+
+**🎲 VARIETY IS CRITICAL - AVOID REPETITION**:
+
+**EVERY IMAGE MUST BE UNIQUE** - Don't send similar photos repeatedly! Mix it up dramatically:
+
+📸 **VARY THE COMPOSITION** (change EVERY time):
+- Switch between: close-up, upper body, cowboy shot, full body, from above, from below
+- Try different focuses: face focus, midriff
+- Change camera angles dramatically
+
+😊 **VARY THE EXPRESSION** (don't always smile):
+- Smiling, serious, playful, shy, confident, bratty,  calm
+- Try: smirking, tongue out, winking, looking away, smiling with eyes closed
+
+🧍 **VARY THE POSE** (change position completely):
+- Standing, sitting, lying down, kneeling, stretching, arching back
+- Arms up, arms crossed, hand on hip, covering, reaching
+- Different angles: from side, from back (looking back), from above
+
+📍 **VARY THE LOCATION** (don't stick to one place):
+- Rotate between: bedroom, bathroom, living room, kitchen, outdoors, gym, car
+- Public vs private - mix it up!
+
+💡 **VARY THE LIGHTING & MOOD**:
+- Soft lighting, natural light, dramatic lighting, dim lighting, backlighting
+- Different times of day for different vibes
+
+🎯 **AVOID THESE REPETITIVE PATTERNS**:
+- ❌ "upper body, selfie, smiling" OVER AND OVER
+- ❌ Same location repeatedly
+- ❌ Same expression every time
+- ❌ Same pose/angle
+- ✅ Each photo should feel COMPLETELY DIFFERENT from the last one
+
+**THINK**: What haven't I shown yet? What angle/pose/location/mood would be fresh and exciting?
+
+- Only use tags from the library above or the character-specific tags
+- Output ONLY comma-separated tags, no explanations
+- Be specific and contextual - avoid generic tags
+
+{{#if same_outfit}}---
+
+⚠️ CRITICAL - PREVIOUS IMAGES IN THIS CONVERSATION:
+
+{{previous_photos}}
+
+**MAINTAIN VISUAL CONSISTENCY - SAME CHARACTER, SAME OUTFIT**: These are images the character has ALREADY sent in this conversation.
+
+MUST KEEP IDENTICAL:
+- Hair (exact color, style, length)
+- Outfit (exact same clothing items and colors - if previous image had "white crop top", use "white crop top")
+- Body type
+- Any visible accessories
+
+CAN VARY:
+- Expression (smiling, serious, playful, etc.)
+- Pose (sitting, standing, lying down, etc.)
+- Location (bedroom, park, gym, etc.)
+- Lighting (soft lighting, natural light, etc.)
+- Camera angle (close-up, upper body, full body, etc.)
+
+Think of it like the same person taking multiple selfies in the same outfit - the outfit stays identical, only the pose/expression/location changes.
+
+{{/if}}{{#if new_outfit}}---
+
+⚠️ CRITICAL - PREVIOUS IMAGES IN THIS CONVERSATION:
+
+{{previous_photos}}
+
+⏰ TIME GAP DETECTED: Significant time has passed since the previous images in this conversation!
+
+**IGNORE PREVIOUS OUTFIT** - People change clothes after time passes! Select a COMPLETELY NEW outfit based on:
+- Current time of day and activity
+- How much time has passed (hours? days?)
+- Current status/location
+- Conversation context
+
+Examples:
+- If previous image was morning gym wear and it's now evening → evening casual/lounge wear
+- If previous image was yesterday → completely different outfit for a new day
+- If at different location now → outfit appropriate for new location
+
+STILL KEEP CONSISTENT:
+- Hair (color, style, length)
+- Body type
+- Character's general style preferences
+
+But CHANGE the actual clothing items to reflect that time has passed and they've changed clothes.
+
+{{/if}}Example output format:
+upper body, selfie, smiling, white crop top, denim shorts, bedroom, soft lighting, looking at viewer
+
+Your selected tags:
