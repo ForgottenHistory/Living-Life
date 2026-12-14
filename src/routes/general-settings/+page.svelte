@@ -13,6 +13,7 @@
 	let sceneRecallPercent = $state(15);
 	let textImageCooldown = $state(3);
 	let textReactionCooldown = $state(4);
+	let textThoughtFrequency = $state(5);
 	let anonymousStrangers = $state(false);
 	let approachStartsChat = $state(false);
 	let sceneStageChat = $state(true);
@@ -39,6 +40,7 @@
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 				textImageCooldown = data.textImageCooldown ?? 3;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
+				textThoughtFrequency = data.textThoughtFrequency ?? 5;
 				anonymousStrangers = data.anonymousStrangers ?? false;
 				approachStartsChat = data.approachStartsChat ?? false;
 				sceneStageChat = data.sceneStageChat ?? true;
@@ -62,13 +64,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -555,7 +557,8 @@
 							<h2 class="text-lg font-semibold text-[var(--text-primary)] mb-4">Phone</h2>
 							<p class="text-sm text-[var(--text-muted)] mb-4">
 								Before someone texts back, the Decision LLM decides whether they react to your
-								text and whether a photo goes with the reply. Only characters with Image Tags
+								text and whether a photo goes with the reply, and now and then what they're
+								really thinking. Only characters with Image Tags
 								(profile, Edit Image) send photos.
 							</p>
 
@@ -592,6 +595,24 @@
 											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 										/>
 										<span class="text-[var(--text-muted)]">texts</span>
+									</label>
+								</div>
+								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
+									<p class="font-medium text-[var(--text-primary)] mb-1">Thought Frequency</p>
+									<p class="text-sm text-[var(--text-muted)] mb-4">
+										Every this many replies, their private thought shows over their picture for a
+										few seconds. Never saved. 0 turns thoughts off.
+									</p>
+									<label class="flex items-center gap-4">
+										<span class="text-[var(--text-muted)]">Every</span>
+										<input
+											type="number"
+											min="0"
+											step="1"
+											bind:value={textThoughtFrequency}
+											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+										/>
+										<span class="text-[var(--text-muted)]">replies</span>
 									</label>
 								</div>
 							</div>

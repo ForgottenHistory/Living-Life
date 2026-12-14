@@ -682,8 +682,13 @@ mutual (giving yours or getting theirs both count).
     Cupid wording (Explicit preset, `imageTagPrompts.json`); the tracked
     defaults are Cupid's clean built-ins, toned down. Your tag library is
     Cupid's `danbooru_tags.txt`.
-  - **Next (agreed):** Thought, Character Mood / Goal / State, added one at a
-    time to the same decision. Not voice, not unmatch.
+  - **Thought** (same call, Cupid's): every `users.textThoughtFrequency`
+    replies of theirs (default 5; Cupid counted 10 messages from both sides,
+    but rows here are one per line), their private inner monologue. Emitted
+    over the socket (`text-thought`), shown 8 s at the top left of the
+    portrait, **never saved**. Hidden with the portrait (below `lg`).
+  - **Next (agreed):** Character Mood / Goal / State, added to the same
+    decision. Not voice, not unmatch.
 - **Not yet:** characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone

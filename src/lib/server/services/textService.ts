@@ -360,6 +360,9 @@ class TextService {
 	 *   (Generate) means no reaction. A reroll decides it again. Spaced out:
 	 *   not within `users.textReactionCooldown` texts of yours since the last
 	 *   one (the prompt doesn't ask then).
+	 * - every `users.textThoughtFrequency` replies, their **thought** (private
+	 *   inner monologue): sent over the socket and shown for a moment over
+	 *   their picture, never saved (Cupid's).
 	 * - whether a **photo** goes with the reply: if so the Image LLM picks tags
 	 *   for it from the thread and the place and time, and SD renders it on top
 	 *   of the character's base appearance (`imageTags`). Like Cupid, only
@@ -382,7 +385,11 @@ class TextService {
 		const { character, conversation } = thread;
 		const baseTags = character.imageTags?.trim() ?? '';
 		const [user] = await db
-			.select({ cooldown: users.textImageCooldown, reactionGap: users.textReactionCooldown })
+			.select({
+				cooldown: users.textImageCooldown,
+				reactionGap: users.textReactionCooldown,
+				thoughtEvery: users.textThoughtFrequency
+			})
 			.from(users)
 			.where(eq(users.id, userId))
 			.limit(1);
@@ -402,7 +409,10 @@ class TextService {
 		const lastReacted = earlier.findLastIndex((run) => run.some((m) => m.reaction));
 		const textsBetween = lastReacted === -1 ? Infinity : earlier.length - 1 - lastReacted;
 		const canReact = yours.length > 0 && textsBetween >= (user?.reactionGap ?? 0);
-		if (!canSendImage && !canReact) {
+		// Cupid's thought frequency: every Nth reply of theirs (this one counted)
+		const thoughtEvery = user?.thoughtEvery ?? 0;
+		const wantThought = thoughtEvery > 0 && (replies.length + 1) % thoughtEvery === 0;
+		if (!canSendImage && !canReact && !wantThought) {
 			// Nothing to decide; a reroll inside the gap drops its old reaction
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, null);
 			return {};
@@ -430,6 +440,7 @@ class TextService {
 				lastText: yours.map((m) => m.content).join('\n'),
 				canReact,
 				canSendImage,
+				wantThought,
 				recentPhotos:
 					recent > 0
 						? `RECENT PHOTOS: ${character.name} sent ${recent} photo${recent === 1 ? '' : 's'} in their last few replies. Space them out!`
@@ -437,6 +448,10 @@ class TextService {
 			});
 			sendImage = decision.sendImage;
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, decision.reaction);
+			// Shown for a moment and never saved, as in Cupid
+			if (decision.thought) {
+				getSocketServer()?.to(`conversation-${conversation.id}`).emit('text-thought', { thought: decision.thought });
+			}
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
 			return { problem: `The Decision LLM failed, so there's no reaction${canSendImage ? ' or photo' : ''}: ${reason}` };

@@ -17,6 +17,7 @@ DECISION TIME: Output your decision in this EXACT plaintext format:
 
 {{#if react}}Reaction: [emoji or "none"]
 {{/if}}{{#if image}}Send Image: [yes/no]
+{{/if}}{{#if thought}}Thought: [internal monologue - 1-2 sentences about how {{char}} feels about the conversation]
 {{/if}}Reason: [brief explanation in one sentence]
 
 Guidelines:
@@ -37,5 +38,10 @@ Guidelines:
   * Rapid-fire photos with no purpose → NO (that's spamming)
 
   Ask yourself: "Is there a reason to send a pic right now, or am I just doing it automatically?"
+{{/if}}{{#if thought}}- "Thought": This is {{char}}'s internal monologue - what they're REALLY thinking/feeling about the conversation.
+  * Keep it 1-2 sentences max
+  * Be honest about their feelings (interest, confusion, attraction, concern, excitement, etc.)
+  * Can reveal things they wouldn't say out loud
+  * Examples: "He's really sweet, but I'm not sure if he's just being polite or actually interested." / "This conversation is so easy and fun - I could talk to him for hours."
 {{/if}}
 Output ONLY the required lines in the exact format shown above, nothing else.

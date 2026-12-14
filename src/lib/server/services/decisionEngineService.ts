@@ -10,6 +10,8 @@ export interface TextDecision {
 	/** An emoji on your latest text, or null (most of the time) */
 	reaction: string | null;
 	sendImage: boolean;
+	/** Their private inner monologue, when one was asked for */
+	thought: string | null;
 	reason: string | null;
 }
 
@@ -19,8 +21,9 @@ export interface TextDecision {
  * (`text_decision.txt`, plain `Key: value` lines, parsed by their prefix as
  * Cupid's `parseDecisionResponse` does). It never writes the reply itself.
  *
- * It decides a reaction to your latest text (when there is a new one) and,
- * when a photo is possible, whether one goes with the reply.
+ * It decides a reaction to your latest text (when there is a new one),
+ * whether a photo goes with the reply (when one is possible) and, every few
+ * replies, their private thought.
  */
 class DecisionEngineService {
 	/**
@@ -37,6 +40,7 @@ class DecisionEngineService {
 		lastText,
 		canReact,
 		canSendImage,
+		wantThought,
 		recentPhotos
 	}: {
 		userId: number;
@@ -51,6 +55,8 @@ class DecisionEngineService {
 		canReact: boolean;
 		/** Image Tags set and not in the cooldown: else the prompt doesn't ask */
 		canSendImage: boolean;
+		/** A thought is due this reply (Cupid's every-N thought frequency) */
+		wantThought: boolean;
 		/** A note that photos went out lately, or '' */
 		recentPhotos: string;
 	}): Promise<TextDecision> {
@@ -63,7 +69,8 @@ class DecisionEngineService {
 			recent_photos: canSendImage ? recentPhotos : '',
 			image: canSendImage ? 'yes' : '',
 			last_text: lastText,
-			react: canReact && lastText ? 'yes' : ''
+			react: canReact && lastText ? 'yes' : '',
+			thought: wantThought ? 'yes' : ''
 		})
 			.replace(/\{\{char\}\}/g, () => characterName)
 			.replace(/\{\{user\}\}/g, () => userName)
@@ -86,6 +93,7 @@ class DecisionEngineService {
 		// Only what was asked for counts
 		if (!canSendImage) decision.sendImage = false;
 		if (!canReact || !lastText) decision.reaction = null;
+		if (!wantThought) decision.thought = null;
 		console.log(`🧠 Decision for ${characterName}:`, decision);
 		return decision;
 	}
@@ -93,7 +101,7 @@ class DecisionEngineService {
 
 /** Cupid's parser: each line by its label; anything missing stays "no". */
 export function parseTextDecision(content: string): TextDecision {
-	const decision: TextDecision = { reaction: null, sendImage: false, reason: null };
+	const decision: TextDecision = { reaction: null, sendImage: false, thought: null, reason: null };
 	for (const raw of content.split('\n')) {
 		// Models sometimes bold or bullet the labels
 		const line = raw.replace(/[*_`]/g, '').replace(/^\s*[-•]\s*/, '').trim();
@@ -104,6 +112,8 @@ export function parseTextDecision(content: string): TextDecision {
 		if (reaction && reaction.toLowerCase() !== 'none') decision.reaction = reaction.split(/\s/)[0].replace(/^["']|["']$/g, '') || null;
 		const image = value('Send Image:');
 		if (image !== null) decision.sendImage = image.toLowerCase().startsWith('yes');
+		const thought = value('Thought:');
+		if (thought) decision.thought = thought.replace(/^["']|["']$/g, '');
 		const reason = value('Reason:');
 		if (reason) decision.reason = reason;
 	}

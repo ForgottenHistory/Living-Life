@@ -37,6 +37,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		autoWorldStateMaxMessages: user.autoWorldStateMaxMessages,
 		textImageCooldown: user.textImageCooldown,
 		textReactionCooldown: user.textReactionCooldown,
+		textThoughtFrequency: user.textThoughtFrequency,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -49,7 +50,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -87,6 +88,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		autoWorldStateMaxMessages?: number;
 		textImageCooldown?: number;
 		textReactionCooldown?: number;
+		textThoughtFrequency?: number;
 	} = {};
 	if (chatLayout) updateData.chatLayout = chatLayout;
 	if (avatarStyle) updateData.avatarStyle = avatarStyle;
@@ -119,7 +121,15 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		updateData.textReactionCooldown = textReactionCooldown;
 	}
 
+	// A thought every N replies: a whole number, 0 for off
+	if (textThoughtFrequency !== undefined) {
+		if (typeof textThoughtFrequency !== 'number' || !Number.isInteger(textThoughtFrequency) || textThoughtFrequency < 0) {
+			return json({ error: 'Thought frequency must be a whole number, 0 or more' }, { status: 400 });
+		}
+		updateData.textThoughtFrequency = textThoughtFrequency;
+	}
+
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency });
 };

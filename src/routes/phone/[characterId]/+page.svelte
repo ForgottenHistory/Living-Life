@@ -63,14 +63,27 @@
 		messages[index] = { ...messages[index], reaction };
 	}
 
+	// Their private thought, every few replies (Cupid-AI's): over their picture
+	// for 8 seconds, never saved
+	let thought = $state<string | null>(null);
+	let thoughtTimer: ReturnType<typeof setTimeout> | undefined;
+	function onThought({ thought: next }: { thought: string }) {
+		thought = next;
+		clearTimeout(thoughtTimer);
+		thoughtTimer = setTimeout(() => (thought = null), 8000);
+	}
+
 	onMount(() => {
 		portraitHidden = localStorage.getItem('phonePortraitHidden') === 'true';
 		initSocket();
 		joinConversation(data.conversationId);
 		getSocket()?.on('text-reaction', onReaction);
+		getSocket()?.on('text-thought', onThought);
 	});
 	onDestroy(() => {
+		clearTimeout(thoughtTimer);
 		getSocket()?.off('text-reaction', onReaction);
+		getSocket()?.off('text-thought', onThought);
 		leaveConversation(data.conversationId);
 	});
 	function togglePortrait() {
@@ -401,6 +414,15 @@
 					</div>
 				{/if}
 				<div class="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-black/50 via-black/20 to-transparent"></div>
+				{#if thought}
+					<!-- Their thought, top left (Cupid-AI's) -->
+					<div class="absolute top-4 left-4 right-16 animate-slide-up">
+						<div class="bg-black/60 backdrop-blur-md rounded-lg px-3 py-2 shadow-xl border border-white/10 flex items-start gap-2">
+							<span class="text-base opacity-60">💭</span>
+							<p class="text-xs text-white/90 leading-relaxed italic">{thought}</p>
+						</div>
+					</div>
+				{/if}
 				<button
 					onclick={togglePortrait}
 					class="absolute top-4 right-4 p-2 bg-black/40 hover:bg-black/60 backdrop-blur-sm rounded-lg shadow-lg text-white opacity-0 group-hover:opacity-100 transition-all"
