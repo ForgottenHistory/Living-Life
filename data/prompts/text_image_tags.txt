@@ -18,7 +18,9 @@ Character-specific contextual tags (you MAY include these if relevant):
 
 Situation:
 {{scenario}}
-
+{{#if mood_state}}{{mood_state}}
+Consider this mood and state when selecting location, activity, expression, and clothing tags.
+{{/if}}
 ---
 
 Recent conversation:

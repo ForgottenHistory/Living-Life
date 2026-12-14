@@ -24,6 +24,7 @@ export const users = sqliteTable('users', {
 	textImageCooldown: integer('text_image_cooldown').notNull().default(3), // Fewest replies between photos in a text thread (0 = none), Cupid-AI's image cooldown
 	textReactionCooldown: integer('text_reaction_cooldown').notNull().default(4), // Fewest texts of yours between reactions to them (0 = none)
 	textThoughtFrequency: integer('text_thought_frequency').notNull().default(5), // Their inner thought shows every N replies in a text thread (0 = off), Cupid-AI's thought frequency
+	textMoodFrequency: integer('text_mood_frequency').notNull().default(5), // A text thread's mood, goal and state are decided again every N replies (0 = only when unset or after time passes)
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
@@ -285,6 +286,10 @@ export const conversations = sqliteTable('conversations', {
 	// A text thread with a contact (textService), not an encounter: one per
 	// contact per life. Kept out of the encounter list and encounter memory.
 	isTextThread: integer('is_text_thread', { mode: 'boolean' }).notNull().default(false),
+	// A text thread's character mood, goal and state (Cupid-AI's), set by the phone's decision engine
+	characterMood: text('character_mood'),
+	characterGoal: text('character_goal'),
+	characterState: text('character_state'), // A state id from character_states.txt
 	summarisedAt: integer('summarised_at', { mode: 'timestamp' }),
 	// The World panel's state (JSON, worldInfoService): the character's mood,
 	// thoughts, position and clothes, and yours. Ported from Tenants.

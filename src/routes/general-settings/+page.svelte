@@ -14,6 +14,7 @@
 	let textImageCooldown = $state(3);
 	let textReactionCooldown = $state(4);
 	let textThoughtFrequency = $state(5);
+	let textMoodFrequency = $state(5);
 	let anonymousStrangers = $state(false);
 	let approachStartsChat = $state(false);
 	let sceneStageChat = $state(true);
@@ -41,6 +42,7 @@
 				textImageCooldown = data.textImageCooldown ?? 3;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
 				textThoughtFrequency = data.textThoughtFrequency ?? 5;
+				textMoodFrequency = data.textMoodFrequency ?? 5;
 				anonymousStrangers = data.anonymousStrangers ?? false;
 				approachStartsChat = data.approachStartsChat ?? false;
 				sceneStageChat = data.sceneStageChat ?? true;
@@ -64,13 +66,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -558,7 +560,7 @@
 							<p class="text-sm text-[var(--text-muted)] mb-4">
 								Before someone texts back, the Decision LLM decides whether they react to your
 								text and whether a photo goes with the reply, and now and then what they're
-								really thinking. Only characters with Image Tags
+								really thinking, and their mood, goal and state. Only characters with Image Tags
 								(profile, Edit Image) send photos.
 							</p>
 
@@ -610,6 +612,24 @@
 											min="0"
 											step="1"
 											bind:value={textThoughtFrequency}
+											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+										/>
+										<span class="text-[var(--text-muted)]">replies</span>
+									</label>
+								</div>
+								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
+									<p class="font-medium text-[var(--text-primary)] mb-1">Mood Refresh</p>
+									<p class="text-sm text-[var(--text-muted)] mb-4">
+										Their mood, goal and state (drunk, at work, at the gym…) are decided again every
+										this many replies, and always after time passes. 0 only after time passes.
+									</p>
+									<label class="flex items-center gap-4">
+										<span class="text-[var(--text-muted)]">Every</span>
+										<input
+											type="number"
+											min="0"
+											step="1"
+											bind:value={textMoodFrequency}
 											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 										/>
 										<span class="text-[var(--text-muted)]">replies</span>

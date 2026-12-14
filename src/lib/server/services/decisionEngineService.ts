@@ -2,6 +2,7 @@ import { readPrompt } from '../prompts';
 import { processConditionals } from '../llm';
 import { decisionEngineSettingsService } from './decisionEngineSettingsService';
 import { callLlm } from './llmCallService';
+import type { CharacterState } from '../characterStates';
 
 const TEXT_DECISION_PROMPT_KEY = 'text_decision';
 
@@ -12,6 +13,11 @@ export interface TextDecision {
 	sendImage: boolean;
 	/** Their private inner monologue, when one was asked for */
 	thought: string | null;
+	/** Mood, goal and state, when they were asked for (null goal/state = none) */
+	characterMood: string | null;
+	characterGoal: string | null;
+	/** A state id from the list, or null */
+	characterState: string | null;
 	reason: string | null;
 }
 
@@ -22,8 +28,8 @@ export interface TextDecision {
  * Cupid's `parseDecisionResponse` does). It never writes the reply itself.
  *
  * It decides a reaction to your latest text (when there is a new one),
- * whether a photo goes with the reply (when one is possible) and, every few
- * replies, their private thought.
+ * whether a photo goes with the reply (when one is possible), every few
+ * replies their private thought, and (when due) their mood, goal and state.
  */
 class DecisionEngineService {
 	/**
@@ -41,6 +47,9 @@ class DecisionEngineService {
 		canReact,
 		canSendImage,
 		wantThought,
+		wantMood,
+		states,
+		currentContext,
 		recentPhotos
 	}: {
 		userId: number;
@@ -57,6 +66,12 @@ class DecisionEngineService {
 		canSendImage: boolean;
 		/** A thought is due this reply (Cupid's every-N thought frequency) */
 		wantThought: boolean;
+		/** Mood, goal and state are due (Cupid's triggers) */
+		wantMood: boolean;
+		/** The states to pick from (character_states.txt) */
+		states: CharacterState[];
+		/** Their current mood, goal and state, as the reply sees them, or '' */
+		currentContext: string;
 		/** A note that photos went out lately, or '' */
 		recentPhotos: string;
 	}): Promise<TextDecision> {
@@ -70,7 +85,9 @@ class DecisionEngineService {
 			image: canSendImage ? 'yes' : '',
 			last_text: lastText,
 			react: canReact && lastText ? 'yes' : '',
-			thought: wantThought ? 'yes' : ''
+			thought: wantThought ? 'yes' : '',
+			mood: wantMood ? 'yes' : '',
+			current_context: currentContext
 		})
 			.replace(/\{\{char\}\}/g, () => characterName)
 			.replace(/\{\{user\}\}/g, () => userName)
@@ -78,6 +95,11 @@ class DecisionEngineService {
 			.replace(/\{\{scenario\}\}/g, () => scenario)
 			.replace(/\{\{recent_photos\}\}/g, () => recentPhotos)
 			.replace(/\{\{last_text\}\}/g, () => lastText)
+			.replace(/\{\{current_context\}\}/g, () => currentContext)
+			.replace(
+				/\{\{available_states\}\}/g,
+				() => states.map((s) => `    - "${s.id}" = ${s.name}: ${s.description}`).join('\n') || '    (no states configured)'
+			)
 			.replace(/\{\{history\}\}/g, () => transcript)
 			.replace(/\n{3,}/g, '\n\n')
 			.trim();
@@ -94,6 +116,15 @@ class DecisionEngineService {
 		if (!canSendImage) decision.sendImage = false;
 		if (!canReact || !lastText) decision.reaction = null;
 		if (!wantThought) decision.thought = null;
+		if (!wantMood) {
+			decision.characterMood = null;
+			decision.characterGoal = null;
+			decision.characterState = null;
+		} else if (decision.characterState && !states.some((s) => s.id === decision.characterState)) {
+			// Not one of ours: no state rather than an unknown one
+			console.log(`🎭 Unknown state "${decision.characterState}" dropped`);
+			decision.characterState = null;
+		}
 		console.log(`🧠 Decision for ${characterName}:`, decision);
 		return decision;
 	}
@@ -101,10 +132,23 @@ class DecisionEngineService {
 
 /** Cupid's parser: each line by its label; anything missing stays "no". */
 export function parseTextDecision(content: string): TextDecision {
-	const decision: TextDecision = { reaction: null, sendImage: false, thought: null, reason: null };
+	const decision: TextDecision = {
+		reaction: null,
+		sendImage: false,
+		thought: null,
+		characterMood: null,
+		characterGoal: null,
+		characterState: null,
+		reason: null
+	};
 	for (const raw of content.split('\n')) {
 		// Models sometimes bold or bullet the labels
-		const line = raw.replace(/[*_`]/g, '').replace(/^\s*[-•]\s*/, '').trim();
+		// (not every `_`: state ids like at_work have them)
+		const line = raw
+			.replace(/[*`]/g, '')
+			.replace(/^\s*[-•]\s*/, '')
+			.replace(/^__|__$/g, '')
+			.trim();
 		const value = (label: string) =>
 			line.toLowerCase().startsWith(label.toLowerCase()) ? line.slice(label.length).trim() : null;
 		const reaction = value('Reaction:');
@@ -112,6 +156,13 @@ export function parseTextDecision(content: string): TextDecision {
 		if (reaction && reaction.toLowerCase() !== 'none') decision.reaction = reaction.split(/\s/)[0].replace(/^["']|["']$/g, '') || null;
 		const image = value('Send Image:');
 		if (image !== null) decision.sendImage = image.toLowerCase().startsWith('yes');
+		const unquote = (v: string) => v.replace(/^["']|["']$/g, '');
+		const mood = value('Character Mood:');
+		if (mood) decision.characterMood = unquote(mood);
+		const goal = value('Character Goal:');
+		if (goal && goal.toLowerCase() !== 'none') decision.characterGoal = unquote(goal);
+		const state = value('Character State:');
+		if (state && state.toLowerCase() !== 'none') decision.characterState = unquote(state).toLowerCase();
 		const thought = value('Thought:');
 		if (thought) decision.thought = thought.replace(/^["']|["']$/g, '');
 		const reason = value('Reason:');

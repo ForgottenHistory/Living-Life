@@ -186,7 +186,8 @@ class ImageTagGenerationService {
 		scenario,
 		transcript,
 		previousPhotos,
-		timePassed
+		timePassed,
+		moodState
 	}: {
 		userId: number;
 		characterName: string;
@@ -199,6 +200,8 @@ class ImageTagGenerationService {
 		previousPhotos: string[];
 		/** Time passed (or a meeting) since the last of them */
 		timePassed: boolean;
+		/** Their current mood and state (Cupid's "Character's current mood: …"), or '' */
+		moodState: string;
 	}): Promise<string> {
 		const [settings, template, tagLibrary] = await Promise.all([
 			imageLlmSettingsService.getUserSettings(userId),
@@ -210,7 +213,8 @@ class ImageTagGenerationService {
 		const prompt = processConditionals(template, {
 			tag_library: tagLibrary.trim(),
 			same_outfit: previous && !timePassed ? 'yes' : '',
-			new_outfit: previous && timePassed ? 'yes' : ''
+			new_outfit: previous && timePassed ? 'yes' : '',
+			mood_state: moodState
 		})
 			.replace(/\{\{char\}\}/g, () => characterName)
 			.replace(/\{\{user\}\}/g, () => userName)
@@ -218,6 +222,7 @@ class ImageTagGenerationService {
 			.replace(/\{\{base_tags\}\}/g, () => baseTags)
 			.replace(/\{\{contextual_tags\}\}/g, () => contextualTags || 'none')
 			.replace(/\{\{scenario\}\}/g, () => scenario)
+			.replace(/\{\{mood_state\}\}/g, () => moodState)
 			.replace(/\{\{previous_photos\}\}/g, () => previous)
 			.replace(/\{\{history\}\}/g, () => transcript)
 			.replace(/\n{3,}/g, '\n\n')

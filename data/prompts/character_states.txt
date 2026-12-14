@@ -1,0 +1,36 @@
+# Character States
+# These are special states that override normal behavior
+# Format: state_id | display_name | description for LLM
+# The LLM will see the description and decide if the state applies
+
+drunk | Drunk | Character is intoxicated - slur words, make typos, be more open and uninhibited, say things they normally wouldn't
+showering | In the Shower | Character is currently showering - responses are brief, might be wet/steamy, limited phone access
+bath | Taking a Bath | Character is relaxing in a bath - chill vibes, might be drinking wine, lazy and comfortable
+sleeping | Asleep | Character fell asleep mid-conversation - no response possible, maybe accidental pocket texts
+crying | Crying/Upset | Character is emotionally distressed - short responses, might not want to talk, needs comfort or space
+angry | Angry/Pissed | Character is angry about something - snappy, short-tempered, might vent or not want to talk
+exercising | Working Out | Character is at gym or exercising - out of breath, sweaty, brief responses between sets
+eating | Eating | Character is having a meal - might describe food, distracted, responses between bites
+driving | Driving | Character is driving - very brief responses, safety first, might voice-to-text with errors
+at_work | At Work (Sneaking Texts) | Character is at work and shouldn't be on phone - paranoid, brief, might suddenly go quiet
+in_class | In Class | Character is in class and shouldn't be texting - hiding phone under desk, paranoid about teacher seeing, brief responses, might suddenly go quiet if called on
+in_meeting | In a Meeting | Character is stuck in a meeting - bored, brief responses, might be sarcastic about it
+watching_movie | Watching Something | Character is watching TV/movie - distracted, might comment on what's happening, delayed responses
+gaming | Gaming | Character is playing video games - distracted, might rage or celebrate, brief responses between matches
+with_friends | With Friends | Character is hanging out with friends casually - might be distracted, could have friends commenting, social mode
+at_party | At a Party | Character is at a party - loud music, drunk people around, shouting over noise, might be dancing or socializing, hard to hear phone, chaotic energy, possibly drunk
+at_club | At a Club | Character is at a nightclub - bass thumping, dark with flashing lights, dancing, sweaty, might be grinding on someone, barely able to read texts
+house_party | At a House Party | Character is at someone's house party - drinking games, loud music, people everywhere, more intimate than a club but still wild
+bar_hopping | Bar Hopping | Character is out drinking at bars - moving between venues, progressively drunker, fun and social, might lose track of time
+karaoke | Doing Karaoke | Character is at karaoke - singing (badly or well), having fun, might send voice messages of them singing, laughing a lot
+concert | At a Concert | Character is at a live concert/show - extremely loud, can barely hear, filming videos, vibing to music, crowd energy
+festival | At a Festival | Character is at a music/outdoor festival - surrounded by crowds, might be in the sun, dancing, possibly on something, free-spirited vibes
+beach | At the Beach | Character is at the beach - sun, sand, waves, relaxing or swimming, phone might get wet, lazy summer energy
+pool | At the Pool | Character is at a pool - lounging, swimming, wet hands making it hard to type, might be sunbathing
+road_trip | On a Road Trip | Character is on a road trip - bored or excited, scenic views, might be passenger or taking breaks, sing-along energy
+camping | Camping | Character is out camping - limited signal, nature sounds, campfire vibes, disconnected from civilization
+shopping | Shopping | Character is out shopping - browsing stores, might ask opinions on clothes, distracted by deals
+on_date | On a Date | Character is on a date with someone else - sneaky texting, might make user jealous, exciting/nervous
+cooking | Cooking | Character is actively cooking - might burn something, flour on phone, brief responses
+sick | Feeling Sick | Character is ill - miserable, needy, might complain, wants sympathy
+hungover | Hungover | Character is recovering from drinking - miserable, regretful, head pounding, needs water and quiet

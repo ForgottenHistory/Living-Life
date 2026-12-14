@@ -63,6 +63,13 @@
 		messages[index] = { ...messages[index], reaction };
 	}
 
+	// Their mood, goal and state, as the decision engine last set them;
+	// updated over the socket before the reply
+	let status = $state(data.characterStatus);
+	function onCharacter(next: { mood: string | null; goal: string | null; state: string | null }) {
+		status = next;
+	}
+
 	// Their private thought, every few replies (Cupid-AI's): over their picture
 	// for 8 seconds, never saved
 	let thought = $state<string | null>(null);
@@ -79,11 +86,13 @@
 		joinConversation(data.conversationId);
 		getSocket()?.on('text-reaction', onReaction);
 		getSocket()?.on('text-thought', onThought);
+		getSocket()?.on('text-character', onCharacter);
 	});
 	onDestroy(() => {
 		clearTimeout(thoughtTimer);
 		getSocket()?.off('text-reaction', onReaction);
 		getSocket()?.off('text-thought', onThought);
+		getSocket()?.off('text-character', onCharacter);
 		leaveConversation(data.conversationId);
 	});
 	function togglePortrait() {
@@ -381,7 +390,23 @@
 				</a>
 				<div class="min-w-0">
 					<h1 class="text-2xl font-bold text-[var(--text-primary)] leading-tight truncate">{character.name}</h1>
-					<p class="text-sm text-[var(--text-muted)]">{sending ? 'typing…' : 'Texting'}</p>
+					<div class="flex items-center gap-2 flex-wrap">
+						<p class="text-sm text-[var(--text-muted)]">{sending ? 'typing…' : 'Texting'}</p>
+						<!-- Mood and state (Cupid-AI's status bar); the goal is private, on hover -->
+						{#if status.mood}
+							<span
+								class="text-xs italic px-2 py-0.5 rounded-full border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+								title={status.goal ? `Wants to: ${status.goal}` : undefined}
+							>
+								{status.mood}
+							</span>
+						{/if}
+						{#if status.state}
+							<span class="text-xs font-semibold px-2 py-0.5 rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-primary)]">
+								{status.state}
+							</span>
+						{/if}
+					</div>
 				</div>
 			</div>
 

@@ -687,8 +687,21 @@ mutual (giving yours or getting theirs both count).
     but rows here are one per line), their private inner monologue. Emitted
     over the socket (`text-thought`), shown 8 s at the top left of the
     portrait, **never saved**. Hidden with the portrait (below `lg`).
-  - **Next (agreed):** Character Mood / Goal / State, added to the same
-    decision. Not voice, not unmatch.
+  - **Character Mood / Goal / State** (same call, Cupid's): stored on the
+    thread (`conversations.characterMood/Goal/State`), decided again when
+    none is set, when time passed before your latest texts (the closing TIME
+    PASSED note; the old ones aren't shown to the decision then), or every
+    `users.textMoodFrequency` replies (default 5). Goal and state are set or
+    cleared each time; mood stays when none comes back. States come from
+    `character_states.txt` (`$lib/server/characterStates.ts`, `id | Name |
+    description`; a prompt file, so your personal copy is your Cupid list and
+    the tracked default a clean subset); an id not in the list is dropped. The
+    reply gets them as Cupid's "Current Mood/Goal" and "[Right now: …]" lines
+    (reply only, never stored); the photo tags get mood and state. The page
+    shows mood and state as pills in the header (goal on hover), updated over
+    the socket (`text-character`). Cupid's edit modals not ported.
+  - The parser strips `*` and backticks but not `_` (state ids have them).
+  - Not ported from Cupid: voice, unmatch, background "Mood" effects.
 - **Not yet:** characters texting first, unread counts.
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone

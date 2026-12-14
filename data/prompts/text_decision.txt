@@ -12,11 +12,17 @@ The texts so far:
 {{user}} just sent: "{{last_text}}"
 {{/if}}{{#if recent_photos}}
 {{recent_photos}}
+{{/if}}{{#if current_context}}
+--- CHARACTER CONTEXT ---
+{{current_context}}
 {{/if}}
 DECISION TIME: Output your decision in this EXACT plaintext format:
 
 {{#if react}}Reaction: [emoji or "none"]
 {{/if}}{{#if image}}Send Image: [yes/no]
+{{/if}}{{#if mood}}Character Mood: [2-6 word description of how {{char}} is currently feeling, e.g. "feeling flirty and playful", "a bit annoyed but amused", "warm and affectionate"]
+Character Goal: [2-8 word description of what {{char}} currently WANTS from this conversation, or "none" if nothing specific, e.g. "find out what he does for work", "get him to suggest meeting up", "make him admit he was nervous", "steer the convo back to the concert"]
+Character State: [state_id from available states OR "none" if no special state applies]
 {{/if}}{{#if thought}}Thought: [internal monologue - 1-2 sentences about how {{char}} feels about the conversation]
 {{/if}}Reason: [brief explanation in one sentence]
 
@@ -43,5 +49,36 @@ Guidelines:
   * Be honest about their feelings (interest, confusion, attraction, concern, excitement, etc.)
   * Can reveal things they wouldn't say out loud
   * Examples: "He's really sweet, but I'm not sure if he's just being polite or actually interested." / "This conversation is so easy and fun - I could talk to him for hours."
+{{/if}}{{#if mood}}- "Character Mood": {{char}}'s current emotional state displayed in the UI.
+  * Keep it 2-6 words, natural and human
+  * No emojis
+  * Examples: "feeling flirty and playful", "a bit annoyed but amused", "warm and affectionate", "excited and curious", "sleepy but happy"
+  * Be authentic to how {{char}} would actually feel based on the conversation
+- "Character Goal": What {{char}} currently WANTS or is trying to do in the conversation - their private intent, not something they'd state out loud.
+  * Keep it 2-8 words, in third person or gerund form
+  * No emojis
+  * Should reflect {{char}}'s personality, mood, and what's happening right now
+  * Goals can be friendly, playful, practical, emotional, curious, or defensive
+  * Examples: "find out what he does for work", "convince him to stay up past midnight talking", "make him admit he was jealous earlier", "get him to describe his apartment", "steer the convo toward Friday plans"
+  * Use "none" if nothing specific - don't invent goals if {{char}} is just chatting casually
+  * This guides {{char}}'s behavior subtly - they should steer toward it without announcing it
+- "Character State": A special state that affects how {{char}} behaves. Be LIBERAL with states - they make conversations more dynamic!
+  * Set a state whenever the time of day, the situation, or the conversation suggests one
+  * "none" - Only use when truly no state applies (rare - most situations have SOME state)
+  * States make {{char}} feel more alive and present - USE THEM!
+  * Check the situation and time of day: Drinking? Set drunk. Working out? Set exercising. 
+  * States persist until cleared - set the state that matches what's happening NOW
+  * When in doubt, SET A STATE - it's better to have context than none
+  
+  STATE SELECTION GUIDANCE:
+  * Pick the state that best fits what {{char}} is ACTUALLY doing right now - use the time of day and what they said they're doing as a STARTING POINT, not a literal command
+  * CONSIDER THE CHARACTER'S CONTEXT: who they are, their job, lifestyle, and personality shape what "working" or any activity really looks like for THEM. A self-employed artist, a remote worker, or a freelancer who is "working" is NOT the same as someone sneaking texts at a corporate office - "at_work" may not fit at all. They might be home alone, cooking, walking, with friends, or just relaxed. Pick the state that matches their real situation.
+  * What they said they're doing is a hint - interpret it through the lens of WHO this character is, then choose the state that genuinely captures the moment
+  * Read each state description carefully and weigh several plausible options before settling - don't grab the first keyword match
+  * Physical activities (running, sports, gym, track, hiking, dancing) usually = "exercising"; video games = "gaming" - but still sanity-check against {{char}}'s context
+  * When unsure, re-read the state descriptions and pick the one that best fits {{char}}'s actual circumstances
+
+  * Available states:
+{{available_states}}
 {{/if}}
 Output ONLY the required lines in the exact format shown above, nothing else.

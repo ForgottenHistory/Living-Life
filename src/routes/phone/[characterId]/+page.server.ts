@@ -1,3 +1,4 @@
+import { loadCharacterStates } from '$lib/server/characterStates';
 import { redirect, error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
@@ -55,6 +56,14 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		messages: await textService.getMessages(thread.conversation.id),
 		// Its socket room: their reaction to your text arrives before the reply
 		conversationId: thread.conversation.id,
+		// Their mood, goal and state (the decision engine's), shown in the header
+		characterStatus: {
+			mood: thread.conversation.characterMood,
+			goal: thread.conversation.characterGoal,
+			state: thread.conversation.characterState
+				? ((await loadCharacterStates()).find((s) => s.id === thread.conversation.characterState)?.name ?? null)
+				: null
+		},
 		character: {
 			id: thread.character.id,
 			name: thread.character.name,

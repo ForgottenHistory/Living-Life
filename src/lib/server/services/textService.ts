@@ -20,6 +20,7 @@ import { sdService } from './sdService';
 import { sdSettingsService } from './sdSettingsService';
 import { parseSdImage, sdImageContent } from '$lib/sdImage';
 import { getSocketServer } from '../socket';
+import { loadCharacterStates, type CharacterState } from '../characterStates';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -327,7 +328,7 @@ class TextService {
 				character,
 				settings,
 				'text',
-				await this.replyScenario(scenario, outcome, character.name, userInfo.name),
+				await this.replyScenario(scenario, outcome, thread, userInfo.name),
 				TEXT_PROMPT_KEY
 			);
 		} catch (error) {
@@ -388,7 +389,8 @@ class TextService {
 			.select({
 				cooldown: users.textImageCooldown,
 				reactionGap: users.textReactionCooldown,
-				thoughtEvery: users.textThoughtFrequency
+				thoughtEvery: users.textThoughtFrequency,
+				moodEvery: users.textMoodFrequency
 			})
 			.from(users)
 			.where(eq(users.id, userId))
@@ -412,7 +414,15 @@ class TextService {
 		// Cupid's thought frequency: every Nth reply of theirs (this one counted)
 		const thoughtEvery = user?.thoughtEvery ?? 0;
 		const wantThought = thoughtEvery > 0 && (replies.length + 1) % thoughtEvery === 0;
-		if (!canSendImage && !canReact && !wantThought) {
+		// Mood, goal and state, Cupid's triggers: none yet, time passed (or a
+		// meeting) before your latest texts (the closing TIME PASSED note; the
+		// old ones no longer apply), or every Nth reply
+		const timePassed = history.at(-1)?.role === 'system' && history.at(-1)!.content.startsWith('[TIME PASSED');
+		const moodEvery = user?.moodEvery ?? 0;
+		const wantMood =
+			!conversation.characterMood || timePassed || (moodEvery > 0 && (replies.length + 1) % moodEvery === 0);
+		const states = wantMood || conversation.characterState ? await loadCharacterStates() : [];
+		if (!canSendImage && !canReact && !wantThought && !wantMood) {
 			// Nothing to decide; a reroll inside the gap drops its old reaction
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, null);
 			return {};
@@ -441,6 +451,9 @@ class TextService {
 				canReact,
 				canSendImage,
 				wantThought,
+				wantMood,
+				states,
+				currentContext: timePassed ? '' : characterContext(conversation, states),
 				recentPhotos:
 					recent > 0
 						? `RECENT PHOTOS: ${character.name} sent ${recent} photo${recent === 1 ? '' : 's'} in their last few replies. Space them out!`
@@ -448,6 +461,23 @@ class TextService {
 			});
 			sendImage = decision.sendImage;
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, decision.reaction);
+			if (wantMood) {
+				// Cupid keeps the old mood when none came back; goal and state are set or cleared
+				const next = {
+					characterMood: decision.characterMood ?? (timePassed ? null : conversation.characterMood),
+					characterGoal: decision.characterGoal,
+					characterState: decision.characterState
+				};
+				await db.update(conversations).set(next).where(eq(conversations.id, conversation.id));
+				Object.assign(conversation, next);
+				getSocketServer()
+					?.to(`conversation-${conversation.id}`)
+					.emit('text-character', {
+						mood: next.characterMood,
+						goal: next.characterGoal,
+						state: states.find((st) => st.id === next.characterState)?.name ?? null
+					});
+			}
 			// Shown for a moment and never saved, as in Cupid
 			if (decision.thought) {
 				getSocketServer()?.to(`conversation-${conversation.id}`).emit('text-thought', { thought: decision.thought });
@@ -465,7 +495,7 @@ class TextService {
 			const tags = history[i].content.slice('[Photo: '.length, -1);
 			return tags.startsWith(`${baseTags}, `) ? tags.slice(baseTags.length + 2) : tags;
 		});
-		const timePassed =
+		const photosOutdated =
 			photoAt.length > 0 &&
 			history
 				.slice(photoAt[photoAt.length - 1] + 1)
@@ -481,7 +511,8 @@ class TextService {
 				scenario,
 				transcript,
 				previousPhotos,
-				timePassed
+				timePassed: photosOutdated,
+				moodState: characterContext(conversation, states, true)
 			});
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
@@ -532,18 +563,21 @@ class TextService {
 	}
 
 	/**
-	 * The scenario for the reply itself, with a note for this reply only (never
-	 * stored): with a photo, `text_photo.txt`, so they write what goes with it;
-	 * without, `text_no_photo.txt`, since models otherwise fake one ("*sends a
-	 * pic*") when the decision or the cooldown said no.
+	 * The scenario for the reply itself, with notes for this reply only (never
+	 * stored): their mood, goal and state (Cupid's "Current Mood: … let this
+	 * influence your tone"); with a photo, `text_photo.txt`, so they write what
+	 * goes with it; without, `text_no_photo.txt`, since models otherwise fake
+	 * one ("*sends a pic*") when the decision or the cooldown said no.
 	 */
-	private async replyScenario(scenario: string, outcome: PhotoOutcome, characterName: string, userName: string): Promise<string> {
+	private async replyScenario(scenario: string, outcome: PhotoOutcome, thread: TextThread, userName: string): Promise<string> {
+		const { character, conversation } = thread;
+		const context = characterContext(conversation, conversation.characterState ? await loadCharacterStates() : []);
 		const note = (await readPrompt(outcome.photo ? 'text_photo' : 'text_no_photo'))
 			.replace(/\{\{photo\}\}/g, () => outcome.photo?.inPicture ?? '')
-			.replace(/\{\{char\}\}/g, () => characterName)
+			.replace(/\{\{char\}\}/g, () => character.name)
 			.replace(/\{\{user\}\}/g, () => userName)
 			.trim();
-		return `${scenario}\n\n${note}`;
+		return [scenario, context, note].filter(Boolean).join('\n\n');
 	}
 
 	/**
@@ -668,7 +702,7 @@ class TextService {
 				character,
 				settings,
 				'swipe',
-				await this.replyScenario(scenario, outcome, character.name, userInfo.name),
+				await this.replyScenario(scenario, outcome, thread, userInfo.name),
 				TEXT_PROMPT_KEY
 			);
 		} catch (error) {
@@ -765,6 +799,33 @@ function replyRuns(all: Message[]): Message[][] {
 	}
 	if (current.length > 0) runs.push(current);
 	return runs;
+}
+
+/**
+ * A thread's mood, goal and state as Cupid-AI's buildCurrentStatus words them
+ * for the reply (and the decision's context), or '' when none is set.
+ * `forImage`: the image tag prompt's shorter form (Cupid's), no goal.
+ */
+function characterContext(conversation: Conversation, states: CharacterState[], forImage = false): string {
+	const state = states.find((s) => s.id === conversation.characterState);
+	if (forImage) {
+		return [
+			conversation.characterMood && `Character's current mood: ${conversation.characterMood}`,
+			state && `Character's current state/situation: ${state.name} - ${state.description}`
+		]
+			.filter(Boolean)
+			.join('\n');
+	}
+	return [
+		conversation.characterMood &&
+			`Current Mood: ${conversation.characterMood} - Let this influence your tone and responses.`,
+		conversation.characterGoal &&
+			`Current Goal: ${conversation.characterGoal} - Let this quietly guide what you steer the conversation toward, without stating it outright.`,
+		state &&
+			`[Right now: ${state.name}]\n${state.description}\nLet this subtly affect your responses without constantly mentioning it.`
+	]
+		.filter(Boolean)
+		.join('\n');
 }
 
 /** Your texts in a thread, a run of rows at a time (one send). */

@@ -38,6 +38,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		textImageCooldown: user.textImageCooldown,
 		textReactionCooldown: user.textReactionCooldown,
 		textThoughtFrequency: user.textThoughtFrequency,
+		textMoodFrequency: user.textMoodFrequency,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -50,7 +51,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -89,6 +90,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		textImageCooldown?: number;
 		textReactionCooldown?: number;
 		textThoughtFrequency?: number;
+		textMoodFrequency?: number;
 	} = {};
 	if (chatLayout) updateData.chatLayout = chatLayout;
 	if (avatarStyle) updateData.avatarStyle = avatarStyle;
@@ -129,7 +131,15 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		updateData.textThoughtFrequency = textThoughtFrequency;
 	}
 
+	// Mood refresh every N replies: a whole number, 0 for only when unset or after time passes
+	if (textMoodFrequency !== undefined) {
+		if (typeof textMoodFrequency !== 'number' || !Number.isInteger(textMoodFrequency) || textMoodFrequency < 0) {
+			return json({ error: 'Mood refresh must be a whole number, 0 or more' }, { status: 400 });
+		}
+		updateData.textMoodFrequency = textMoodFrequency;
+	}
+
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency });
 };
