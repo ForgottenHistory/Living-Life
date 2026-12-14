@@ -12,7 +12,7 @@ import type { ImpersonateStyle } from '$lib/types/chat';
 import { phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
-import { spendTime } from '$lib/game/needs';
+import { spendTimeAwake } from '$lib/game/needs';
 import { readPrompt } from '../prompts';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
@@ -301,7 +301,8 @@ class TextService {
 			);
 		}
 
-		const { set: next } = spendTime(game, TEXT_MINUTES);
+		// Like encounter chat, you don't pass out mid-thread
+		const next = spendTimeAwake(game, TEXT_MINUTES);
 		const [updatedGame] = await db
 			.update(games)
 			.set({

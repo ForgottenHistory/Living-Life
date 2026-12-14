@@ -18,9 +18,9 @@ import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
-import { MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes, durationLabel } from '$lib/game/clock';
+import { MINUTES_PER_DAY, MINUTES_PER_HOUR, durationLabel } from '$lib/game/clock';
 import { assertCanTravel } from './gameService';
-import { advanceNeeds, spendTime } from '$lib/game/needs';
+import { spendTimeAwake } from '$lib/game/needs';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -406,7 +406,7 @@ class SceneService {
 		// character sees the clock it's actually answering at.
 		// Needs move with the clock, but you don't pass out mid-conversation:
 		// fatigue stops at the limit and the next action outside the chat does it.
-		const { set: next } = spendTime(game, randomChatMinutes());
+		const next = spendTimeAwake(game, randomChatMinutes());
 		const [updatedGame] = await db
 			.update(games)
 			.set({
@@ -545,11 +545,9 @@ class SceneService {
 
 		// Awake the whole way: not spendTime, whose pass-out would send you home
 		const minutes = TRAVEL_HOURS * MINUTES_PER_HOUR;
-		const clock = addMinutes(game.day, game.hour, game.minute, minutes);
-		const needs = advanceNeeds(game, minutes, 'awake');
 		const [updatedGame] = await db
 			.update(games)
-			.set({ locationId, ...clock, ...needs, updatedAt: new Date() })
+			.set({ locationId, ...spendTimeAwake(game, minutes), updatedAt: new Date() })
 			.where(eq(games.id, game.id))
 			.returning();
 
@@ -599,11 +597,9 @@ class SceneService {
 			throw new GameActionError(`${place.name} would close before then`, 409);
 		}
 
-		const clock = addMinutes(game.day, game.hour, game.minute, minutes);
-		const needs = advanceNeeds(game, minutes, 'awake');
 		const [updatedGame] = await db
 			.update(games)
-			.set({ ...clock, ...needs, updatedAt: new Date() })
+			.set({ ...spendTimeAwake(game, minutes), updatedAt: new Date() })
 			.where(eq(games.id, game.id))
 			.returning();
 

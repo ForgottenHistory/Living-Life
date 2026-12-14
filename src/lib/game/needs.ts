@@ -135,6 +135,16 @@ export interface TimeSpent {
  * a shift that exhausts you is still worked and paid. Callers then clear the
  * encounter instead of rolling one (`NO_ENCOUNTER`).
  */
+/**
+ * Time spent awake with no passing out: the clock and needs to set. For time
+ * spent with someone (chat, texting, going somewhere or passing time together),
+ * where `spendTime`'s pass-out would add the rest to the clock mid-conversation.
+ * Fatigue stops at the limit; the next action outside does the passing out.
+ */
+export function spendTimeAwake(game: Needs & Clock, minutes: number) {
+	return { ...addMinutes(game.day, game.hour, game.minute, minutes), ...advanceNeeds(game, minutes, 'awake') };
+}
+
 export function spendTime(game: Needs & Clock, minutes: number, activity: Activity = 'awake'): TimeSpent {
 	const clock = addMinutes(game.day, game.hour, game.minute, minutes);
 	const needs = advanceNeeds(game, minutes, activity);
