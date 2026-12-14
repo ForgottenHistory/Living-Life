@@ -77,6 +77,9 @@
 	let hereScene = $derived(sceneImage(here, game.hour));
 	let sleepOpen = $state(false);
 	let callOverOpen = $state(false);
+	let sleepTogetherOpen = $state(false);
+	// Someone over at your place: the scene with them is live here
+	let haveSomeoneOver = $derived(atHome && !!encounter && game.encounterConversationId !== null);
 
 	function whenLabel(at: { day: number; hour: number }): string {
 		if (at.day === game.day && at.hour === game.hour) return 'now';
@@ -248,6 +251,21 @@
 		});
 		if (result) {
 			notice = `You slept ${durationLabel(result.minutes)}. Good morning.`;
+		}
+	}
+
+	// Sleep with whoever you have over: they're still here in the morning, and
+	// the narrator's waking up waits in the scene
+	async function sleepTogether(wakeHour: number) {
+		sleepTogetherOpen = false;
+		const name = encounterName;
+		const result = await passTime('sleep-together', `Sleeping with ${name}…`, here.name, `/api/scenes/${game.encounterConversationId}/sleep`, {
+			body: { wakeHour },
+			withTime: false
+		});
+		if (result) {
+			notice = `You slept ${durationLabel(result.minutes)}. ${name} is still here.`;
+			if (result.problems?.length) error = result.problems.join(' ');
 		}
 	}
 
@@ -551,6 +569,23 @@
 									Sleep…
 								</button>
 							</div>
+							{#if haveSomeoneOver}
+								<div
+									class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
+								>
+									<div class="min-w-0">
+										<p class="font-semibold text-[var(--text-primary)]">Sleep with {encounterName}</p>
+										<p class="text-xs text-[var(--text-muted)] mt-1">They'll still be here in the morning</p>
+									</div>
+									<button
+										onclick={() => (sleepTogetherOpen = true)}
+										disabled={busy !== null}
+										class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+									>
+										Sleep…
+									</button>
+								</div>
+							{/if}
 						{/if}
 
 						<!-- Food: only out in the city, never at home, so hunger sends you out -->
@@ -755,6 +790,15 @@
 		minute={game.minute}
 		sleeping={busy === 'sleep'}
 		onSleep={sleep}
+	/>
+	<SleepModal
+		bind:show={sleepTogetherOpen}
+		day={game.day}
+		hour={game.hour}
+		minute={game.minute}
+		sleeping={busy === 'sleep-together'}
+		title="Sleep with {encounterName}"
+		onSleep={sleepTogether}
 	/>
 
 	<CallOverModal bind:show={callOverOpen} placeName={here.name} contacts={data.contacts} onCall={callOver} />

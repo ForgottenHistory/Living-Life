@@ -16,6 +16,7 @@
 		hour,
 		minute,
 		sleeping = false,
+		title = 'Sleep',
 		onSleep
 	}: {
 		show: boolean;
@@ -23,6 +24,8 @@
 		hour: number;
 		minute: number;
 		sleeping?: boolean;
+		/** The heading, e.g. "Sleep with Mara" */
+		title?: string;
 		onSleep: (wakeHour: number) => void;
 	} = $props();
 
@@ -68,7 +71,7 @@
 		<div
 			class="bg-[var(--bg-secondary)] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[var(--border-primary)]"
 		>
-			<h3 id="sleep-title" class="text-xl font-bold text-[var(--text-primary)]">Sleep</h3>
+			<h3 id="sleep-title" class="text-xl font-bold text-[var(--text-primary)]">{title}</h3>
 			<p class="text-sm text-[var(--text-secondary)] mt-1">
 				It's {timeLabel(hour, minute)}. When do you want to wake up?
 			</p>

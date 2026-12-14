@@ -171,7 +171,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `GET|POST /api/scenes/[conversationId]/world`,
 `POST /api/scenes/[conversationId]/action` (`{ type, item? }`),
 `POST /api/scenes/[conversationId]/move` (`{ locationId }`),
-`POST /api/scenes/[conversationId]/pass-time` (`{ minutes }`). Pages:
+`POST /api/scenes/[conversationId]/pass-time` (`{ minutes }`),
+`POST /api/scenes/[conversationId]/sleep` (`{ wakeHour }`). Pages:
 `/scene/[conversationId]`, `/phone/[characterId]` (a text thread).
 `POST /api/phone/[characterId]/send` (`{ message }`),
 `POST /api/phone/[characterId]/regenerate`, `POST /api/phone/[characterId]/version`
@@ -209,6 +210,15 @@ page): it shows the clock and needs as they were, then runs both to the
 server's result (~1.6 s, instant with reduced motion). Afterwards the notice
 adds what changed: "1 hour passed · Hunger 20 → 28 · Fatigue 10 → 16" (no
 duration for work and sleep, whose notice already says it).
+
+**Sleep with {name}** (`sceneService.sleepTogether()`): in the apartment while
+someone's over (the live encounter is there, e.g. after going home together),
+Do here offers it beside Sleep, with the same `SleepModal` (`title` prop). Sleep
+as usual (on the hour, needs asleep) but the encounter is **not** cleared:
+they're still here in the morning ("Continue talking"), and the narrator
+(`action_wake_together.txt`) writes the waking up into the scene, inventing
+nothing about the night the conversation didn't set up. Plain Sleep still
+ends the encounter.
 
 **Sleep** is only possible in the apartment. **Sleep…** opens `SleepModal`
 (`src/lib/components/game/SleepModal.svelte`): a grid of the next 24 hours,

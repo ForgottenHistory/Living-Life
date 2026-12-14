@@ -17,10 +17,10 @@ import { generateChatCompletion, generateImpersonation, processConditionals } fr
 import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
-import { MINUTES_PER_DAY, MINUTES_PER_HOUR, durationLabel } from '$lib/game/clock';
+import { HOME_LOCATION_ID, TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
+import { MINUTES_PER_DAY, MINUTES_PER_HOUR, durationLabel, minutesUntilWake } from '$lib/game/clock';
 import { assertCanTravel } from './gameService';
-import { spendTimeAwake } from '$lib/game/needs';
+import { spendTime, spendTimeAwake } from '$lib/game/needs';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -622,6 +622,59 @@ class SceneService {
 			problems.push(error instanceof Error ? error.message : 'The narrator failed');
 		}
 		return { game: updatedGame, message, problems };
+	}
+
+	/**
+	 * Sleep with the person you have over, in your apartment, until the next
+	 * `wakeHour`: sleep as `gameService.sleep` does (on the hour, needs asleep),
+	 * except the encounter isn't cleared. They're still here in the morning, and
+	 * the narrator (`action_wake_together`) writes the waking up into the scene.
+	 */
+	async sleepTogether(
+		conversationId: number,
+		userId: number,
+		wakeHour: number
+	): Promise<{ game: Game; minutes: number; message: Message | null; problems: string[] } | null> {
+		if (!Number.isInteger(wakeHour) || wakeHour < 0 || wakeHour > 23) {
+			throw new GameActionError('Wake-up time must be a whole hour, 0-23', 400);
+		}
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		const { game } = scene;
+		if (game.locationId !== HOME_LOCATION_ID) {
+			throw new GameActionError('You can only sleep in your apartment', 400);
+		}
+
+		// You wake on the hour, so a night from 22:40 is 9 hours 20 minutes
+		const minutes = minutesUntilWake(game.hour, game.minute, wakeHour);
+		const [updatedGame] = await db
+			.update(games)
+			.set({ ...spendTime(game, minutes, 'asleep').set, updatedAt: new Date() })
+			.where(eq(games.id, game.id))
+			.returning();
+
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const scenario = await this.buildScenario(updatedGame, userId, userInfo.name, scene.character, conversationId);
+		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversationId));
+
+		// The night has passed either way; a failed narration is said, not fatal
+		const problems: string[] = [];
+		let message: Message | null = null;
+		try {
+			message = await this.narrate(
+				{ ...scene, game: updatedGame, conversation: { ...scene.conversation, scenario } },
+				userId,
+				'action_wake_together',
+				'action-wake-together',
+				{ duration: durationLabel(minutes) }
+			);
+		} catch (error) {
+			problems.push(error instanceof Error ? error.message : 'The narrator failed');
+		}
+		return { game: updatedGame, minutes, message, problems };
 	}
 
 	/**
