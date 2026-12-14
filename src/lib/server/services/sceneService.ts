@@ -17,8 +17,8 @@ import { generateChatCompletion, generateImpersonation, processConditionals } fr
 import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { TRAVEL_HOURS, getLocation, placeAt } from '$lib/game/city';
-import { MINUTES_PER_HOUR, addMinutes } from '$lib/game/clock';
+import { TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
+import { MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes, durationLabel } from '$lib/game/clock';
 import { assertCanTravel } from './gameService';
 import { advanceNeeds, spendTime } from '$lib/game/needs';
 
@@ -567,6 +567,60 @@ class SceneService {
 				'action_move',
 				'action-move',
 				{ from: from.name, to: getLocation(locationId).name }
+			);
+		} catch (error) {
+			problems.push(error instanceof Error ? error.message : 'The narrator failed');
+		}
+		return { game: updatedGame, message, problems };
+	}
+
+	/**
+	 * Let time pass together where you are (`minutes`, up to a day): the
+	 * encounter goes on afterwards. Like going somewhere together, needs move
+	 * awake with no pass-out and nothing rolls; the place must stay open the
+	 * whole time. The narrator (`action_pass_time`) covers the time between.
+	 */
+	async passTime(
+		conversationId: number,
+		userId: number,
+		minutes: number
+	): Promise<{ game: Game; message: Message | null; problems: string[] } | null> {
+		if (!Number.isInteger(minutes) || minutes <= 0 || minutes > MINUTES_PER_DAY) {
+			throw new GameActionError('How long?', 400);
+		}
+		const scene = await this.get(conversationId, userId);
+		if (!scene) return null;
+		if (!scene.isLive) {
+			throw new GameActionError('This conversation is over', 409);
+		}
+		const { game } = scene;
+		const place = getLocation(game.locationId);
+		if (!openThrough(place, game.hour, game.minute, minutes)) {
+			throw new GameActionError(`${place.name} would close before then`, 409);
+		}
+
+		const clock = addMinutes(game.day, game.hour, game.minute, minutes);
+		const needs = advanceNeeds(game, minutes, 'awake');
+		const [updatedGame] = await db
+			.update(games)
+			.set({ ...clock, ...needs, updatedAt: new Date() })
+			.where(eq(games.id, game.id))
+			.returning();
+
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const scenario = await this.buildScenario(updatedGame, userId, userInfo.name, scene.character, conversationId);
+		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversationId));
+
+		// The time has passed either way; a failed narration is said, not fatal
+		const problems: string[] = [];
+		let message: Message | null = null;
+		try {
+			message = await this.narrate(
+				{ ...scene, game: updatedGame, conversation: { ...scene.conversation, scenario } },
+				userId,
+				'action_pass_time',
+				'action-pass-time',
+				{ duration: durationLabel(minutes) }
 			);
 		} catch (error) {
 			problems.push(error instanceof Error ? error.message : 'The narrator failed');

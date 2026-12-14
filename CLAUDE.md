@@ -170,7 +170,8 @@ active life). API: `POST /api/games`, `POST /api/games/[gameId]/activate`,
 `POST /api/scenes/[conversationId]/leave`,
 `GET|POST /api/scenes/[conversationId]/world`,
 `POST /api/scenes/[conversationId]/action` (`{ type, item? }`),
-`POST /api/scenes/[conversationId]/move` (`{ locationId }`). Pages:
+`POST /api/scenes/[conversationId]/move` (`{ locationId }`),
+`POST /api/scenes/[conversationId]/pass-time` (`{ minutes }`). Pages:
 `/scene/[conversationId]`, `/phone/[characterId]` (a text thread).
 `POST /api/phone/[characterId]/send` (`{ message }`),
 `POST /api/phone/[characterId]/regenerate`, `POST /api/phone/[characterId]/version`
@@ -510,7 +511,7 @@ name). Types in `$lib/types/chat.ts` (`SCENE_ACTIONS`, `ItemContext`).
 ### Location actions in encounters (`sceneService.moveTogether()`)
 
 The 📍 menu in `ChatInput` (`onGoSomewhere`), beside ⚡: things to do with
-where you are. So far one: **Go somewhere together**.
+where you are: **Go somewhere together** and **Pass time**.
 
 - `GoTogetherModal.svelte` lists the city's places like the city page's Go
   somewhere rows (art at the arrival phase, greyed when closed on arrival).
@@ -528,6 +529,15 @@ where you are. So far one: **Go somewhere together**.
   returned in `problems`, the move stands.
 - The page runs `TimePassing` as the city does, then switches its place and
   stage art. Live scenes show where you are now; ended ones where they began.
+
+**Pass time** (`sceneService.passTime()`): `PassTimeModal.svelte`, a grid
+like SleepModal's: 15 / 30 / 45 minutes, then 1 to 24 hours, each greyed when
+the place would close before it's up (`openThrough()` in `city.ts`: open at
+every hour touched, the end included). You stay put and the encounter goes
+on; needs move awake (no pass-out), nothing rolls, as with going somewhere.
+The narrator (`action_pass_time.txt`, `{{duration}}`) covers the time between
+at the new time, without resolving anything between you. Both actions share
+the page's `spendTogether()`.
 
 ### Calling someone over (`gameService.callOver()`)
 

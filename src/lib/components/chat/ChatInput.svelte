@@ -17,13 +17,15 @@
 		onSceneAction?: (type: SceneActionType) => void;
 		/** Location actions menu (encounters): go somewhere else together. */
 		onGoSomewhere?: () => void;
+		/** Location actions menu (encounters): let time pass where you are. */
+		onPassTime?: () => void;
 		/** Who "Look at …" names, in the scene actions menu. */
 		characterName?: string;
 		/** See-through bar, for pages with art behind the chat (encounter scene stage). */
 		translucent?: boolean;
 	}
 
-	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, characterName = 'them', translucent = false }: Props = $props();
+	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, onPassTime, characterName = 'them', translucent = false }: Props = $props();
 
 	let input = $state('');
 	let showImageDropdown = $state(false);
@@ -239,6 +241,20 @@
 								</svg>
 								<span class="truncate">Go somewhere together</span>
 							</button>
+							{#if onPassTime}
+								<button
+									onclick={() => {
+										showLocationDropdown = false;
+										onPassTime?.();
+									}}
+									class="w-full px-4 py-2.5 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition flex items-center gap-3"
+								>
+									<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+									</svg>
+									<span class="truncate">Pass time</span>
+								</button>
+							{/if}
 						</div>
 					{/if}
 				</div>

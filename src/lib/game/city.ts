@@ -170,6 +170,19 @@ export function isOpenAt(location: Location, hour: number): boolean {
 	return open < close ? hour >= open && hour < close : hour >= open || hour < close;
 }
 
+/**
+ * Whether a location stays open for `minutes` from `hour:minute`: open at
+ * every hour the time touches, the last one included (judged on the hour, like
+ * travel). Ending exactly at closing time counts as being there when it shuts.
+ */
+export function openThrough(location: Location, hour: number, minute: number, minutes: number): boolean {
+	const start = hour * 60 + minute;
+	for (let t = start; t <= start + minutes; t = (Math.floor(t / 60) + 1) * 60) {
+		if (!isOpenAt(location, Math.floor(t / 60) % 24)) return false;
+	}
+	return true;
+}
+
 /** What a place is like at a given hour (its phase's text). */
 export function placeAt(location: Location, hour: number): string {
 	return location.atPhase[phaseAt(hour).id];

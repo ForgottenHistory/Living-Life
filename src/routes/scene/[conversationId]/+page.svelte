@@ -8,9 +8,10 @@
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import ChatWorldPanel, { type WorldStateData } from '$lib/components/chat/ChatWorldPanel.svelte';
 	import GoTogetherModal from '$lib/components/game/GoTogetherModal.svelte';
+	import PassTimeModal from '$lib/components/game/PassTimeModal.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
-	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+	import { durationLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import {
@@ -277,28 +278,37 @@
 	} | null>(null);
 	let finishPassing: (() => void) | null = null;
 
-	async function goTogether(to: string) {
+	let showPassTime = $state(false);
+
+	function goTogether(to: string) {
+		return spendTogether(`Heading to ${getLocation(to).name} with ${character.name}…`, `From ${placeName}`, 'move', { locationId: to }, 'You could not go there');
+	}
+
+	// Passing time (the location menu): the same screen, staying where you are
+	function passTime(minutes: number) {
+		return spendTogether(`${durationLabel(minutes)} with ${character.name}…`, placeName, 'pass-time', { minutes }, 'Time could not pass');
+	}
+
+	/**
+	 * A location action that moves the clock: the time-passing screen runs to
+	 * the server's result, then the clock, needs and place update and the
+	 * narrator's message arrives.
+	 */
+	async function spendTogether(label: string, place: string, endpoint: string, body: object, failed: string) {
 		if (sending || !data.isLive) return;
 		sending = true;
 		error = null;
 		const from = { ...clock, ...needs };
-		passing = {
-			label: `Heading to ${getLocation(to).name} with ${character.name}…`,
-			place: `From ${placeName}`,
-			from,
-			to: null,
-			fromScene: sceneSrc,
-			toScene: null
-		};
+		passing = { label, place, from, to: null, fromScene: sceneSrc, toScene: null };
 		try {
-			const response = await fetch(`/api/scenes/${data.conversationId}/move`, {
+			const response = await fetch(`/api/scenes/${data.conversationId}/${endpoint}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ locationId: to })
+				body: JSON.stringify(body)
 			});
 			const result = await response.json().catch(() => ({}));
 			if (!response.ok) {
-				error = result.error || 'You could not go there';
+				error = result.error || failed;
 				passing = null;
 				return;
 			}
@@ -320,7 +330,7 @@
 			if (result.problems?.length) error = result.problems.join(' ');
 			setTimeout(() => chatMessages?.scrollToBottom(), 100);
 		} catch {
-			error = 'You could not go there';
+			error = failed;
 			passing = null;
 		} finally {
 			sending = false;
@@ -632,6 +642,7 @@
 				onImpersonate={impersonate}
 				onSceneAction={(type) => sceneAction(type)}
 				onGoSomewhere={() => (showGoTogether = true)}
+				onPassTime={() => (showPassTime = true)}
 				characterName={character.name}
 				translucent={stage}
 			/>
@@ -646,6 +657,14 @@
 		{locationId}
 		characterName={character.name}
 		onGo={goTogether}
+	/>
+	<PassTimeModal
+		bind:show={showPassTime}
+		hour={clock.hour}
+		minute={clock.minute}
+		{locationId}
+		characterName={character.name}
+		onPass={passTime}
 	/>
 	{#if passing}
 		<TimePassing
