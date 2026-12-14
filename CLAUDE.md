@@ -139,7 +139,7 @@ the home.
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
 `encounterCharacterId` (who you've run into, if anyone), `encounterApproach`
-('player' | 'character' | 'called', who made the move), `encounterActivity` (what you
+('player' | 'character' | 'called' | 'stayed', who made the move), `encounterActivity` (what you
 were doing when it rolled),
 `encounterConversationId` (the live chat with them, once engaged), `day`,
 `hour` (0-23), `minute` (0-59),
@@ -214,11 +214,19 @@ duration for work and sleep, whose notice already says it).
 **Sleep with {name}** (`sceneService.sleepTogether()`): in the apartment while
 someone's over (the live encounter is there, e.g. after going home together),
 Do here offers it beside Sleep, with the same `SleepModal` (`title` prop). Sleep
-as usual (on the hour, needs asleep) but the encounter is **not** cleared:
-they're still here in the morning ("Continue talking"), and the narrator
-(`action_wake_together.txt`) writes the waking up into the scene, inventing
-nothing about the night the conversation didn't set up. Plain Sleep still
-ends the encounter.
+as usual (on the hour, needs asleep); last night's encounter **ends** and
+they're a **new encounter** in the morning, approach `'stayed'` (card "Stayed
+the night / Mara is still here."). Last night is summarised before it returns
+(`summariseEndedNow`, awaited), so the morning's scenario recalls it. Engaging
+opens a new scene: "X spent the night at Y's place … just woken up", the
+narrator's `encounter_stayed_intro.txt` (waking up, inventing nothing the
+"Earlier:" lines don't say), then they open. Plain Sleep still ends the
+encounter.
+
+**The encounter card** says how they came to be here until you engage (run
+into / comes over / here to meet you / still here), then "With you / Mara is
+with you." once you're talking, since the first wording stops fitting after
+going somewhere together.
 
 **Sleep** is only possible in the apartment. **Sleep…** opens `SleepModal`
 (`src/lib/components/game/SleepModal.svelte`): a grid of the next 24 hours,

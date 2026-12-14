@@ -54,6 +54,24 @@
 	// No name until you've engaged them once in this life (anonymous strangers)
 	let encounterName = $derived(encounter?.name ?? 'Someone');
 	let memories = $derived(data.memories);
+	// What the card says: once you're talking it's simply who's with you (after
+	// going somewhere together, "here to meet you" no longer fits); before that,
+	// how they came to be here.
+	let encounterCard = $derived.by(() => {
+		if (game.encounterConversationId !== null) {
+			return { label: 'With you', title: `${encounterName} is with you.` };
+		}
+		switch (encounter?.approach) {
+			case 'stayed':
+				return { label: 'Stayed the night', title: `${encounterName} is still here.` };
+			case 'called':
+				return { label: 'You asked them over', title: `${encounterName} is here to meet you.` };
+			case 'character':
+				return { label: 'Someone comes over', title: `${encounterName} comes over to you.` };
+			default:
+				return { label: 'You run into someone', title: `${encounterName} is here.` };
+		}
+	});
 
 	// Summaries are paragraphs, so they stay folded until asked for; clicking a
 	// row opens that one (as in Tenants' Remembered panel).
@@ -254,8 +272,8 @@
 		}
 	}
 
-	// Sleep with whoever you have over: they're still here in the morning, and
-	// the narrator's waking up waits in the scene
+	// Sleep with whoever you have over: last night's scene ends, and they're
+	// still here in the morning, a new encounter that starts with waking up
 	async function sleepTogether(wakeHour: number) {
 		sleepTogetherOpen = false;
 		const name = encounterName;
@@ -265,7 +283,6 @@
 		});
 		if (result) {
 			notice = `You slept ${durationLabel(result.minutes)}. ${name} is still here.`;
-			if (result.problems?.length) error = result.problems.join(' ');
 		}
 	}
 
@@ -280,7 +297,9 @@
 		if (busy || entering) return;
 		enteringLabel = game.encounterConversationId
 			? `Back to ${encounterName}…`
-			: encounter?.approach === 'called'
+			: encounter?.approach === 'stayed'
+				? `Waking up with ${encounterName}…`
+				: encounter?.approach === 'called'
 				? `${encounterName} arrives…`
 				: encounter?.approach === 'character'
 				? `${encounterName} comes over to you…`
@@ -446,18 +465,10 @@
 							</div>
 						{/if}
 						<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mt-3">
-							{encounter.approach === 'called'
-								? 'You asked them over'
-								: encounter.approach === 'character'
-									? 'Someone comes over'
-									: 'You run into someone'}
+							{encounterCard.label}
 						</p>
 						<p class="text-lg font-semibold text-[var(--text-primary)] mt-1">
-							{encounter.approach === 'called'
-								? `${encounterName} is here to meet you.`
-								: encounter.approach === 'character'
-									? `${encounterName} comes over to you.`
-									: `${encounterName} is here.`}
+							{encounterCard.title}
 						</p>
 						<div class="flex items-center gap-2 mt-3">
 							<button

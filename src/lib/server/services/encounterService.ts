@@ -19,9 +19,10 @@ export const CHARACTER_APPROACH_CHANCE = 0.5;
 
 /**
  * Who made the move: you spotted them ('player'), they came over ('character'),
- * or you called them over and they came to meet you ('called').
+ * you called them over and they came to meet you ('called'), or they stayed the
+ * night at your place ('stayed').
  */
-export type EncounterApproach = 'player' | 'character' | 'called';
+export type EncounterApproach = 'player' | 'character' | 'called' | 'stayed';
 
 /**
  * What you were doing when the encounter rolled, stored with it
@@ -73,7 +74,7 @@ export interface Encounter {
 	name: string | null;
 	/** Null with no portrait, and while they're a stranger. */
 	image: string | null;
-	/** 'player': you spot them. 'character': they come over to you. 'called': you asked them over. */
+	/** 'player': you spot them. 'character': they come over to you. 'called': you asked them over. 'stayed': they spent the night. */
 	approach: EncounterApproach;
 }
 

@@ -26,6 +26,7 @@ import { spendTime, spendTimeAwake } from '$lib/game/needs';
 const INTRO_PROMPT_KEY = 'encounter_intro';
 const APPROACH_INTRO_PROMPT_KEY = 'encounter_approach_intro';
 const CALLED_INTRO_PROMPT_KEY = 'encounter_called_intro';
+const STAYED_INTRO_PROMPT_KEY = 'encounter_stayed_intro';
 
 export interface Scene {
 	conversation: Conversation;
@@ -100,7 +101,9 @@ class SceneService {
 		// finished a shift…): the narrator, the character and the World panel use it.
 		const meeting = moved
 			? `${userName} and ${character.name} met at ${getLocation(began.locationId!).name} and came to ${place.name} together, in the city of ${game.cityName}.`
-			: game.encounterApproach === 'called'
+			: game.encounterApproach === 'stayed'
+				? `${character.name} spent the night at ${userName}'s place, ${place.name}, in the city of ${game.cityName}, and they've just woken up.`
+				: game.encounterApproach === 'called'
 				? `${userName} asked ${character.name} to come and meet them at ${place.name}, in the city of ${game.cityName}, and ${character.name} has just arrived.`
 				: game.encounterApproach === 'character'
 				? `${character.name} came over to ${userName} at ${place.name}, in the city of ${game.cityName}.`
@@ -343,7 +346,13 @@ class SceneService {
 	): Promise<string> {
 		const card = cardData(character);
 		const template = await readPrompt(
-			approach === 'called' ? CALLED_INTRO_PROMPT_KEY : approach === 'character' ? APPROACH_INTRO_PROMPT_KEY : INTRO_PROMPT_KEY
+			approach === 'stayed'
+				? STAYED_INTRO_PROMPT_KEY
+				: approach === 'called'
+					? CALLED_INTRO_PROMPT_KEY
+					: approach === 'character'
+						? APPROACH_INTRO_PROMPT_KEY
+						: INTRO_PROMPT_KEY
 		);
 		const prompt = template
 			.replace(/\{\{scenario\}\}/g, scenario)
@@ -626,15 +635,17 @@ class SceneService {
 
 	/**
 	 * Sleep with the person you have over, in your apartment, until the next
-	 * `wakeHour`: sleep as `gameService.sleep` does (on the hour, needs asleep),
-	 * except the encounter isn't cleared. They're still here in the morning, and
-	 * the narrator (`action_wake_together`) writes the waking up into the scene.
+	 * `wakeHour`: sleep as `gameService.sleep` does (on the hour, needs asleep).
+	 * Last night's encounter ends and they're your encounter again in the
+	 * morning, 'stayed': engaging opens a new scene that starts with waking up
+	 * (`encounter_stayed_intro`). Last night is summarised before this returns,
+	 * so the morning remembers it.
 	 */
 	async sleepTogether(
 		conversationId: number,
 		userId: number,
 		wakeHour: number
-	): Promise<{ game: Game; minutes: number; message: Message | null; problems: string[] } | null> {
+	): Promise<{ game: Game; minutes: number } | null> {
 		if (!Number.isInteger(wakeHour) || wakeHour < 0 || wakeHour > 23) {
 			throw new GameActionError('Wake-up time must be a whole hour, 0-23', 400);
 		}
@@ -643,7 +654,7 @@ class SceneService {
 		if (!scene.isLive) {
 			throw new GameActionError('This conversation is over', 409);
 		}
-		const { game } = scene;
+		const { game, character } = scene;
 		if (game.locationId !== HOME_LOCATION_ID) {
 			throw new GameActionError('You can only sleep in your apartment', 400);
 		}
@@ -652,29 +663,23 @@ class SceneService {
 		const minutes = minutesUntilWake(game.hour, game.minute, wakeHour);
 		const [updatedGame] = await db
 			.update(games)
-			.set({ ...spendTime(game, minutes, 'asleep').set, updatedAt: new Date() })
+			.set({
+				...spendTime(game, minutes, 'asleep').set,
+				encounterCharacterId: character.id,
+				encounterApproach: 'stayed',
+				encounterActivity: null,
+				encounterConversationId: null,
+				updatedAt: new Date()
+			})
 			.where(eq(games.id, game.id))
 			.returning();
-
-		const userInfo = await personaService.getActiveUserInfo(userId);
-		const scenario = await this.buildScenario(updatedGame, userId, userInfo.name, scene.character, conversationId);
-		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversationId));
-
-		// The night has passed either way; a failed narration is said, not fatal
-		const problems: string[] = [];
-		let message: Message | null = null;
+		// Awaited (unlike other ends): the morning's scene recalls last night
 		try {
-			message = await this.narrate(
-				{ ...scene, game: updatedGame, conversation: { ...scene.conversation, scenario } },
-				userId,
-				'action_wake_together',
-				'action-wake-together',
-				{ duration: durationLabel(minutes) }
-			);
+			await memoryService.summariseEndedNow(game.id, userId);
 		} catch (error) {
-			problems.push(error instanceof Error ? error.message : 'The narrator failed');
+			console.error('Failed to summarise the night before:', error);
 		}
-		return { game: updatedGame, minutes, message, problems };
+		return { game: updatedGame, minutes };
 	}
 
 	/**
