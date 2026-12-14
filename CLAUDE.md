@@ -837,6 +837,11 @@ transcript via `{{history}}`, not as separate chat messages.
   The Prompts page saves to the personal copy; saving text identical to the
   default deletes the copy, so Reset to default + save goes back to the default.
   Never put NSFW into a tracked default; never commit `personal/`.
+- **Notes to the reader are cut** (`stripMetaNotes`, `src/lib/server/metaNotes.ts`):
+  GLM sometimes ends a reply with "This is a private roleplay between
+  consenting adults…". Every chat reply and impersonation drops a paragraph
+  that mentions the roleplay/fiction *and* consent, ages, boundaries or rules,
+  and has no quotes or asterisks. `chat_system.txt` also asks for no notes.
 - The card's own `system_prompt` is not appended (as in Tenants): it came after
   the length and formatting rules and overrode them.
 - The template's `system.txt` / `impersonate.txt` are gone; the Prompts page

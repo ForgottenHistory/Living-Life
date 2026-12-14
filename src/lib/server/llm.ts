@@ -1,3 +1,4 @@
+import { stripMetaNotes } from './metaNotes';
 import { llmService } from './services/llmService';
 import { llmLogService } from './services/llmLogService';
 import { personaService } from './services/personaService';
@@ -274,7 +275,8 @@ export async function generateChatCompletion(
 	llmLogService.saveResponseLog(response.content, response.content, messageType, logId, response);
 
 	return {
-		content: response.content,
+		// Notes to the reader ("…between consenting adults…") are never the reply
+		content: stripMetaNotes(response.content),
 		reasoning: response.reasoning || null
 	};
 }
@@ -390,5 +392,5 @@ export async function generateImpersonation(
 	// Log response for debugging
 	llmLogService.saveResponseLog(response.content, response.content, 'impersonate', logId, response);
 
-	return response.content;
+	return stripMetaNotes(response.content);
 }
