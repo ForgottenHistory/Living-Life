@@ -4,6 +4,7 @@ import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { textService } from '$lib/server/services/textService';
 import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
+import { meetupOf, meetupOver } from '$lib/game/meetups';
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	const userId = cookies.get('userId');
@@ -72,6 +73,11 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 			image: thread.character.imageData || thread.character.thumbnailData
 		},
 		game: { day: thread.game.day, hour: thread.game.hour, minute: thread.game.minute },
+		// A meetup planned with them, until they've given up waiting
+		meetup: (() => {
+			const meetup = meetupOf(thread.contact);
+			return meetup && !meetupOver(meetup, thread.game) ? meetup : null;
+		})(),
 		// You can't text while you're talking to someone in person
 		inEncounter: thread.game.encounterConversationId !== null
 	};

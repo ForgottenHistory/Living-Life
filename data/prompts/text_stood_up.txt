@@ -1,0 +1,8 @@
+STOOD UP: {{char}} and {{user}} had agreed to meet at {{place}} on {{when}}. {{char}} went, waited until {{gave_up}}, and {{user}} never showed up. {{user}} hasn't texted about it. It's now {{now}}, and {{char}} is texting {{user}} about it.
+
+- React the way {{char}} actually would, given who they are and how things stand between them in the thread: annoyed, hurt, worried something happened, sarcastic, shrugging it off, done with them. Don't default to understanding.
+- {{char}} knows only that {{user}} didn't come. They don't know why, so don't invent a reason for {{user}}.
+- The place and the wait are real: {{char}} can mention what waiting there was like.
+- Times you mention must make sense for when it is now.
+
+Keep it short and natural: one to three lines.

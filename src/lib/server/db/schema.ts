@@ -349,7 +349,7 @@ export const games = sqliteTable('games', {
 	}),
 	// Who made the move: 'player' (you spot them) or 'character' (they come over
 	// to you). Rolled with the encounter, so a reload can't change it.
-	encounterApproach: text('encounter_approach').$type<'player' | 'character' | 'called' | 'stayed'>(),
+	encounterApproach: text('encounter_approach').$type<'player' | 'character' | 'called' | 'stayed' | 'planned'>(),
 	// What you were doing when it rolled (EncounterActivity: 'arrived', 'waited',
 	// 'ate:<mealId>', 'worked:<jobId>'), for the scenario. Null before it existed.
 	encounterActivity: text('encounter_activity'),
@@ -428,6 +428,11 @@ export const contacts = sqliteTable(
 		day: integer('day').notNull(),
 		hour: integer('hour').notNull(),
 		minute: integer('minute').notNull(),
+		// A meetup you've planned with them by text (meetups.ts): where, and the
+		// day and hour they'll be there. All null when there's none.
+		meetupLocationId: text('meetup_location_id'),
+		meetupDay: integer('meetup_day'),
+		meetupHour: integer('meetup_hour'),
 		createdAt: integer('created_at', { mode: 'timestamp' })
 			.notNull()
 			.$defaultFn(() => new Date())

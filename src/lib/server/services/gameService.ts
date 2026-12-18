@@ -171,7 +171,7 @@ class GameService {
 			.set({
 				locationId,
 				// Arriving somewhere public may turn up someone (not if you passed out)
-				...(spent.passedOut === null ? await encounterService.roll(userId, locationId, 'arrived') : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.id, locationId, 'arrived', spent.set) : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})
@@ -179,6 +179,8 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		// A meetup they've given up on by now: they text you about it (in the background)
+		textService.missedMeetups(gameId, userId);
 		this.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut };
 	}
@@ -193,7 +195,7 @@ class GameService {
 			.update(games)
 			.set({
 				// Whoever was here has moved on; spending time may bring someone new.
-				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId, 'waited') : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.id, game.locationId, 'waited', spent.set) : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})
@@ -201,6 +203,8 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		// A meetup they've given up on by now: they text you about it (in the background)
+		textService.missedMeetups(gameId, userId);
 		this.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut };
 	}
@@ -252,6 +256,8 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		// A meetup they've given up on by now: they text you about it (in the background)
+		textService.missedMeetups(gameId, userId);
 		return { game: updated, passedOut: spent.passedOut };
 	}
 
@@ -284,7 +290,7 @@ class GameService {
 			.update(games)
 			.set({
 				money: Math.round((game.money - meal.price) * 100) / 100,
-				...(spent.passedOut === null ? await encounterService.roll(userId, game.locationId, `ate:${meal.id}`) : NO_ENCOUNTER),
+				...(spent.passedOut === null ? await encounterService.roll(userId, game.id, game.locationId, `ate:${meal.id}`, spent.set) : NO_ENCOUNTER),
 				...spent.set,
 				updatedAt: new Date()
 			})
@@ -292,6 +298,8 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		// A meetup they've given up on by now: they text you about it (in the background)
+		textService.missedMeetups(gameId, userId);
 		this.maybeTextFirst(updated, userId, spent.passedOut);
 		return { game: updated, passedOut: spent.passedOut };
 	}
@@ -326,6 +334,8 @@ class GameService {
 			.returning();
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
+		// A meetup they've given up on by now: they text you about it (in the background)
+		textService.missedMeetups(gameId, userId);
 		return { game: updated, minutes };
 	}
 

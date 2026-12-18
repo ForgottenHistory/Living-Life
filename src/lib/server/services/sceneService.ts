@@ -6,6 +6,7 @@ import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
 import { activityLine, encounterService, NO_ENCOUNTER, type EncounterApproach } from './encounterService';
 import { memoryService } from './memoryService';
+import { textService } from './textService';
 import { contactService } from './contactService';
 import { worldInfoService, type WorldStateData } from './worldInfoService';
 import { worldStateService } from './worldStateService';
@@ -26,6 +27,7 @@ import { spendTime, spendTimeAwake } from '$lib/game/needs';
 const INTRO_PROMPT_KEY = 'encounter_intro';
 const APPROACH_INTRO_PROMPT_KEY = 'encounter_approach_intro';
 const CALLED_INTRO_PROMPT_KEY = 'encounter_called_intro';
+const PLANNED_INTRO_PROMPT_KEY = 'encounter_planned_intro';
 const STAYED_INTRO_PROMPT_KEY = 'encounter_stayed_intro';
 
 export interface Scene {
@@ -105,6 +107,11 @@ class SceneService {
 				? `${character.name} spent the night at ${userName}'s place, ${place.name}, in the city of ${game.cityName}, and they've just woken up.`
 				: game.encounterApproach === 'called'
 				? `${userName} asked ${character.name} to come and meet them at ${place.name}, in the city of ${game.cityName}, and ${character.name} has just arrived.`
+				: game.encounterApproach === 'planned'
+				? `${userName} and ${character.name} arranged by text to meet at ${place.name}, in the city of ${game.cityName}. ` +
+					(game.encounterActivity === 'arrived'
+						? `${character.name} got there first and has been waiting; ${userName} has just arrived.`
+						: `${userName} got there first; ${character.name} has just arrived.`)
 				: game.encounterApproach === 'character'
 				? `${character.name} came over to ${userName} at ${place.name}, in the city of ${game.cityName}.`
 				: `${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`;
@@ -350,6 +357,8 @@ class SceneService {
 				? STAYED_INTRO_PROMPT_KEY
 				: approach === 'called'
 					? CALLED_INTRO_PROMPT_KEY
+					: approach === 'planned'
+					? PLANNED_INTRO_PROMPT_KEY
 					: approach === 'character'
 						? APPROACH_INTRO_PROMPT_KEY
 						: INTRO_PROMPT_KEY
@@ -689,6 +698,8 @@ class SceneService {
 		} catch (error) {
 			console.error('Failed to summarise the night before:', error);
 		}
+		// A meetup they've given up on by now: they text you about it (in the background)
+		textService.missedMeetups(game.id, userId);
 		return { game: updatedGame, minutes };
 	}
 

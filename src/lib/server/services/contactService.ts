@@ -2,8 +2,10 @@ import { db } from '../db';
 import { characters, contacts, conversations, messages } from '../db/schema';
 import type { Contact, Game } from '../db/schema';
 import { and, asc, count, desc, eq, gt } from 'drizzle-orm';
-import { getLocation } from '$lib/game/city';
+import { getLocation, isKnownLocation } from '$lib/game/city';
+import { meetupOf, meetupProblem, type Meetup } from '$lib/game/meetups';
 import { readPrompt } from '../prompts';
+import { GameActionError } from './gameActionError';
 
 /** The latest text in a thread, for the contact list. */
 export interface LastText {
@@ -32,6 +34,8 @@ export interface ContactListItem {
 	nearby: boolean;
 	/** Their texts you haven't seen (after the thread's `lastReadMessageId`). */
 	unread: number;
+	/** The meetup planned with them, as stored (may be over: check `meetupOver`). */
+	meetup: Meetup | null;
 }
 
 /**
@@ -75,14 +79,17 @@ class ContactService {
 				locationId: contacts.locationId,
 				day: contacts.day,
 				hour: contacts.hour,
-				minute: contacts.minute
+				minute: contacts.minute,
+				meetupLocationId: contacts.meetupLocationId,
+				meetupDay: contacts.meetupDay,
+				meetupHour: contacts.meetupHour
 			})
 			.from(contacts)
 			.innerJoin(characters, eq(contacts.characterId, characters.id))
 			.where(eq(contacts.gameId, gameId))
 			.orderBy(asc(characters.name));
 		const items: { item: ContactListItem; latestId: number }[] = [];
-		for (const { thumbnail, image, locationId, ...row } of rows) {
+		for (const { thumbnail, image, locationId, meetupLocationId, meetupDay, meetupHour, ...row } of rows) {
 			const last = await this.latestText(gameId, row.characterId);
 			items.push({
 				item: {
@@ -91,6 +98,7 @@ class ContactService {
 					place: getLocation(locationId).name,
 					nearby: game.encounterCharacterId === row.characterId,
 					unread: await this.unreadCount(gameId, row.characterId),
+					meetup: meetupOf({ meetupLocationId, meetupDay, meetupHour }),
 					lastText: last && {
 						content: last.content,
 						mine: last.role === 'user',
@@ -163,6 +171,62 @@ class ContactService {
 				minute: game.minute
 			})
 			.onConflictDoNothing();
+	}
+
+	/**
+	 * Record a meetup you've agreed by text: they'll be at `locationId` from
+	 * `day`/`hour` for MEETUP_WAIT_HOURS. Replaces any plan with them. Like
+	 * going somewhere together, the character doesn't get a say: you agreed in
+	 * the thread. Takes no time.
+	 */
+	async planMeetup(game: Game, characterId: number, locationId: string, day: number, hour: number): Promise<Contact> {
+		const contact = await this.get(game.id, characterId);
+		if (!contact) throw new GameActionError("You don't have their number", 404);
+		if (!isKnownLocation(locationId)) throw new GameActionError('No such place', 400);
+		if (!Number.isInteger(day) || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+			throw new GameActionError('Pick a day and an hour', 400);
+		}
+		const problem = meetupProblem(getLocation(locationId), day, hour, game);
+		if (problem) throw new GameActionError(problem, 409);
+		const [updated] = await db
+			.update(contacts)
+			.set({ meetupLocationId: locationId, meetupDay: day, meetupHour: hour })
+			.where(eq(contacts.id, contact.id))
+			.returning();
+		return updated;
+	}
+
+	/** Call off the meetup with them, if there is one. */
+	async cancelMeetup(game: Game, characterId: number): Promise<Contact> {
+		const contact = await this.get(game.id, characterId);
+		if (!contact) throw new GameActionError("You don't have their number", 404);
+		const [updated] = await db
+			.update(contacts)
+			.set({ meetupLocationId: null, meetupDay: null, meetupHour: null })
+			.where(eq(contacts.id, contact.id))
+			.returning();
+		return updated;
+	}
+
+	/**
+	 * Clear the plan with them if it's still `meetup`: true if this call cleared
+	 * it. Two callers can't both act on the same missed meetup.
+	 */
+	async clearMeetupIf(gameId: number, characterId: number, meetup: Meetup): Promise<boolean> {
+		const cleared = await db
+			.update(contacts)
+			.set({ meetupLocationId: null, meetupDay: null, meetupHour: null })
+			.where(
+				and(
+					eq(contacts.gameId, gameId),
+					eq(contacts.characterId, characterId),
+					eq(contacts.meetupLocationId, meetup.locationId),
+					eq(contacts.meetupDay, meetup.day),
+					eq(contacts.meetupHour, meetup.hour)
+				)
+			)
+			.returning({ id: contacts.id });
+		return cleared.length > 0;
 	}
 
 	/** The rule for a reply while you don't have their number, names filled in. */

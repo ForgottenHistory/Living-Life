@@ -41,6 +41,7 @@
 		workdaysLabel
 	} from '$lib/game/jobs';
 	import { formatMoney } from '$lib/game/money';
+	import { meetupLabel } from '$lib/game/meetups';
 	import { MEAL_MINUTES, mealsAt } from '$lib/game/meals';
 	import { STARVING_AT, fatigueLevel, hungerLevel } from '$lib/game/needs';
 
@@ -66,6 +67,8 @@
 				return { label: 'Stayed the night', title: `${encounterName} is still here.` };
 			case 'called':
 				return { label: 'You asked them over', title: `${encounterName} is here to meet you.` };
+			case 'planned':
+				return { label: 'Your meetup', title: `${encounterName} is here to meet you.` };
 			case 'character':
 				return { label: 'Someone comes over', title: `${encounterName} comes over to you.` };
 			default:
@@ -303,6 +306,8 @@
 				? `Waking up with ${encounterName}…`
 				: encounter?.approach === 'called'
 				? `${encounterName} arrives…`
+				: encounter?.approach === 'planned'
+				? `Meeting ${encounterName}…`
 				: encounter?.approach === 'character'
 				? `${encounterName} comes over to you…`
 				: `You go over to ${encounterName}…`;
@@ -717,6 +722,27 @@
 					</div>
 				</section>
 
+				<div class="space-y-7">
+				<!-- Meetups planned by text (the thread's Plan a meetup), soonest first -->
+				{#if data.meetups.length > 0}
+					<section>
+						<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Meetups</h2>
+						<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
+							{#each data.meetups as plan (plan.characterId)}
+								<a
+									href="/phone/{plan.characterId}"
+									class="block px-4 py-2.5 border-b border-[var(--border-primary)] last:border-b-0 hover:bg-[var(--bg-tertiary)] transition"
+								>
+									<p class="text-sm text-[var(--text-primary)] truncate">{plan.name}</p>
+									<p class="text-xs text-[var(--text-muted)] mt-0.5 truncate tabular-nums">
+										{meetupLabel(plan.meetup, game.day)}
+									</p>
+								</a>
+							{/each}
+						</div>
+					</section>
+				{/if}
+
 				<!-- What the characters remember: the same summaries their prompts recall -->
 				<section>
 					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
@@ -766,6 +792,7 @@
 						</p>
 					{/if}
 				</section>
+				</div>
 			</div>
 		</div>
 	</div>

@@ -4,6 +4,7 @@ import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
 import { encounterService } from '$lib/server/services/encounterService';
 import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
+import { meetupOver } from '$lib/game/meetups';
 import { contactService } from '$lib/server/services/contactService';
 
 export const load: PageServerLoad = async ({ cookies }) => {
@@ -47,7 +48,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	}));
 
 	// Who you can call over: the people in your phone
-	const contacts = (await contactService.list(game)).map(({ characterId, name, image, place, nearby }) => ({
+	const people = await contactService.list(game);
+	const contacts = people.map(({ characterId, name, image, place, nearby }) => ({
 		characterId,
 		name,
 		image,
@@ -55,5 +57,11 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		nearby
 	}));
 
-	return { user, game, encounter, pulledIntoChat, memories, contacts };
+	// Meetups planned by text that are still on, soonest first
+	const meetups = people
+		.filter((c) => c.meetup && !meetupOver(c.meetup, game))
+		.map((c) => ({ characterId: c.characterId, name: c.name, meetup: c.meetup! }))
+		.sort((a, b) => a.meetup.day - b.meetup.day || a.meetup.hour - b.meetup.hour);
+
+	return { user, game, encounter, pulledIntoChat, memories, contacts, meetups };
 };

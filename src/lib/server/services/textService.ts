@@ -9,9 +9,10 @@ import { personaService } from './personaService';
 import { llmSettingsService } from './llmSettingsService';
 import { generateChatCompletion, generateImpersonation } from '../llm';
 import type { ImpersonateStyle } from '$lib/types/chat';
-import { durationLabel, minutesBetween, phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { durationLabel, hourLabel, minutesBetween, phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './textTimeLines';
 import { getLocation } from '$lib/game/city';
+import { MEETUP_WAIT_HOURS, meetupOf, meetupOver, minutesUntilMeetup, type Meetup } from '$lib/game/meetups';
 import { spendTimeAwake } from '$lib/game/needs';
 import { readPrompt } from '../prompts';
 import { decisionEngineService } from './decisionEngineService';
@@ -225,6 +226,80 @@ class TextService {
 			.emit('text-received', { characterId: character.id, name: character.name });
 	}
 
+	/**
+	 * Meetups you didn't turn up to: once they've waited MEETUP_WAIT_HOURS
+	 * (meetupOver), the plan is cleared and they text you about it, in character
+	 * (`text_stood_up.txt`). After any clock-moving action outside a live
+	 * encounter; fire and forget, like textFirst: it costs no time, and
+	 * failures are only logged. During a live encounter it waits (no texts
+	 * while you're with someone), so the next action after it does it. Someone
+	 * who's right here as your encounter doesn't text; the plan just goes.
+	 */
+	missedMeetups(gameId: number, userId: number): void {
+		this.missedMeetupsNow(gameId, userId).catch((error) =>
+			console.error(`Failed to check missed meetups for game ${gameId}:`, error)
+		);
+	}
+
+	async missedMeetupsNow(gameId: number, userId: number): Promise<void> {
+		const [game] = await db
+			.select()
+			.from(games)
+			.where(and(eq(games.id, gameId), eq(games.userId, userId)))
+			.limit(1);
+		if (!game || game.encounterConversationId !== null) return;
+		for (const person of await contactService.list(game)) {
+			const meetup = person.meetup;
+			if (!meetup || !meetupOver(meetup, game)) continue;
+			// Cleared first, and only by one caller: actions in a row don't text twice
+			if (!(await contactService.clearMeetupIf(game.id, person.characterId, meetup))) continue;
+			if (person.nearby) continue;
+			await this.textStoodUp(game, userId, person.characterId, meetup);
+		}
+	}
+
+	/** Their text(s) after you didn't show up, at `game`'s time. */
+	private async textStoodUp(game: Game, userId: number, characterId: number, meetup: Meetup): Promise<void> {
+		const thread = await this.open(userId, characterId);
+		if (!thread || thread.game.id !== game.id) return;
+		const { conversation, character } = thread;
+		console.log(`📨 ${character.name} was stood up at ${getLocation(meetup.locationId).name}`);
+
+		const settings = await llmSettingsService.getUserSettings(userId);
+		const userInfo = await personaService.getActiveUserInfo(userId);
+		const raw = await this.getMessages(conversation.id);
+		const scenario = await this.buildScenario(thread, game, userId, userInfo.name);
+		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
+		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
+
+		// A new mood (and maybe a photo) as for any text out of the blue
+		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, true);
+		if (outcome.problem) console.error(`📨 ${character.name}'s text: ${outcome.problem}`);
+		const gaveUp = meetup.hour + MEETUP_WAIT_HOURS;
+		const note = (await readPrompt('text_stood_up'))
+			.trim()
+			.replaceAll('{{char}}', () => character.name)
+			.replaceAll('{{user}}', () => userInfo.name)
+			.replaceAll('{{place}}', () => getLocation(meetup.locationId).name)
+			.replaceAll('{{when}}', () => `${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}`)
+			.replaceAll('{{gave_up}}', () => hourLabel(gaveUp % 24))
+			.replaceAll('{{now}}', () => `${weekdayLabel(game.day)} (day ${game.day}), ${timeLabel(game.hour, game.minute)}`);
+		const reply = await generateChatCompletion(
+			history,
+			character,
+			settings,
+			'text',
+			`${await this.replyScenario(scenario, outcome, thread, userInfo.name)}\n\n${note}`,
+			TEXT_PROMPT_KEY
+		);
+		const lines = [...(outcome.photo ? [outcome.photo.content] : []), ...splitLines(reply.content)];
+		if (lines.length === 0) return;
+		await this.writeReply(thread, lines, game, reply.reasoning);
+		getSocketServer()
+			?.to(`user-${userId}`)
+			.emit('text-received', { characterId: character.id, name: character.name });
+	}
+
 	/** The `{{scenario}}` for a reply: how you know each other, where you are, when it is, and what they remember. */
 	private async buildScenario(thread: TextThread, game: Game, userId: number, userName: string): Promise<string> {
 		const { character, contact } = thread;
@@ -238,6 +313,18 @@ class TextService {
 				`Where ${character.name} is and what they're doing right now is up to ${character.name}: something that fits the time of day and who they are, and fits anything they've already said in this thread.`
 			].join(' ')
 		];
+		// A meetup you've planned (Plan a meetup), while it's still on
+		const meetup = meetupOf(contact);
+		if (meetup && !meetupOver(meetup, game)) {
+			const place = getLocation(meetup.locationId).name;
+			const started = minutesUntilMeetup(meetup, game) <= 0;
+			lines.push(
+				`${userName} and ${character.name} have agreed to meet at ${place} on ${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}.` +
+					(started
+						? ` That's now: ${character.name} is at ${place} waiting for ${userName} until ${hourLabel((meetup.hour + MEETUP_WAIT_HOURS) % 24)}.`
+						: '')
+			);
+		}
 		// What they remember of meeting you in person is in the thread itself,
 		// where it happened (see promptHistory)
 		return lines.join('\n');

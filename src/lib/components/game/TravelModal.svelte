@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { LOCATIONS, LOCATION_KINDS, TRAVEL_HOURS, hoursLabel, isOpenAt, sceneImage, type LocationKindId } from '$lib/game/city';
+	import { LOCATIONS, TRAVEL_HOURS } from '$lib/game/city';
 	import { addHours } from '$lib/game/clock';
+	import PlacePicker from './PlacePicker.svelte';
 
 	/**
-	 * Where to go: the city's places as a grid of picture cards, in sections by
-	 * kind (`LOCATION_KINDS`), with chips to show one kind. Each picture is the
-	 * place as you'd find it on arrival, greyed when it's closed by then. The
-	 * city page's Go somewhere and an encounter's Go somewhere together.
+	 * Where to go: the city's places (PlacePicker), each as you'd find it on
+	 * arrival, greyed when it's closed by then. The city page's Go somewhere
+	 * and an encounter's Go somewhere together.
 	 * Same shell as SleepModal.
 	 */
 	let {
@@ -31,19 +31,6 @@
 
 	let arrivalHour = $derived(addHours(day, hour, TRAVEL_HOURS).hour);
 	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== locationId));
-	// Kinds with somewhere to go, in LOCATION_KINDS order
-	let sections = $derived(
-		LOCATION_KINDS.map((kind) => ({ ...kind, places: elsewhere.filter((l) => l.kind === kind.id) })).filter(
-			(s) => s.places.length > 0
-		)
-	);
-
-	/** The chip picked; null is All. Back to All each time it opens. */
-	let kind = $state<LocationKindId | null>(null);
-	$effect(() => {
-		if (show) kind = null;
-	});
-	let shown = $derived(kind === null ? sections : sections.filter((s) => s.id === kind));
 
 	function close() {
 		show = false;
@@ -78,58 +65,8 @@
 				{TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere.
 			</p>
 
-			<!-- All | one chip per kind -->
-			<div class="flex flex-wrap gap-2 mt-4">
-				{#each [{ id: null, label: 'All' }, ...sections] as chip (chip.id ?? 'all')}
-					<button
-						type="button"
-						onclick={() => (kind = chip.id as LocationKindId | null)}
-						aria-pressed={kind === chip.id}
-						class="px-3 py-1.5 rounded-full text-sm font-medium border transition {kind === chip.id
-							? 'bg-[var(--accent-primary)] text-[var(--on-accent)] border-[var(--accent-primary)]'
-							: 'border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-secondary)]'}"
-					>
-						{chip.label}
-					</button>
-				{/each}
-			</div>
-
-			<div class="mt-5 overflow-y-auto space-y-6 pr-1">
-				{#each shown as section (section.id)}
-					<section>
-						<h4 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">{section.label}</h4>
-						<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-							{#each section.places as place (place.id)}
-								{@const openOnArrival = isOpenAt(place, arrivalHour)}
-								<button
-									type="button"
-									onclick={() => go(place.id)}
-									disabled={!openOnArrival}
-									title={place.description}
-									class="text-left rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden transition hover:border-[var(--accent-primary)] disabled:hover:border-[var(--border-primary)] disabled:cursor-not-allowed {openOnArrival
-										? ''
-										: 'opacity-50'}"
-								>
-									<img
-										src={sceneImage(place, arrivalHour)}
-										alt=""
-										class="w-full aspect-video object-cover bg-[var(--bg-tertiary)]"
-									/>
-									<div class="p-3">
-										<p class="font-semibold text-[var(--text-primary)] truncate">{place.name}</p>
-										<p
-											class="text-xs mt-1 tabular-nums {openOnArrival
-												? 'text-[var(--text-muted)]'
-												: 'text-[var(--warning)]'}"
-										>
-											{hoursLabel(place)}{openOnArrival ? '' : ' · Closed when you’d arrive'}
-										</p>
-									</div>
-								</button>
-							{/each}
-						</div>
-					</section>
-				{/each}
+			<div class="mt-4 overflow-y-auto pr-1">
+				<PlacePicker places={elsewhere} atHour={arrivalHour} closedNote="Closed when you’d arrive" onPick={go} />
 			</div>
 
 			<div class="flex justify-end mt-5">

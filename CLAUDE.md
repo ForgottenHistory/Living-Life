@@ -139,7 +139,7 @@ the home.
 
 One row per save: `cityName`, `locationId`, `jobId` (null = unemployed),
 `encounterCharacterId` (who you've run into, if anyone), `encounterApproach`
-('player' | 'character' | 'called' | 'stayed', who made the move), `encounterActivity` (what you
+('player' | 'character' | 'called' | 'stayed' | 'planned', who made the move), `encounterActivity` (what you
 were doing when it rolled),
 `encounterConversationId` (the live chat with them, once engaged), `day`,
 `hour` (0-23), `minute` (0-59),
@@ -571,8 +571,8 @@ How you meet someone you know on purpose (a night at the bar you agreed by
 text): **Call someone over** in the city page's Do here (public places only,
 like every encounter) opens `CallOverModal` with the people in your phone.
 
-- **Here and now, no scheduling** (the user's call over a plan stored from the
-  texts). They don't get a say, as with going somewhere together.
+- **Here and now.** For a time agreed ahead, see Meetups below. They don't
+  get a say, as with going somewhere together.
 - You wait `TRAVEL_HOURS` while they get here (`spendTime`, so you can pass
   out, and then nobody is there). The place must still be open when they
   arrive (409). Then they're the encounter with approach **`'called'`**
@@ -582,6 +582,45 @@ like every encounter) opens `CallOverModal` with the people in your phone.
 - Engaging: the scenario says you asked them to meet you here and they've just
   arrived; the narrator uses `encounter_called_intro.txt` (them arriving and
   finding you), and they open, as for `'character'`.
+
+### Meetups (`$lib/game/meetups.ts`, `contactService.planMeetup()`)
+
+Meeting someone at a time you agreed by text: **Plan a meetup** in the
+thread's 📍 menu (`ChatInput`'s `onPlanMeetup`) opens `MeetupModal`: day
+chips (this week, from today), an hour grid like SleepModal's, and the
+public places as `PlacePicker` shows them at that hour (closed ones greyed).
+As with going somewhere together, **you agree in the texts and the button
+records it**; the character doesn't get a say.
+
+- **One plan per contact**, on the contact row (`contacts.meetupLocationId`,
+  `meetupDay`, `meetupHour`, null together; `meetupOf()`). A new plan
+  replaces it; the modal's Call it off clears it. Takes no time.
+  `POST|DELETE /api/phone/[characterId]/meetup`. `meetupProblem()`: a public
+  place, open at that hour, later than now (409 otherwise).
+- **Shown** in the thread header ("Meetup / Corner Café, tomorrow at 18:00",
+  click to change) and the city page's **Meetups** list above Remembered,
+  each linking to its thread. The reply's text scenario says it's planned
+  (and, once it's started, that they're there waiting).
+- **They wait `MEETUP_WAIT_HOURS` (1)** from the hour. `encounterService.roll()`
+  takes the game and the action's end time, and checks first for a meetup
+  at that place that's on then (`meetupHere`): it beats the random roll.
+  So arriving in the window, or waiting, eating or finishing a shift there
+  into it, makes them the encounter, approach **`'planned'`**, and the plan
+  is done. Card "Your meetup / Mara is here to meet you."; the scenario says
+  you arranged it and who got there first (activity `arrived`: they were
+  waiting; else they've just arrived); the narrator uses
+  `encounter_planned_intro.txt`; they open, as for `'called'`.
+- **Not showing up:** once the hour is over (`meetupOver`),
+  `textService.missedMeetups()` (fire and forget, next to
+  `summariseEnded` after every clock-moving action, and after sleeping
+  together) clears the plan (`clearMeetupIf`, so only once) and they text
+  you about it: `text_stood_up.txt` on the reply only, like the
+  out-of-the-blue texts (decision engine, mood, maybe a photo; the sidebar
+  hears `text-received`). Not during a live encounter (no texts while you're
+  with someone): the next action after it does it. Someone right here as
+  your encounter doesn't text; the plan just goes.
+- Rolls happen only on actions: texting or chatting past the hour doesn't
+  bring them, and the meetup is judged at your next action.
 
 ### Contacts: swapping numbers (`contactService.ts`, `contacts` table)
 

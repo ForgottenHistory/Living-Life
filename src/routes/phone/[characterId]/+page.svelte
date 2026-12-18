@@ -3,6 +3,8 @@
 	import type { Message } from '$lib/server/db/schema';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
+	import MeetupModal from '$lib/components/game/MeetupModal.svelte';
+	import { meetupLabel, type Meetup } from '$lib/game/meetups';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { minutesBetween, phaseAt, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { onDestroy, onMount, tick } from 'svelte';
@@ -19,6 +21,10 @@
 	let clock = $state(data.game);
 	let sending = $state(false);
 	let error = $state<string | null>(null);
+	// A meetup you've agreed in the thread and recorded (Plan a meetup)
+	let meetup = $state<Meetup | null>(data.meetup);
+	let meetupOpen = $state(false);
+	let savingMeetup = $state(false);
 	let scroller = $state<HTMLDivElement | null>(null);
 
 	// Cupid-AI's portrait panel hides; remembered
@@ -240,6 +246,31 @@
 		}
 	}
 
+	// Record the meetup (or call it off). Takes no time.
+	async function changeMeetup(method: 'POST' | 'DELETE', body?: { locationId: string; day: number; hour: number }) {
+		savingMeetup = true;
+		error = null;
+		try {
+			const response = await fetch(`/api/phone/${character.id}/meetup`, {
+				method,
+				headers: { 'Content-Type': 'application/json' },
+				body: body ? JSON.stringify(body) : undefined
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to plan the meetup';
+				return;
+			}
+			meetup = result.meetup;
+			meetupOpen = false;
+		} catch (err) {
+			console.error('Failed to plan the meetup:', err);
+			error = 'Failed to plan the meetup';
+		} finally {
+			savingMeetup = false;
+		}
+	}
+
 	// Your next text, written for you. Fills the input; never sent, takes no time.
 	async function impersonate(style: ImpersonateStyle) {
 		if (busy || data.inEncounter) return;
@@ -411,6 +442,14 @@
 			</div>
 
 			<div class="flex items-center gap-8">
+				{#if meetup}
+					<button type="button" onclick={() => (meetupOpen = true)} class="text-left group" title="Change or call off">
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Meetup</p>
+						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums group-hover:underline">
+							{meetupLabel(meetup, clock.day)}
+						</p>
+					</button>
+				{/if}
 				<div>
 					<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Day {clock.day}</p>
 					<p class="text-xl font-semibold text-[var(--text-primary)]">{weekdayLabel(clock.day)}</p>
@@ -655,6 +694,19 @@
 			onGenerate={() => send('')}
 			onRegenerate={regenerate}
 			onImpersonate={impersonate}
+			onPlanMeetup={() => (meetupOpen = true)}
 		/>
 	</div>
+
+	<MeetupModal
+		bind:show={meetupOpen}
+		day={clock.day}
+		hour={clock.hour}
+		minute={clock.minute}
+		characterName={character.name}
+		current={meetup}
+		saving={savingMeetup}
+		onPlan={(locationId, day, hour) => changeMeetup('POST', { locationId, day, hour })}
+		onCallOff={() => changeMeetup('DELETE')}
+	/>
 </MainLayout>

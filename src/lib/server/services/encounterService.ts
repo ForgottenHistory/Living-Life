@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, conversations, games, users } from '../db/schema';
+import { characters, contacts, conversations, games, users } from '../db/schema';
 import type { Game } from '../db/schema';
 import { and, eq, lt } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
@@ -7,6 +7,7 @@ import { memoryService } from './memoryService';
 import { getLocation } from '$lib/game/city';
 import { getMeal } from '$lib/game/meals';
 import { getJob } from '$lib/game/jobs';
+import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
 
 /**
  * Chance that arriving somewhere public, waiting there, or finishing a shift
@@ -19,10 +20,11 @@ export const CHARACTER_APPROACH_CHANCE = 0.5;
 
 /**
  * Who made the move: you spotted them ('player'), they came over ('character'),
- * you called them over and they came to meet you ('called'), or they stayed the
- * night at your place ('stayed').
+ * you called them over and they came to meet you ('called'), they stayed the
+ * night at your place ('stayed'), or you'd planned to meet here by text
+ * ('planned').
  */
-export type EncounterApproach = 'player' | 'character' | 'called' | 'stayed';
+export type EncounterApproach = 'player' | 'character' | 'called' | 'stayed' | 'planned';
 
 /**
  * What you were doing when the encounter rolled, stored with it
@@ -74,7 +76,7 @@ export interface Encounter {
 	name: string | null;
 	/** Null with no portrait, and while they're a stranger. */
 	image: string | null;
-	/** 'player': you spot them. 'character': they come over to you. 'called': you asked them over. 'stayed': they spent the night. */
+	/** 'player': you spot them. 'character': they come over to you. 'called': you asked them over. 'stayed': they spent the night. 'planned': a meetup you planned by text. */
 	approach: EncounterApproach;
 }
 
@@ -90,10 +92,20 @@ class EncounterService {
 	/**
 	 * Roll for an encounter at a location: the encounter columns to set, either
 	 * someone (and who made the move) or nobody. Never rolls at private places,
-	 * and needs someone in the library. `activity` is what you were doing.
+	 * and needs someone in the library. `activity` is what you were doing; `at`
+	 * is when the action ends. A meetup planned here that's on at `at` comes
+	 * first, and isn't left to chance.
 	 */
-	async roll(userId: number, locationId: string, activity: EncounterActivity) {
+	async roll(
+		userId: number,
+		gameId: number,
+		locationId: string,
+		activity: EncounterActivity,
+		at: { day: number; hour: number; minute: number }
+	) {
 		if (!getLocation(locationId).isPublic) return NO_ENCOUNTER;
+		const meetup = await this.meetupHere(gameId, locationId, activity, at);
+		if (meetup) return meetup;
 		if (Math.random() >= ENCOUNTER_CHANCE) return NO_ENCOUNTER;
 
 		const pool = await db
@@ -106,6 +118,40 @@ class EncounterService {
 		return {
 			encounterCharacterId: pool[Math.floor(Math.random() * pool.length)].id,
 			encounterApproach: approach,
+			encounterActivity: activity,
+			encounterConversationId: null
+		};
+	}
+
+	/**
+	 * Someone you planned to meet here who's waiting at `at` (from the hour for
+	 * MEETUP_WAIT_HOURS): their encounter columns, approach 'planned'. The plan
+	 * is done with once they're here. The earliest if there are several.
+	 */
+	private async meetupHere(
+		gameId: number,
+		locationId: string,
+		activity: EncounterActivity,
+		at: { day: number; hour: number; minute: number }
+	) {
+		const planned = await db
+			.select()
+			.from(contacts)
+			.where(and(eq(contacts.gameId, gameId), eq(contacts.meetupLocationId, locationId)));
+		const due = planned
+			.map((contact) => ({ contact, meetup: meetupOf(contact) }))
+			.filter(({ meetup }) => meetup && minutesUntilMeetup(meetup, at) <= 0 && !meetupOver(meetup, at))
+			// Started longest ago first
+			.sort((a, b) => minutesUntilMeetup(a.meetup!, at) - minutesUntilMeetup(b.meetup!, at))
+			.at(0);
+		if (!due) return null;
+		await db
+			.update(contacts)
+			.set({ meetupLocationId: null, meetupDay: null, meetupHour: null })
+			.where(eq(contacts.id, due.contact.id));
+		return {
+			encounterCharacterId: due.contact.characterId,
+			encounterApproach: 'planned' as const,
 			encounterActivity: activity,
 			encounterConversationId: null
 		};

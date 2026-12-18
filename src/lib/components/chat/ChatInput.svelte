@@ -19,13 +19,15 @@
 		onGoSomewhere?: () => void;
 		/** Location actions menu (encounters): let time pass where you are. */
 		onPassTime?: () => void;
+		/** Location actions menu (texting): record a meetup you've agreed. */
+		onPlanMeetup?: () => void;
 		/** Who "Look at …" names, in the scene actions menu. */
 		characterName?: string;
 		/** See-through bar, for pages with art behind the chat (encounter scene stage). */
 		translucent?: boolean;
 	}
 
-	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, onPassTime, characterName = 'them', translucent = false }: Props = $props();
+	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, onPassTime, onPlanMeetup, characterName = 'them', translucent = false }: Props = $props();
 
 	let input = $state('');
 	let showImageDropdown = $state(false);
@@ -212,8 +214,8 @@
 					{/if}
 				</div>
 			{/if}
-			<!-- Location actions (encounters): things to do with where you are -->
-			{#if onGoSomewhere}
+			<!-- Location actions: where you are (encounters), where you'll meet (texting) -->
+			{#if onGoSomewhere || onPlanMeetup}
 				<div class="relative location-dropdown-container">
 					<button
 						onclick={() => (showLocationDropdown = !showLocationDropdown)}
@@ -229,18 +231,34 @@
 					</button>
 					{#if showLocationDropdown}
 						<div class="absolute bottom-full left-0 mb-2 w-56 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-xl shadow-xl overflow-hidden z-50">
-							<button
-								onclick={() => {
-									showLocationDropdown = false;
-									onGoSomewhere?.();
-								}}
-								class="w-full px-4 py-2.5 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition flex items-center gap-3"
-							>
-								<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
-								</svg>
-								<span class="truncate">Go somewhere together</span>
-							</button>
+							{#if onGoSomewhere}
+								<button
+									onclick={() => {
+										showLocationDropdown = false;
+										onGoSomewhere?.();
+									}}
+									class="w-full px-4 py-2.5 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition flex items-center gap-3"
+								>
+									<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+									</svg>
+									<span class="truncate">Go somewhere together</span>
+								</button>
+							{/if}
+							{#if onPlanMeetup}
+								<button
+									onclick={() => {
+										showLocationDropdown = false;
+										onPlanMeetup?.();
+									}}
+									class="w-full px-4 py-2.5 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition flex items-center gap-3"
+								>
+									<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+									</svg>
+									<span class="truncate">Plan a meetup</span>
+								</button>
+							{/if}
 							{#if onPassTime}
 								<button
 									onclick={() => {
