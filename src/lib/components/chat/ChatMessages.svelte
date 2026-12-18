@@ -36,6 +36,10 @@
 	export function getContainer() {
 		return container;
 	}
+
+	// Notices (role 'system', e.g. a number swap) aren't anyone's turn: the
+	// reply above one keeps its swipe controls.
+	let lastTurn = $derived(messages.findLastIndex((m) => m.role !== 'system'));
 </script>
 
 <div class="flex-1 overflow-y-auto px-6 py-6" bind:this={container} use:stickToBottom>
@@ -53,13 +57,20 @@
 	{:else}
 		<div class="{chatLayout === 'discord' ? 'space-y-1' : 'space-y-4'}">
 			{#each messages as message, index (message.id)}
-				{#if chatLayout === 'discord'}
+				{#if message.role === 'system'}
+					<!-- A notice in the conversation, as in Cupid-AI -->
+					<div class="flex justify-center py-1">
+						<div class="text-sm text-[var(--text-muted)] bg-[var(--bg-tertiary)] px-4 py-2 rounded-full shadow-sm">
+							{message.content.replace(/^\[|\]$/g, '')}
+						</div>
+					</div>
+				{:else if chatLayout === 'discord'}
 					<MessageRow
 						{textCleanupEnabled}
 						{autoWrapActions}
 						{message}
 						{index}
-						isLast={index === messages.length - 1}
+						isLast={index === lastTurn}
 						{charName}
 						{userName}
 						{charAvatar}
@@ -77,7 +88,7 @@
 						{autoWrapActions}
 						{message}
 						{index}
-						isLast={index === messages.length - 1}
+						isLast={index === lastTurn}
 						{charName}
 						{userName}
 						{generating}

@@ -152,6 +152,8 @@ class MemoryService {
 
 		const transcript = history
 			.map((m) => {
+				// Notices (a number swap) read as they are
+				if (m.role === 'system') return m.content;
 				const who =
 					m.role === 'user' ? userName : m.role === 'narrator' ? 'Narrator' : (m.senderName ?? characterName);
 				return `${who}: ${m.content}`;

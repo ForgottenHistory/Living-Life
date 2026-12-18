@@ -48,7 +48,6 @@
 	let error = $state<string | null>(null);
 	// They're in your phone; set when a reply here swaps numbers.
 	let hasNumber = $state(data.hasNumber);
-	let gotNumberNotice = $state(false);
 	let chatLayout = $state<'bubbles' | 'discord'>('bubbles');
 	let avatarStyle = $state<'circle' | 'rounded'>('circle');
 	let textCleanupEnabled = $state(true);
@@ -197,7 +196,6 @@
 			needs = { hunger: result.game.hunger, fatigue: result.game.fatigue };
 			if (result.newContact) {
 				hasNumber = true;
-				gotNumberNotice = true;
 			}
 			setTimeout(() => chatMessages?.scrollToBottom(), 100);
 			countReplyForWorld();
@@ -426,9 +424,9 @@
 	async function regenerateLastMessage() {
 		const last = [...messages].reverse().find((m) => m.role === 'assistant');
 		if (!last) return;
-		const index = messages.findIndex((m) => m.id === last.id);
 		const before = messages;
-		messages = messages.slice(0, index);
+		// Only the reply goes: a notice after it (a number swap) stays, as on the server
+		messages = messages.filter((m) => m.id !== last.id);
 		const response = await fetch(`/api/chat/messages/${last.id}/regenerate-fresh`, { method: 'POST' });
 		if (!response.ok) {
 			messages = before;
@@ -540,19 +538,6 @@
 				class="relative mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-sm"
 			>
 				This conversation is over. You can read it, but not add to it.
-			</div>
-		{/if}
-
-		{#if gotNumberNotice}
-			<div
-				class="relative mx-6 mt-4 p-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-sm flex items-center justify-between gap-4"
-			>
-				<span>You swapped numbers with {character.name}.</span>
-				<button
-					onclick={() => (gotNumberNotice = false)}
-					class="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
-					aria-label="Dismiss">✕</button
-				>
 			</div>
 		{/if}
 

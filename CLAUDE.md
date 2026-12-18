@@ -592,8 +592,13 @@ mutual (giving yours or getting theirs both count).
   `[NUMBERS EXCHANGED]`. `contactService.takeTag()` always strips the tag,
   then the contact is saved. You ask in your own words. Tested: a warm
   character said yes after some talk, a guarded one refused a cold ask.
-- `send` returns `newContact`; the scene page shows "You swapped numbers with
-  Mara." and "· In your phone" under the place. The sidebar shows a phone icon
+- `send` returns `newContact` and saves a `role: 'system'` message after the
+  reply, `[Albin and Mara swapped numbers]` (Cupid-AI's system messages, as
+  for its background changes). `ChatMessages` shows it as a centred pill,
+  brackets off; every transcript (chat, memory, World panel, scene actions)
+  reads it as it is, so they know it happened. It isn't a turn: swipe
+  controls stay on the reply above it, and regenerating that reply leaves it.
+  The place line reads "· In your phone". The sidebar shows a phone icon
   on the encounter where you got it (`EncounterListItem.gotNumber`).
 - **Known gap:** rerolling the reply that swapped keeps the contact even if the
   new version says no.

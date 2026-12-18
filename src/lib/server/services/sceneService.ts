@@ -472,6 +472,16 @@ class SceneService {
 			.returning();
 		emitMessage(conversationId, assistantMessage);
 
+		// The swap as a line in the chat (Cupid-AI's system messages): shown as a
+		// notice, and in every transcript as it is, so they know it happened.
+		if (newContact) {
+			const [notice] = await db
+				.insert(messages)
+				.values({ conversationId, role: 'system', content: `[${userInfo.name} and ${character.name} swapped numbers]` })
+				.returning();
+			emitMessage(conversationId, notice);
+		}
+
 		return { messages: await this.getMessages(conversationId), game: updatedGame, newContact };
 	}
 
@@ -701,6 +711,8 @@ class SceneService {
 		const world = worldInfoService.formatForPrompt(await worldInfoService.getWorldState(conversationId), userInfo.name);
 		const history = (await this.getMessages(conversationId))
 			.map((m) => {
+				// Notices (a number swap) read as they are
+				if (m.role === 'system') return m.content;
 				const who =
 					m.role === 'user' ? userInfo.name : m.role === 'narrator' ? 'Narrator' : (m.senderName ?? character.name);
 				return `${who}: ${m.content}`;
@@ -783,6 +795,8 @@ class SceneService {
 		const history = (await this.getMessages(conversationId))
 			.slice(-20)
 			.map((m) => {
+				// Notices (a number swap) read as they are
+				if (m.role === 'system') return m.content;
 				const who =
 					m.role === 'user' ? userInfo.name : m.role === 'narrator' ? 'Narrator' : (m.senderName ?? character.name);
 				return `${who}: ${m.content}`;
