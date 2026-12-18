@@ -2,7 +2,7 @@
 	import type { User } from '$lib/server/db/schema';
 	import { onMount } from 'svelte';
 	import { getEncountersCache, setEncountersCache, type EncounterList, type EncounterListItem } from '$lib/stores/encounters';
-	import { getContactsCache, setContactsCache, type ContactList } from '$lib/stores/contacts';
+	import { getContactsCache, setContactsCache, type ContactList, type ContactListItem } from '$lib/stores/contacts';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { parseSdImage } from '$lib/sdImage';
@@ -116,7 +116,7 @@
 		window.addEventListener('contactsUpdated', loadContacts);
 		// Someone texted you out of the blue (the server's user room)
 		const socket = initSocket();
-		socket?.on('text-received', loadContacts);
+		socket?.on('text-received', textReceived);
 
 		// Load active persona
 		loadActivePersona();
@@ -130,7 +130,8 @@
 		return () => {
 			window.removeEventListener('personaUpdated', handlePersonaUpdate);
 			window.removeEventListener('contactsUpdated', loadContacts);
-			socket?.off('text-received', loadContacts);
+			socket?.off('text-received', textReceived);
+			clearTimeout(toastTimer);
 		};
 	});
 
@@ -175,6 +176,27 @@
 		} catch (error) {
 			console.error('Failed to load contacts:', error);
 		}
+	}
+
+	// A text out of the blue while the sidebar is hidden: its badge can't be
+	// seen, so the text shows as a toast for a while (click it to open the thread)
+	const TOAST_MS = 8000;
+	let toast = $state<ContactListItem | null>(null);
+	let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+	async function textReceived(payload: { characterId: number }) {
+		await loadContacts();
+		if (!sidebarCollapsed || currentPath === `/phone/${payload.characterId}`) return;
+		const contact = contacts.find((c) => c.characterId === payload.characterId);
+		if (!contact) return;
+		toast = contact;
+		clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => (toast = null), TOAST_MS);
+	}
+
+	function dismissToast() {
+		clearTimeout(toastTimer);
+		toast = null;
 	}
 
 	function isActive(path: string): boolean {
@@ -543,7 +565,12 @@
 		title={sidebarCollapsed ? (unread > 0 ? `Show encounters (${unread} unread texts)` : 'Show encounters') : 'Hide encounters'}
 	>
 		{#if sidebarCollapsed && unread > 0}
-			<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[var(--accent-primary)] border-2 border-[var(--bg-secondary)]"></span>
+			<span
+				class="absolute -top-2.5 -right-2.5 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums border-2 border-[var(--bg-secondary)] box-content"
+				aria-label="{unread} unread"
+			>
+				{unread}
+			</span>
 		{/if}
 		<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 			{#if sidebarCollapsed}
@@ -558,6 +585,41 @@
 			{/if}
 		</svg>
 	</button>
+
+	<!-- A new text while the sidebar is hidden (its badge would go unseen) -->
+	{#if toast && sidebarCollapsed}
+		<div
+			class="fixed top-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] shadow-lg animate-slide-up"
+			role="status"
+		>
+			<a href="/phone/{toast.characterId}" onclick={dismissToast} class="flex items-center gap-3 min-w-0 flex-1">
+				{#if toast.image}
+					<img src={toast.image} alt={toast.name} class="w-10 h-12 rounded-lg object-cover flex-shrink-0" />
+				{:else}
+					<div class="w-10 h-12 rounded-lg flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-bold flex-shrink-0">
+						{toast.name.charAt(0).toUpperCase()}
+					</div>
+				{/if}
+				<div class="min-w-0">
+					<p class="text-sm font-bold text-[var(--text-primary)] truncate">{toast.name} texted you</p>
+					{#if toast.lastText && !toast.lastText.mine}
+						<p class="text-xs text-[var(--text-secondary)] truncate">
+							{parseSdImage(toast.lastText.content) ? 'Photo' : toast.lastText.content.split('\n').filter(Boolean).at(-1)}
+						</p>
+					{/if}
+				</div>
+			</a>
+			<button
+				onclick={dismissToast}
+				class="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition flex-shrink-0"
+				aria-label="Dismiss"
+			>
+				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+				</svg>
+			</button>
+		</div>
+	{/if}
 
 	<!-- Main Content Area -->
 	<div class="flex-1 flex flex-col">

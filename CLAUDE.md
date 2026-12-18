@@ -792,7 +792,10 @@ mutual (giving yours or getting theirs both count).
   unread (`ContactListItem.unread`). `textService.seen()` marks the thread
   read: the thread page's load and every thread action's returned messages
   (rewritten rows get new ids). The sidebar shows a count on each row, a
-  total on the Phone tab, and a dot on the collapsed sidebar's toggle; it
+  total on the Phone tab, and the total on the collapsed sidebar's toggle.
+  With the sidebar collapsed, a text out of the blue also shows as a toast
+  at the top right (portrait, "Mara texted you", the line; 8 s, click opens
+  the thread; not while you're on that thread). It
   refetches on `text-received`, emitted to the user's socket room
   (`user-<id>`, joined from the `userId` cookie on connect; `MainLayout`
   inits the socket).
