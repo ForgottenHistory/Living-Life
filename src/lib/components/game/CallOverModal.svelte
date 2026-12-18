@@ -3,7 +3,7 @@
 
 	/**
 	 * Who to call over to where you are: the people in your phone. Same shell
-	 * and rows as GoTogetherModal; whoever is already here is greyed.
+	 * as SleepModal, a row per person; whoever is already here is greyed.
 	 */
 	let {
 		show = $bindable(false),

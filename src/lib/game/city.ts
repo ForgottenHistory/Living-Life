@@ -32,7 +32,24 @@ export interface Location {
 	hours: OpeningHours | null;
 	/** Public places are where you can run into people. Home is not. */
 	isPublic: boolean;
+	/** What sort of place it is: how the travel picker groups and filters places. */
+	kind: LocationKindId;
 }
+
+/**
+ * Kinds of place, in the order the travel picker shows them. A new location
+ * picks one of these; a new kind goes here (its place in the list is its order).
+ */
+export const LOCATION_KINDS = [
+	{ id: 'home', label: 'Home' },
+	{ id: 'food', label: 'Food & drink' },
+	{ id: 'nightlife', label: 'Nightlife' },
+	{ id: 'outdoors', label: 'Outdoors' },
+	{ id: 'fitness', label: 'Fitness' },
+	{ id: 'work', label: 'Work' }
+] as const;
+
+export type LocationKindId = (typeof LOCATION_KINDS)[number]['id'];
 
 export const HOME_LOCATION_ID = 'apartment';
 
@@ -47,6 +64,7 @@ export const LOCATIONS: readonly Location[] = [
 			'A small studio on the fourth floor. One window over the street, a kitchenette along one wall, a bed that folds out of the other, and just enough floor between them to pace.',
 		hours: null,
 		isPublic: false,
+		kind: 'home',
 		atPhase: {
 			morning: 'Grey morning light through the one window, the street below waking up: buses, shop shutters going up, someone calling to a dog.',
 			afternoon: 'The sun has moved round to the window and warmed the room. The building is quiet; everyone else is out.',
@@ -61,6 +79,7 @@ export const LOCATIONS: readonly Location[] = [
 			'A narrow café with steamed-up windows, mismatched chairs and a chalkboard menu nobody has updated in years. Regulars nurse one cup for hours.',
 		hours: { open: 7, close: 19 },
 		isPublic: true,
+		kind: 'food',
 		atPhase: {
 			morning: 'The morning rush: a queue to the door, the milk steamer hissing non-stop, commuters grabbing cups to go.',
 			afternoon: 'The lull. Half the tables taken by people with laptops and long-cold coffee; the staff wipe counters and talk among themselves.',
@@ -75,6 +94,7 @@ export const LOCATIONS: readonly Location[] = [
 			'Gravel paths under old plane trees, a duck pond, and benches facing the water.',
 		hours: null,
 		isPublic: true,
+		kind: 'outdoors',
 		atPhase: {
 			morning: 'Joggers on the gravel paths, dog walkers, mist still lifting off the pond.',
 			afternoon: 'Busy and sunlit: families by the pond feeding the ducks, people sprawled on the grass, every bench taken.',
@@ -89,6 +109,7 @@ export const LOCATIONS: readonly Location[] = [
 			'An open-plan floor of desks and humming monitors on the sixth storey of a glass tower. Someone always has a meeting.',
 		hours: { open: 8, close: 18 },
 		isPublic: true,
+		kind: 'work',
 		atPhase: {
 			morning: 'The day starting: people arriving with coffee, logging in, the first meetings filling the glass rooms.',
 			afternoon: 'Heads down. Keyboards, phones, the post-lunch slump; someone has brought in cake.',
@@ -103,6 +124,7 @@ export const LOCATIONS: readonly Location[] = [
 			'A dim basement bar with a long wooden counter, a jukebox stuck on old records, and booths in the back for people who want to talk.',
 		hours: { open: 18, close: 2 },
 		isPublic: true,
+		kind: 'nightlife',
 		atPhase: {
 			morning: 'Closed. The shutter is down; inside, upturned stools and the smell of last night.',
 			afternoon: 'Closed. Someone is restocking behind the counter; the doors open at six.',
@@ -117,6 +139,7 @@ export const LOCATIONS: readonly Location[] = [
 			'A night club: a dark dance floor under a rig of coloured lights, a DJ booth at one end, a long bar along the side, a few booths and tables round the edge, and a bouncer at the door.',
 		hours: { open: 21, close: 4 },
 		isPublic: true,
+		kind: 'nightlife',
 		atPhase: {
 			morning: 'Closed. The doors are locked; inside, the cleaners sweep a sticky floor under the plain white work lights.',
 			afternoon: 'Closed. The bar staff restock the fridges under the work lights while someone tests the sound system.',
@@ -131,6 +154,7 @@ export const LOCATIONS: readonly Location[] = [
 			'A 24-hour gym on the first floor above a supermarket: rows of treadmills facing tall windows onto the street, a free-weights area along a mirrored wall, racks and benches, and a front desk by the stairs.',
 		hours: null,
 		isPublic: true,
+		kind: 'fitness',
 		atPhase: {
 			morning: 'Early risers before work: every treadmill running, people waiting for the squat racks, gym bags and coffee cups by the desk.',
 			afternoon: 'Quiet: a few regulars working through their sets, a personal trainer with a client, sunlight across the treadmills.',
@@ -145,6 +169,7 @@ export const LOCATIONS: readonly Location[] = [
 			'A tiny ramen shop behind a split cloth curtain: a single wooden counter of a dozen stools facing the open kitchen, steam rising from the big stockpots, a paper lantern hanging over the door.',
 		hours: { open: 10, close: 2 },
 		isPublic: true,
+		kind: 'food',
 		atPhase: {
 			morning: 'Just opened: the curtain freshly hung, cool morning light, a couple of early customers at the counter while the cook rolls out the first noodles of the day.',
 			afternoon: 'The lunch crowd: office workers elbow to elbow at the counter, slurping fast, a short queue waiting by the door.',

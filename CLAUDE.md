@@ -245,10 +245,18 @@ screen): the place's art edge to edge at the top, with the HUD over it
 (back, city, Day / phase+time / Job with next shift / Money / needs; it carries
 its own shading so it stays readable when it wraps). Bottom-left of the stage:
 the place's name, its phase line, then its description; bottom-right: the
-encounter card. Below, notices, then three columns (`lg:grid-cols-3`, stacked
-on narrow screens): **Do here** (Wait, Sleep at home, Eat, Work),
-**Go somewhere** (rows with the destination's art at the *arrival* phase,
-greyed when closed on arrival) and **Remembered**.
+encounter card. Below, notices, then two columns (`lg:grid-cols-2`, stacked
+on narrow screens): **Do here** (Go somewhere, Wait, Call over, Sleep at
+home, Eat, Work) and **Remembered**.
+
+**Go somewhere** is a row in Do here ("N of M open when you'd arrive") that
+opens `TravelModal.svelte`, since the city keeps growing: a grid of picture
+cards (the destination's art at the *arrival* phase, greyed when closed on
+arrival) in sections by **kind**, with chips (All, then each kind) to show
+one. Each location has a `kind` from `LOCATION_KINDS` in `city.ts` (Home,
+Food & drink, Nightlife, Outdoors, Fitness, Work; the list's order is the
+sections' order). **A new location picks a kind**; a new kind goes in that
+list. The same modal is the encounter's Go somewhere together.
 
 ### Location art (`scripts/gen_scene.py`, `static/scenes/`)
 
@@ -275,7 +283,7 @@ but the user preferred Seedream.
   `static/scenes/<loc>_<phase>.webp` (~100 KB each). `sceneImage(location,
   hour)` in `city.ts` gives the path. **A new location needs its four images.**
 - Shown as the city page's stage (hides itself if the file is missing), as the
-  Go somewhere thumbnails, behind the time-passing screen (fading from where
+  travel picker's cards, behind the time-passing screen (fading from where
   you were to where you end up, under a 70% black scrim) and behind encounter
   chats when Scene Stage is on.
 
@@ -531,8 +539,8 @@ name). Types in `$lib/types/chat.ts` (`SCENE_ACTIONS`, `ItemContext`).
 The 📍 menu in `ChatInput` (`onGoSomewhere`), beside ⚡: things to do with
 where you are: **Go somewhere together** and **Pass time**.
 
-- `GoTogetherModal.svelte` lists the city's places like the city page's Go
-  somewhere rows (art at the arrival phase, greyed when closed on arrival).
+- `TravelModal.svelte` (the city page's travel picker, titled "Go somewhere
+  together") lists the city's places.
 - **You agree in the chat; the button just goes.** The character doesn't get
   a say (the user's call). Costs `TRAVEL_HOURS`, checked by the same
   `assertCanTravel()` as travelling alone (judged on arrival). Needs move

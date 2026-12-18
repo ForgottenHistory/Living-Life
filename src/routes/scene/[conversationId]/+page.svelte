@@ -7,7 +7,7 @@
 	import ChatMessages from '$lib/components/chat/ChatMessages.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import ChatWorldPanel, { type WorldStateData } from '$lib/components/chat/ChatWorldPanel.svelte';
-	import GoTogetherModal from '$lib/components/game/GoTogetherModal.svelte';
+	import TravelModal from '$lib/components/game/TravelModal.svelte';
 	import PassTimeModal from '$lib/components/game/PassTimeModal.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
@@ -635,12 +635,13 @@
 		{/if}
 	</div>
 
-	<GoTogetherModal
+	<TravelModal
 		bind:show={showGoTogether}
 		day={clock.day}
 		hour={clock.hour}
 		{locationId}
-		characterName={character.name}
+		title="Go somewhere together"
+		intro="You and {character.name} head somewhere else."
 		onGo={goTogether}
 	/>
 	<PassTimeModal

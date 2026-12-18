@@ -4,6 +4,7 @@
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import SleepModal from '$lib/components/game/SleepModal.svelte';
 	import CallOverModal from '$lib/components/game/CallOverModal.svelte';
+	import TravelModal from '$lib/components/game/TravelModal.svelte';
 	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -25,7 +26,6 @@
 		TRAVEL_HOURS,
 		getLocation,
 		isOpenAt,
-		hoursLabel,
 		placeAt,
 		sceneImage
 	} from '$lib/game/city';
@@ -95,6 +95,7 @@
 	let hereScene = $derived(sceneImage(here, game.hour));
 	let sleepOpen = $state(false);
 	let callOverOpen = $state(false);
+	let travelOpen = $state(false);
 	let sleepTogetherOpen = $state(false);
 	// Someone over at your place: the scene with them is live here
 	let haveSomeoneOver = $derived(atHome && !!encounter && game.encounterConversationId !== null);
@@ -108,6 +109,7 @@
 	// Travel is judged on arrival: somewhere open now may be shut by the time
 	// you get there, and the server refuses that trip.
 	let arrivalHour = $derived(addHours(game.day, game.hour, TRAVEL_HOURS).hour);
+	let openOnArrival = $derived(elsewhere.filter((l) => isOpenAt(l, arrivalHour)).length);
 
 	// One action at a time — both move the clock.
 	let busy = $state<string | null>(null);
@@ -514,11 +516,31 @@
 				</div>
 			{/if}
 
-			<!-- What you can do here, where you can go, what's remembered -->
-			<div class="grid gap-7 lg:grid-cols-3 items-start">
+			<!-- What you can do here (going somewhere included), what's remembered -->
+			<div class="grid gap-7 lg:grid-cols-2 items-start">
 				<section>
 					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Do here</h2>
 					<div class="space-y-3">
+						<!-- The rest of the city: a picker, since the city keeps growing -->
+						<div
+							class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
+						>
+							<div class="min-w-0">
+								<p class="font-semibold text-[var(--text-primary)]">Go somewhere</p>
+								<p class="text-xs text-[var(--text-muted)] mt-1">
+									{TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere · {openOnArrival} of {elsewhere.length}
+									open when you'd arrive
+								</p>
+							</div>
+							<button
+								onclick={() => (travelOpen = true)}
+								disabled={busy !== null}
+								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+							>
+								{busy?.startsWith('travel:') ? 'Going…' : 'Go…'}
+							</button>
+						</div>
+
 						<div
 							class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
 						>
@@ -695,52 +717,6 @@
 					</div>
 				</section>
 
-				<!-- The rest of the city. Each picture is the place as you'd find it on
-				     arrival, since travel takes time. -->
-				<section>
-					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">
-						Go somewhere
-						<span class="text-[var(--text-secondary)] ml-1 normal-case tracking-normal">
-							· {TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere
-						</span>
-					</h2>
-					<div class="space-y-3">
-						{#each elsewhere as place (place.id)}
-							{@const openOnArrival = isOpenAt(place, arrivalHour)}
-							<button
-								type="button"
-								onclick={() => travel(place.id)}
-								disabled={busy !== null || !openOnArrival}
-								title={place.description}
-								class="w-full flex items-center gap-4 p-2 pr-4 text-left rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)] disabled:hover:border-[var(--border-primary)] disabled:cursor-not-allowed {openOnArrival
-									? ''
-									: 'opacity-50'} {busy === `travel:${place.id}` ? 'cursor-wait' : ''}"
-							>
-								<img
-									src={sceneImage(place, arrivalHour)}
-									alt=""
-									class="w-28 aspect-video rounded-lg object-cover flex-shrink-0 bg-[var(--bg-tertiary)]"
-								/>
-								<div class="min-w-0 flex-1">
-									<p class="font-semibold text-[var(--text-primary)] truncate">{place.name}</p>
-									<p
-										class="text-xs mt-1 tabular-nums {openOnArrival
-											? 'text-[var(--text-muted)]'
-											: 'text-[var(--warning)]'}"
-									>
-										{hoursLabel(place)}{openOnArrival ? '' : ' · Closed when you’d arrive'}
-									</p>
-								</div>
-								{#if busy === `travel:${place.id}`}
-									<div
-										class="w-4 h-4 border-2 border-[var(--text-muted)] border-t-transparent rounded-full animate-spin flex-shrink-0"
-									></div>
-								{/if}
-							</button>
-						{/each}
-					</div>
-				</section>
-
 				<!-- What the characters remember: the same summaries their prompts recall -->
 				<section>
 					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
@@ -812,6 +788,14 @@
 		onSleep={sleepTogether}
 	/>
 
+	<TravelModal
+		bind:show={travelOpen}
+		day={game.day}
+		hour={game.hour}
+		locationId={here.id}
+		title="Go somewhere"
+		onGo={travel}
+	/>
 	<CallOverModal bind:show={callOverOpen} placeName={here.name} contacts={data.contacts} onCall={callOver} />
 
 	{#if passing}
