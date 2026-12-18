@@ -109,6 +109,8 @@
 	type Moment = { day: number; hour: number; minute: number };
 	type Row =
 		| { kind: 'time'; key: string; at: Moment }
+		/** A notice (role 'system'): a meetup planned or called off */
+		| { kind: 'notice'; key: string; text: string }
 		| {
 				kind: 'text';
 				key: string;
@@ -139,6 +141,10 @@
 				out.push({ kind: 'time', key: `t${m.id}`, at });
 			}
 			if (at) last = at;
+			if (m.role === 'system') {
+				out.push({ kind: 'notice', key: `m${m.id}`, text: m.content.replace(/^\[|\]$/g, '') });
+				return;
+			}
 			const lines = m.content
 				.split('\n')
 				.map((line) => line.trim())
@@ -162,11 +168,13 @@
 	let chatInput = $state<ReturnType<typeof ChatInput> | null>(null);
 	let busy = $derived(sending || regenerating || impersonating || revealing);
 	let lastMessage = $derived(messages.at(-1));
+	// Notices (a planned meetup) aren't texts: a reply before one is still the last
+	let texts = $derived(messages.filter((m) => m.role !== 'system'));
 	// Their reply that ends the thread (several texts), which can be redone
 	let lastReply = $derived.by(() => {
-		let start = messages.length;
-		while (start > 0 && messages[start - 1].role === 'assistant') start--;
-		return messages.slice(start);
+		let start = texts.length;
+		while (start > 0 && texts[start - 1].role === 'assistant') start--;
+		return texts.slice(start);
 	});
 	let canReroll = $derived(!data.inEncounter && lastReply.length > 0 && lastReply[0].id > 0);
 	// Its versions live on its first text: whole replies
@@ -262,6 +270,7 @@
 				return;
 			}
 			meetup = result.meetup;
+			if (result.messages) messages = result.messages;
 			meetupOpen = false;
 		} catch (err) {
 			console.error('Failed to plan the meetup:', err);
@@ -533,14 +542,21 @@
 							</p>
 						{/if}
 						{#each rows as row (row.key)}
-							{#if row.kind === 'time'}
+							{#if row.kind === 'notice'}
+								<!-- As in an encounter (and Cupid-AI): a pill, nobody's text -->
+								<div class="flex justify-center">
+									<div class="text-sm text-[var(--text-muted)] bg-[var(--bg-tertiary)] px-4 py-2 rounded-full shadow-sm">
+										{row.text}
+									</div>
+								</div>
+							{:else if row.kind === 'time'}
 								<p class="text-center text-xs text-[var(--text-muted)] mt-3">
 									{weekdayLabel(row.at.day)},
 									<span class="tabular-nums {PHASE_TEXT[phaseAt(row.at.hour).id]}">{timeLabel(row.at.hour, row.at.minute)}</span>
 								</p>
 							{:else}
 								{@const m = row.message}
-								{@const isLast = row.index === messages.length - 1}
+								{@const isLast = m.id === texts.at(-1)?.id}
 								<div class="group flex items-end gap-2 {row.mine ? 'justify-end' : 'justify-start'} {arrived.has(m.id) ? 'animate-slide-up' : ''}">
 									{#if row.mine && m.id > 0 && editingId !== m.id}
 										{@render tools(m, row.index, false)}

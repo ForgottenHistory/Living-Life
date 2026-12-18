@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, contacts, conversations, messages } from '../db/schema';
 import type { Contact, Game } from '../db/schema';
-import { and, asc, count, desc, eq, gt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ne } from 'drizzle-orm';
 import { getLocation, isKnownLocation } from '$lib/game/city';
 import { meetupOf, meetupProblem, type Meetup } from '$lib/game/meetups';
 import { readPrompt } from '../prompts';
@@ -149,7 +149,9 @@ class ContactService {
 				and(
 					eq(conversations.gameId, gameId),
 					eq(conversations.characterId, characterId),
-					eq(conversations.isTextThread, true)
+					eq(conversations.isTextThread, true),
+					// Notices (a planned meetup) aren't texts
+					ne(messages.role, 'system')
 				)
 			)
 			.orderBy(desc(messages.id))

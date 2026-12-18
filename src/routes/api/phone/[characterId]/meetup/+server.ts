@@ -4,9 +4,14 @@ import type { Contact, Game } from '$lib/server/db/schema';
 import { GameActionError } from '$lib/server/services/gameActionError';
 import { gameService } from '$lib/server/services/gameService';
 import { contactService } from '$lib/server/services/contactService';
+import { textService } from '$lib/server/services/textService';
 import { meetupOf } from '$lib/game/meetups';
 
-/** Plan or call off a meetup with them, in the active life. Takes no time. */
+/**
+ * Plan or call off a meetup with them, in the active life. Takes no time.
+ * Either way the thread gets a notice saying so (none for calling off
+ * nothing). Returns { meetup, messages }.
+ */
 async function handle(
 	cookies: { get(name: string): string | undefined },
 	characterIdParam: string,
@@ -27,8 +32,12 @@ async function handle(
 		if (!game) {
 			return json({ error: 'No active life' }, { status: 404 });
 		}
-		const contact = await change(game, characterId);
-		return json({ meetup: meetupOf(contact) });
+		const before = await contactService.get(game.id, characterId);
+		const previous = before ? meetupOf(before) : null;
+		const meetup = meetupOf(await change(game, characterId));
+		const noticeOf = meetup ?? previous;
+		const messages = noticeOf ? await textService.meetupNotice(parseInt(userId), characterId, noticeOf, !meetup) : null;
+		return json({ meetup, messages });
 	} catch (error) {
 		if (error instanceof GameActionError) {
 			return json({ error: error.message }, { status: error.status });
@@ -39,7 +48,7 @@ async function handle(
 }
 
 // POST /api/phone/[characterId]/meetup - Plan one ({ locationId, day, hour }),
-// replacing any plan with them. Returns { meetup }.
+// replacing any plan with them.
 export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const body = await request.json().catch(() => ({}));
 	return handle(cookies, params.characterId, (game, characterId) =>
@@ -47,7 +56,7 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	);
 };
 
-// DELETE /api/phone/[characterId]/meetup - Call it off. Returns { meetup: null }.
+// DELETE /api/phone/[characterId]/meetup - Call it off.
 export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	return handle(cookies, params.characterId, (game, characterId) => contactService.cancelMeetup(game, characterId));
 };

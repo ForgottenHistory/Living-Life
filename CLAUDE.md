@@ -601,6 +601,16 @@ records it**; the character doesn't get a say.
   click to change) and the city page's **Meetups** list above Remembered,
   each linking to its thread. The reply's text scenario says it's planned
   (and, once it's started, that they're there waiting).
+- **A notice in the thread** for each plan and call-off
+  (`textService.meetupNotice`, the endpoint returns the thread): a
+  `role: 'system'` row stamped at the game's time, "[Albin and Mara planned
+  to meet at Corner Café, Tuesday (day 2) at 18:00]" / "[Albin called off
+  meeting Mara at Corner Café]", shown as a centred pill like the
+  encounter's number swap, and read as it is in the timeline and summaries.
+  **Notices aren't texts:** the last reply (reroll, versions, on the server
+  and the page), your latest texts (reactions, `timePassedNote`) and the
+  sidebar's latest text all skip system rows. A reroll's new reply lands
+  after the notice.
 - **They wait `MEETUP_WAIT_HOURS` (1)** from the hour. `encounterService.roll()`
   takes the game and the action's end time, and checks first for a meetup
   at that place that's on then (`meetupHere`): it beats the random roll.

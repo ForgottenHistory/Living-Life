@@ -124,7 +124,9 @@ export function withTimeLines(history: Message[]): Message[] {
  * topic as if no time had passed. Null when there's nothing to point out.
  */
 export function timePassedNote(history: Message[], inPerson: InPerson[], userName: string): string | null {
-	// Your latest run of texts, and the one before it
+	// Your latest run of texts, and the one before it. Notices (a planned
+	// meetup) aren't texts.
+	history = history.filter((m) => m.role !== 'system');
 	let start = history.length;
 	while (start > 0 && history[start - 1].role === 'user') start--;
 	if (start === history.length || start === 0) return null;

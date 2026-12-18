@@ -300,6 +300,42 @@ class TextService {
 			.emit('text-received', { characterId: character.id, name: character.name });
 	}
 
+	/**
+	 * A notice in the thread (role 'system', Cupid-AI's system messages): a line
+	 * stamped at the game's time, shown as a pill and read in the timeline as
+	 * it is, so the character knows. Returns the thread.
+	 */
+	async notice(userId: number, characterId: number, content: string): Promise<Message[] | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		const { conversation, game } = thread;
+		await db.insert(messages).values({
+			conversationId: conversation.id,
+			role: 'system',
+			content,
+			sentDay: game.day,
+			sentHour: game.hour,
+			sentMinute: game.minute
+		});
+		return this.seen(conversation.id);
+	}
+
+	/**
+	 * The thread's notice for a meetup planned or called off: "[Albin and Mara
+	 * planned to meet at Corner Café, Tuesday (day 2) at 18:00]". Returns the
+	 * thread.
+	 */
+	async meetupNotice(userId: number, characterId: number, meetup: Meetup, calledOff: boolean): Promise<Message[] | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		const place = getLocation(meetup.locationId).name;
+		const content = calledOff
+			? `[${userName} called off meeting ${thread.character.name} at ${place}]`
+			: `[${userName} and ${thread.character.name} planned to meet at ${place}, ${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}]`;
+		return this.notice(userId, characterId, content);
+	}
+
 	/** The `{{scenario}}` for a reply: how you know each other, where you are, when it is, and what they remember. */
 	private async buildScenario(thread: TextThread, game: Game, userId: number, userName: string): Promise<string> {
 		const { character, contact } = thread;
@@ -590,13 +626,15 @@ class TextService {
 		const canSendImage = !!baseTags && sinceLast >= (user?.cooldown ?? 0);
 
 		// Your texts this reply answers: the run of yours that ends the thread
-		let from = raw.length;
-		while (from > 0 && raw[from - 1].role === 'user') from--;
-		const yours = raw.slice(from);
+		// (notices, like a planned meetup, aren't texts)
+		const texts = raw.filter((m) => m.role !== 'system');
+		let from = texts.length;
+		while (from > 0 && texts[from - 1].role === 'user') from--;
+		const yours = texts.slice(from);
 		// Reactions are spaced out: at least `textReactionCooldown` texts of
 		// yours between them. Your earlier texts, not this one (a reroll's own
 		// reaction is decided again)
-		const earlier = sendRuns(raw.slice(0, from));
+		const earlier = sendRuns(texts.slice(0, from));
 		const lastReacted = earlier.findLastIndex((run) => run.some((m) => m.reaction));
 		const textsBetween = lastReacted === -1 ? Infinity : earlier.length - 1 - lastReacted;
 		const canReact = yours.length > 0 && textsBetween >= (user?.reactionGap ?? 0);
@@ -788,11 +826,16 @@ class TextService {
 		return content.trim();
 	}
 
-	/** Their reply that ends the thread: the rows after your last text (none if yours is last). */
+	/**
+	 * Their reply that ends the thread: the rows after your last text (none if
+	 * yours is last). Notices (role 'system', a planned meetup) aren't texts: a
+	 * reply before one is still the last reply.
+	 */
 	private lastReply(all: Message[]): Message[] {
-		let start = all.length;
-		while (start > 0 && all[start - 1].role === 'assistant') start--;
-		return all.slice(start);
+		const texts = all.filter((m) => m.role !== 'system');
+		let start = texts.length;
+		while (start > 0 && texts[start - 1].role === 'assistant') start--;
+		return texts.slice(start);
 	}
 
 	/**
