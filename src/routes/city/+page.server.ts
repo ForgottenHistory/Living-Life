@@ -14,6 +14,7 @@ import { businessService } from '$lib/server/services/businessService';
 // (end business imports)
 
 // ── underworld imports ──
+import { underworldService } from '$lib/server/services/underworldService';
 // (end underworld imports)
 
 // ── apps imports ──
@@ -123,6 +124,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end business data)
 
 	// ── underworld data ──
+	// The fixer's work, heat, reputation, your rival and the heist
+	const underworld = await underworldService.view(game, user.id);
 	// (end underworld data)
 
 	// ── apps data ──
@@ -169,6 +172,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end business return)
 
 		// ── underworld return ──
+		underworld,
 		// (end underworld return)
 
 		// ── apps return ──

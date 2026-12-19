@@ -30,6 +30,7 @@ import './businessService';
 // (end business)
 
 // ── underworld ──
+import './underworldService';
 // (end underworld)
 
 // ── apps ──

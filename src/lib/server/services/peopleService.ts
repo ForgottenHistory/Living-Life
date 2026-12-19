@@ -17,6 +17,7 @@ import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
+import { rivalService } from './rivalService';
 import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -226,6 +227,9 @@ class PeopleService {
 		// At a business you own: one of your staff on shift (business)
 		const onDuty = await staffOnDuty(gameId, locationId, at.hour);
 		if (onDuty.length > 0 && Math.random() < STAFF_ENCOUNTER_CHANCE) return pick(onDuty);
+		// Your rival (underworld) turns up more than chance would have it
+		const rival = await rivalService.here(gameId);
+		if (rival !== null) return rival;
 		const regular = await this.regularAt(gameId, userId, locationId);
 		if (regular && inRegularHours(regular, at.hour) && Math.random() < REGULAR_CHANCE) return regular.characterId;
 		return null;
@@ -386,6 +390,8 @@ class PeopleService {
 					(f.state === 'accepted' ? `${userName} said yes.` : `${userName} hasn't answered yet.`)
 			);
 		}
+		// Friction with your rival (underworld)
+		lines.push(...(await rivalService.lines(game, character, userName)));
 		return lines;
 	}
 

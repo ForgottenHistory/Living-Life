@@ -4,6 +4,8 @@ import { desc, eq } from 'drizzle-orm';
 import type { Game, LifeEvent } from '../db/schema';
 import { formatMoney } from '$lib/game/money';
 import { EVICTION_AFTER, RENT_PERIOD_DAYS, ROUGH_SLEEP_LOCATION_ID, getHome } from '$lib/game/homes';
+import { reputationService } from './reputationService';
+import { EVICTION_STANDING } from '$lib/game/underworld';
 import { levelFor, parseSkills, skillLabel, type SkillId } from '$lib/game/skills';
 
 /**
@@ -152,6 +154,8 @@ registerCatchUp('rent', async (game) => {
 				due
 			);
 			if (locationId === home.id) locationId = ROUGH_SLEEP_LOCATION_ID;
+			// Being put out on the street is talked about (underworld: reputation)
+			await reputationService.bump(game, 'standing', EVICTION_STANDING, 'evicted');
 			homeId = null;
 			missedRent = 0;
 		} else {
