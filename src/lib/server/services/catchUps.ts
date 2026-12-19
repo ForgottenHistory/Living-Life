@@ -6,6 +6,7 @@
 import './lifeService';
 
 // ── careers ──
+import './careerService';
 // (end careers)
 
 // ── skills ──

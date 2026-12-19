@@ -9,7 +9,7 @@
  */
 import type { Game } from '$lib/server/db/schema';
 import { getHome } from './homes';
-import { getJob } from './jobs';
+import { jobFor } from './jobs';
 import { SKILLS, skillLevels, levelWord } from './skills';
 
 /** Lines about `userName` worth a character knowing, as of now. */
@@ -19,7 +19,7 @@ export function profileLines(game: Game, userName: string): string[] {
 	const home = getHome(game.homeId);
 	lines.push(home ? `${userName} lives in a ${home.name.toLowerCase()}.` : `${userName} is homeless at the moment, sleeping rough in the park.`);
 
-	const job = getJob(game.jobId);
+	const job = jobFor(game);
 	lines.push(job ? `${userName} works as a ${job.title.toLowerCase()}.` : `${userName} is out of work.`);
 
 	// Only what shows: skills at a decent level or better
@@ -28,6 +28,9 @@ export function profileLines(game: Game, userName: string): string[] {
 	if (notable.length > 0) lines.push(`${userName} is ${notable.join(', ')}.`);
 
 	// ── careers ──
+	// How it's going at work shows (a title earned, or a job hanging by a thread)
+	if (job && job.rank > 0) lines.push(`${userName} has worked their way up to ${job.title.toLowerCase()} and is ${careerStanding(game.jobPerformance)} at work.`);
+	else if (job && (game.jobPerformance < 50 || game.jobPerformance >= 70)) lines.push(`${userName} is ${careerStanding(game.jobPerformance)} at work.`);
 	// (end careers)
 
 	// ── skills ──
@@ -44,6 +47,15 @@ export function profileLines(game: Game, userName: string): string[] {
 
 
 	return lines;
+}
+
+/** How work sees you, as a phrase (careers). */
+function careerStanding(performance: number): string {
+	if (performance >= 85) return 'doing outstandingly';
+	if (performance >= 70) return 'doing well';
+	if (performance >= 50) return 'getting by';
+	if (performance >= 30) return 'slipping';
+	return 'close to being fired';
 }
 
 /** The profile as one block for a scenario, or '' when there's nothing. */

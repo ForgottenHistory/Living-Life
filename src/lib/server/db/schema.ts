@@ -377,6 +377,18 @@ export const games = sqliteTable('games', {
 	skills: text('skills').notNull().default('{}'),
 
 	// ── careers ──
+	// Rung on the career's ladder ($lib/game/jobs.ts CAREERS), 0 = entry rank.
+	jobRank: integer('job_rank').notNull().default(0),
+	// How work rates you, 0-100: shifts worked on time raise it, missed shifts lower it.
+	jobPerformance: real('job_performance').notNull().default(50),
+	// Missed shifts in a row (FIRED_AFTER_MISSES gets you fired); a worked shift resets it.
+	jobMisses: integer('job_misses').notNull().default(0),
+	// Shifts worked at the current rank (promotion needs some).
+	rankShifts: integer('rank_shifts').notNull().default(0),
+	// When you were hired, and how far the missed-shift catch-up has looked,
+	// both as absMinutes() (minutes since day 1, 00:00). Null = not yet.
+	jobSince: integer('job_since'),
+	careerCheckedTo: integer('career_checked_to'),
 	// (end careers)
 
 	// ── skills ──
@@ -462,6 +474,30 @@ export const lifeEvents = sqliteTable('life_events', {
 export type LifeEvent = typeof lifeEvents.$inferSelect;
 
 // ── careers ──
+/**
+ * Shifts you worked (careers): what the missed-shift catch-up checks against,
+ * one row per shift worked, keyed by the day the shift was on.
+ */
+export const workedShifts = sqliteTable('worked_shifts', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	careerId: text('career_id').notNull(),
+	rank: integer('rank').notNull(),
+	day: integer('day').notNull(),
+	// When you started (late arrivals work less)
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	minutes: integer('minutes').notNull(),
+	earned: real('earned').notNull(),
+	performanceChange: real('performance_change').notNull().default(0),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type WorkedShift = typeof workedShifts.$inferSelect;
 // (end careers)
 
 // ── skills ──

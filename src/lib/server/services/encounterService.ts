@@ -7,6 +7,7 @@ import { memoryService } from './memoryService';
 import { getLocation } from '$lib/game/city';
 import { getMeal } from '$lib/game/meals';
 import { getJob } from '$lib/game/jobs';
+import { getHustle } from '$lib/game/hustles';
 import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
 
 /**
@@ -32,7 +33,7 @@ export type EncounterApproach = 'player' | 'character' | 'called' | 'stayed' | '
  * character and the World panel all read it. Meals and jobs carry their id, so
  * renaming one doesn't strand the stored text.
  */
-export type EncounterActivity = 'arrived' | 'waited' | `ate:${string}` | `worked:${string}`;
+export type EncounterActivity = 'arrived' | 'waited' | `ate:${string}` | `worked:${string}` | `hustled:${string}`;
 
 /** The scenario's line for an activity, or null for none (encounters from before it was recorded). */
 export function activityLine(activity: string | null, userName: string): string | null {
@@ -52,6 +53,11 @@ export function activityLine(activity: string | null, userName: string): string 
 			return job
 				? `${userName} has just finished a shift here as ${/^[aeiou]/i.test(job.title) ? 'an' : 'a'} ${job.title.toLowerCase()}.`
 				: `${userName} has just finished a shift here.`;
+		}
+		case 'hustled': {
+			// A side hustle (courier run, busking)
+			const hustle = id ? getHustle(id) : null;
+			return hustle ? `${userName} ${hustle.activity}.` : null;
 		}
 		default:
 			return null;

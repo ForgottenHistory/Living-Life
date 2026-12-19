@@ -13,6 +13,8 @@
 	import { getHome, sleepPlaceId } from '$lib/game/homes';
 
 	// ── careers imports ──
+	import CareerPanel from '$lib/components/game/CareerPanel.svelte';
+	import { jobFor } from '$lib/game/jobs';
 	// (end careers imports)
 
 	// ── skills imports ──
@@ -107,8 +109,8 @@
 	// row opens that one (as in Tenants' Remembered panel).
 	let openMemoryId = $state<string | null>(null);
 
-	let myJob = $derived(getJob(game.jobId));
-	let jobsHere = $derived(jobsAt(here.id));
+	let myJob = $derived(jobFor(game));
+	let jobsHere = $derived(jobsAt(here.id, game));
 	let openNow = $derived(isOpenAt(here, game.hour));
 	let onShift = $derived(
 		!!myJob && myJob.locationId === here.id && isDuringShift(myJob, game.day, game.hour)
@@ -389,6 +391,7 @@
 		if (result) {
 			notice = [
 				`You worked ${durationLabel(result.minutes)} and earned ${formatMoney(result.earned)}.`,
+				result.careerNote,
 				passedOutNotice(result)
 			]
 				.filter(Boolean)
@@ -648,6 +651,7 @@
 						<HousingPanel {game} />
 
 						<!-- ── careers ── -->
+						<CareerPanel {game} />
 						<!-- (end careers) -->
 
 						<!-- ── skills ── -->

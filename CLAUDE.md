@@ -388,6 +388,44 @@ host, gym, study, party) in `HOMES`.
 - **Sleep quality** scales fatigue relief (`advanceNeeds(…, sleepQuality)`).
   Passing out wakes you at home, or on the park bench.
 
+### Careers (`jobs.ts`, `hustles.ts`, `employmentService.ts`, `careerService.ts`, `CareerPanel.svelte`)
+
+Jobs are now **career ladders** (`CAREERS`): barista (café), office clerk →
+executive, bartender, trainer (gym), chef (Noodle Lantern), promoter (The
+Brass Monkey, door staff → club manager), realtor (Keystone Realty). Each rank
+sets title, `hourlyPay`, `shift`, `workdays` and what it takes to get there
+(`requires`: performance, shifts at the rank below, skill levels). Only the
+Executive ($3,800/week) and Partner ($3,400) clear the penthouse's rent; that
+takes ~60+ shifts and high skills. This supersedes Employment's "missed
+shifts have no consequence".
+
+- **Stored:** `games.jobId` is the career id (old saves keep working),
+  `jobRank` (0 = entry), `jobPerformance` (0-100), `jobMisses` (in a row),
+  `rankShifts`, `jobSince` / `careerCheckedTo` (`absMinutes()`, minutes since
+  day 1). `getJob(id)` is the entry rank; **`jobFor(game)` is the job you hold**
+  (the city page, HUD, profile and `work` use it); `jobsAt(place, game)` shows
+  your own career at your rank. `NO_CAREER` (careerService) clears it all
+  (quit, fired); rank is lost on quitting.
+- **Performance** (constants in `jobs.ts`): a full shift on time
+  (`LATE_GRACE_MINUTES`) +6; late = its share of 6, −3; ravenous / exhausted
+  at the start −3 each. **Missed shifts** −12: the `careers` catch-up walks
+  every shift that ended since `careerCheckedTo` (and started after
+  `jobSince`, so the shift you were hired during isn't yours to miss) with no
+  `worked_shifts` row for its day. `FIRED_AFTER_MISSES` (3) in a row and you're
+  fired (feed). A worked shift resets the count.
+- **Promotion** at the end of a shift once `promotionNeeds()` are all met:
+  next rank, performance back to 50, logged and in the work notice
+  (`careerNote`). Shifts grant the career's `skillXp` per hour worked.
+- **Side hustles** (`hustles.ts`, `POST /api/games/[gameId]/hustle`
+  `{ hustleId }`): **courier** (anywhere public and open, 1 hour, $12 + a
+  random tip, fitness) and **busking** (City Park, 08-22, 2 hours, tips from
+  creativity/charisma × crowd by phase × luck). Clock-moving like wait: roll an
+  encounter (`hustled:<id>` activity, `activityLine` says what you were doing).
+- **UI:** `CareerPanel` in Do here: your rank, pay, a performance bar
+  (need tones), misses, the next rank's needs (✓/○), the ladder; ladders of
+  the careers where you stand; side hustles here. Work/Apply stay in the page's
+  Work rows.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no
