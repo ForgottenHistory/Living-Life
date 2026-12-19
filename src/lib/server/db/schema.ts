@@ -424,6 +424,19 @@ export const games = sqliteTable('games', {
 	casinoNet: real('casino_net').notNull().default(0),
 	// (end money)
 
+	// ── business ──
+	// (end business)
+
+	// ── underworld ──
+	// (end underworld)
+
+	// ── apps ──
+	// (end apps)
+
+	// ── goals ──
+	// (end goals)
+
+
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -738,6 +751,19 @@ export const blackjackHands = sqliteTable('blackjack_hands', {
 
 export type BlackjackHand = typeof blackjackHands.$inferSelect;
 // (end money)
+
+// ── business ──
+// (end business)
+
+// ── underworld ──
+// (end underworld)
+
+// ── apps ──
+// (end apps)
+
+// ── goals ──
+// (end goals)
+
 
 
 export const contacts = sqliteTable(

@@ -8,6 +8,20 @@ import { meetupOver } from '$lib/game/meetups';
 import { contactService } from '$lib/server/services/contactService';
 import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
+
+// ── business imports ──
+// (end business imports)
+
+// ── underworld imports ──
+// (end underworld imports)
+
+// ── apps imports ──
+// (end apps imports)
+
+// ── goals imports ──
+// (end goals imports)
+
+
 import { trainingService } from '$lib/server/services/trainingService';
 
 import { cityLifeService } from '$lib/server/services/cityLifeService';
@@ -102,6 +116,19 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	const lottery = await marketService.tickets(game.id);
 	// (end money data)
 
+	// ── business data ──
+	// (end business data)
+
+	// ── underworld data ──
+	// (end underworld data)
+
+	// ── apps data ──
+	// (end apps data)
+
+	// ── goals data ──
+	// (end goals data)
+
+
 	return {
 		user,
 		game,
@@ -133,5 +160,18 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		portfolio,
 		lottery,
 		// (end money return)
+
+		// ── business return ──
+		// (end business return)
+
+		// ── underworld return ──
+		// (end underworld return)
+
+		// ── apps return ──
+		// (end apps return)
+
+		// ── goals return ──
+		// (end goals return)
+
 	};
 };

@@ -57,6 +57,19 @@ export function profileLines(game: Game, userName: string): string[] {
 	}
 	// (end money)
 
+	// ── business ──
+	// (end business)
+
+	// ── underworld ──
+	// (end underworld)
+
+	// ── apps ──
+	// (end apps)
+
+	// ── goals ──
+	// (end goals)
+
+
 
 	return lines;
 }

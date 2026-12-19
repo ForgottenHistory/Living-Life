@@ -39,6 +39,19 @@
 	import PortfolioCard from '$lib/components/game/PortfolioCard.svelte';
 	// (end money imports)
 
+	// ── business imports ──
+	// (end business imports)
+
+	// ── underworld imports ──
+	// (end underworld imports)
+
+	// ── apps imports ──
+	// (end apps imports)
+
+	// ── goals imports ──
+	// (end goals imports)
+
+
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import {
 		addHours,
@@ -683,6 +696,19 @@
 						<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
 						<!-- (end money) -->
 
+						<!-- ── business ── -->
+						<!-- (end business) -->
+
+						<!-- ── underworld ── -->
+						<!-- (end underworld) -->
+
+						<!-- ── apps ── -->
+						<!-- (end apps) -->
+
+						<!-- ── goals ── -->
+						<!-- (end goals) -->
+
+
 
 						{#if sleepHere}
 							<div
@@ -840,6 +866,19 @@
 				<!-- ── money (side) ── -->
 				<PortfolioCard portfolio={data.portfolio} tickets={data.lottery} day={game.day} />
 				<!-- (end money side) -->
+
+				<!-- ── business (side) ── -->
+				<!-- (end business side) -->
+
+				<!-- ── underworld (side) ── -->
+				<!-- (end underworld side) -->
+
+				<!-- ── apps (side) ── -->
+				<!-- (end apps side) -->
+
+				<!-- ── goals (side) ── -->
+				<!-- (end goals side) -->
+
 
 
 				<!-- Meetups planned by text (the thread's Plan a meetup), soonest first -->
