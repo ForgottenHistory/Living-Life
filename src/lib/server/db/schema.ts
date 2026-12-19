@@ -456,6 +456,15 @@ export const games = sqliteTable('games', {
 	// (end apps)
 
 	// ── goals ──
+	// Life goals ($lib/game/goals.ts, homeLife.ts): the aspiration you chose
+	// (null = none), the week the next life chapter is written from, the day
+	// you last became jobless (Free Spirit; null while employed), and your
+	// roommate (a library character) since when.
+	aspiration: text('aspiration'),
+	chapterWeek: integer('chapter_week').notNull().default(1),
+	freeSinceDay: integer('free_since_day'),
+	roommateCharacterId: integer('roommate_character_id').references((): AnySQLiteColumn => characters.id, { onDelete: 'set null' }),
+	roommateSinceDay: integer('roommate_since_day'),
 	// (end goals)
 
 
@@ -963,6 +972,72 @@ export type SocialComment = typeof socialComments.$inferSelect;
 // (end apps)
 
 // ── goals ──
+// Milestones reached in this life (goals.ts keys, "<aspiration>:<id>"), and
+// facts the checks need that aren't kept anywhere else ("stayed:<characterId>":
+// someone stayed the night). One row per key per life.
+export const lifeMilestones = sqliteTable(
+	'life_milestones',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('life_milestones_game_key').on(t.gameId, t.key)]
+);
+
+export type LifeMilestone = typeof lifeMilestones.$inferSelect;
+
+// Chapters of your story, written by the Content LLM at milestones and every
+// few weeks (goalsService.writeChapter). `reason` is what prompted it.
+export const lifeChapters = sqliteTable('life_chapters', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	title: text('title').notNull(),
+	text: text('text').notNull(),
+	reason: text('reason').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type LifeChapter = typeof lifeChapters.$inferSelect;
+
+// House parties you've thrown: when (start and end), where, who came (JSON
+// character ids), what it cost, and the guest who stayed behind, if any.
+export const houseParties = sqliteTable('house_parties', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	homeId: text('home_id').notNull(),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	endDay: integer('end_day').notNull(),
+	endHour: integer('end_hour').notNull(),
+	endMinute: integer('end_minute').notNull(),
+	guests: text('guests').notNull().default('[]'),
+	cost: real('cost').notNull(),
+	stayedCharacterId: integer('stayed_character_id').references(() => characters.id, { onDelete: 'set null' }),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type HouseParty = typeof houseParties.$inferSelect;
 // (end goals)
 
 

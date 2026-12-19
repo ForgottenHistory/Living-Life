@@ -38,6 +38,8 @@ import './socialService';
 // (end apps)
 
 // ── goals ──
+import './goalsService';
+import './homeLifeService';
 // (end goals)
 
 

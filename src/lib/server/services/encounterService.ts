@@ -11,6 +11,7 @@ import { getJob } from '$lib/game/jobs';
 import { getHustle } from '$lib/game/hustles';
 import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
 import { peopleService } from './peopleService';
+import { roommateService } from './roommateService';
 
 /**
  * Chance that arriving somewhere public, waiting there, or finishing a shift
@@ -117,6 +118,9 @@ class EncounterService {
 		at: { day: number; hour: number; minute: number }
 	) {
 		const place = getLocation(locationId);
+		// Your home: only your roommate, who's often in (goals: homeLife.ts)
+		const roommate = await roommateService.atHome(gameId, locationId, activity, CHARACTER_APPROACH_CHANCE);
+		if (roommate) return roommate;
 		// Someone's own place: only them, by plan; nobody turns up by chance
 		if (!place.isPublic && place.ownerCharacterId === undefined) return NO_ENCOUNTER;
 		// Arriving, waiting or eating somewhere public counts as a visit (regulars)

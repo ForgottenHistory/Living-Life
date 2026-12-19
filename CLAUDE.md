@@ -837,6 +837,60 @@ pure helpers are in `apps.ts`.
 - **Known gaps:** the first out-of-the-blue text from a match still says "swapped
   numbers" (`text_proactive_first.txt`); comments don't make anyone text you.
 
+### Life goals, seasons and home life (`goals.ts`, `seasons.ts`, `homeLife.ts`, `goalsService.ts`, `homeLifeService.ts`)
+
+Something to live for, a year that turns, and a home that isn't only for
+sleeping. `GoalsPanel.svelte` in the side column (season, life goal),
+`HomeLifePanel.svelte` in Do here (roommate, party), and `/life` ("Your
+story": chapters and every milestone reached).
+
+- **Aspirations** (`ASPIRATIONS`): Tycoon, Romantic, Socialite, Self-made,
+  Free Spirit, 5-6 milestones each, checked as pure functions of a
+  `GoalContext` (`goalsService.context`: money, net worth with shares, home
+  tier, job and rank, skills, contacts by relationship level, someone stayed
+  over, places you're a regular, parties, casino tally, days without a job).
+  Picked on the setup form (`POST /api/games` `aspiration`, optional) or from
+  the panel (`POST /api/games/[gameId]/aspiration` `{ aspirationId }`, no
+  time; changing keeps what's reached). `games.aspiration` (null = none).
+- **The `goals` catch-up** records each newly reached milestone once
+  (`life_milestones`, key `<aspiration>:<id>`, stays reached) with a feed
+  line, and a last line when they're all done. It also keeps the facts no
+  other table has: `stayed:<characterId>` (a `'stayed'` encounter seen) and
+  `games.freeSinceDay` (Free Spirit's days without a job).
+- **Life chapters**: at each milestone and every `CHAPTER_EVERY_WEEKS`
+  (`games.chapterWeek`), the Content LLM writes the next chapter
+  (`content_life_chapter.txt`: the feed since the last chapter minus
+  headlines, memories, the last chapter, milestones just reached; "Title:"
+  line) into `life_chapters`. Background, as the weekly recap: a failure is
+  logged and not retried; nothing new in the feed, no chapter.
+- **Seasons** (`seasons.ts`, derived from the day, never stored):
+  `SEASON_DAYS` (28) each from spring on day 1. `seasonEncounterFactor`
+  (outdoors busier in summer, quieter in winter) is folded into
+  `encounterChanceMultiplier`; `seasonLine` goes into the encounter and text
+  scenarios. Winter hunger is not done: `riseFactor` only scales fatigue.
+- **Roommate** (`games.roommateCharacterId`, `roommateSinceDay`): ask someone
+  in your phone at Friend or better (`ROOMMATE_MIN_RELATIONSHIP`), at home,
+  in a home with a spare room (`ROOMMATE_MIN_TIER`: the flat and up; the
+  studio has none, so setup doesn't offer one). No time. They pay
+  `ROOMMATE_RENT_SHARE` of the rent (the `rent` catch-up in `lifeService`
+  takes the rest and says so). **The one encounter at home**:
+  `roommateService.atHome`, first in `encounterService.roll`, makes them the
+  encounter `ROOMMATE_HOME_CHANCE` of the time you arrive or spend time at
+  home. Ask them to move out from anywhere (`ROOMMATE_MOVE_OUT_POINTS`); the
+  `roommate` catch-up moves them out if you lose the home or move somewhere
+  without room. `POST …/roommate/invite` (`{ characterId }`), `…/roommate/leave`.
+- **House parties** (`POST …/party` `{ guestIds }`): at home with the `host`
+  or `party` perk (loft and up), starting in the evening or at night, guests
+  from your phone. `partyCost` up front, `PARTY_HOURS` through `spendTime`,
+  each guest `partyPoints` closer (more with the `party` perk); then
+  `PARTY_STAY_CHANCE` that one guest stays behind as the encounter (approach
+  50/50, activity `waited`). Kept in `house_parties`. Counts for Socialite.
+- **Scenario** (`homeLifeService.scenarioLines`, one call each in
+  `sceneService.buildScenario` and the text scenario): the season, "X is
+  Y's roommate…", and a party of yours they came to in the last
+  `PARTY_REMEMBER_DAYS` (or "stayed behind" right after it). The profile
+  says you share your flat with a roommate.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no

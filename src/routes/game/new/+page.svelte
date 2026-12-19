@@ -3,11 +3,13 @@
 	import { goto } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import { DEFAULT_STARTING_MONEY, DEFAULT_START_HOUR, hourLabel } from '$lib/game/clock';
+	import { ASPIRATIONS } from '$lib/game/goals';
 
 	let { data }: { data: PageData } = $props();
 
 	let cityName = $state('');
 	let startingMoney = $state<number | null>(DEFAULT_STARTING_MONEY);
+	let aspiration = $state<string | null>(null);
 
 	let saving = $state(false);
 	let error = $state<string | null>(null);
@@ -27,7 +29,8 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					cityName: cityName.trim(),
-					startingMoney
+					startingMoney,
+					aspiration
 				})
 			});
 
@@ -95,6 +98,26 @@
 						bind:value={startingMoney}
 						class="w-full px-4 py-2.5 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 					/>
+				</div>
+
+				<div>
+					<p class="block text-sm font-medium text-[var(--text-secondary)] mb-2">Life goal</p>
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						{#each [null, ...ASPIRATIONS] as option (option?.id ?? 'none')}
+							{@const selected = aspiration === (option?.id ?? null)}
+							<button
+								type="button"
+								onclick={() => (aspiration = option?.id ?? null)}
+								aria-pressed={selected}
+								class="text-left px-4 py-3 rounded-xl border transition {selected
+									? 'border-[var(--accent-primary)] bg-[var(--bg-tertiary)]'
+									: 'border-[var(--border-primary)] bg-[var(--bg-tertiary)] hover:border-[var(--text-muted)]'}"
+							>
+								<span class="block text-sm font-medium text-[var(--text-primary)]">{option?.label ?? 'No goal yet'}</span>
+								<span class="block text-xs text-[var(--text-muted)] mt-1">{option?.pitch ?? 'Just live. You can pick one later.'}</span>
+							</button>
+						{/each}
+					</div>
 				</div>
 
 				{#if error}

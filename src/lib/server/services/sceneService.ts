@@ -164,6 +164,8 @@ class SceneService {
 		// Coworkers, regulars, how close you are, a favour asked (peopleService)
 		const people = await peopleService.scenarioLines(game, character, userName, { locationId: began?.locationId ?? game.locationId, conversationId });
 		if (people.length > 0) lines.push('', ...people);
+		// The season, a roommate, a party of yours (goals: homeLifeService)
+		lines.push('', ...(await (await import('./homeLifeService')).homeLifeService.scenarioLines(game, character, userName)));
 
 		const recall = await memoryService.recallFor(game.id, character.id, userId, conversationId);
 		if (recall.length > 0) {

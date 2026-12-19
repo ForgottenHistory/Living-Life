@@ -13,6 +13,7 @@ import { weekday, type WeekdayId } from './clock';
 import { getLocation, isOpenAt } from './city';
 import type { SkillId } from './skills';
 import { weatherEncounterFactor, weatherLine } from './news';
+import { seasonEncounterFactor } from './seasons';
 
 export interface EventAction {
 	/** Button and feed wording: "Perform a set". */
@@ -195,11 +196,14 @@ export function occurrenceKey(event: CityEvent, day: number): string {
 
 /**
  * How much likelier an encounter is at a place right now: the busiest event
- * on there, times today's weather there (rain empties the park). 1 = usual.
+ * on there, times today's weather there (rain empties the park) and the
+ * season (seasons.ts). 1 = usual.
  */
 export function encounterChanceMultiplier(gameId: number, locationId: string, day: number, hour: number): number {
 	const crowd = Math.max(1, ...eventsAt(locationId, day, hour).map((e) => e.crowd));
-	return crowd * weatherEncounterFactor(gameId, day, getLocation(locationId).kind);
+	const kind = getLocation(locationId).kind;
+	// The season too (seasons.ts): the outdoors fills up in summer, empties in winter
+	return crowd * weatherEncounterFactor(gameId, day, kind) * seasonEncounterFactor(day, kind);
 }
 
 /** The scenario line for what's on here now, or ''. */

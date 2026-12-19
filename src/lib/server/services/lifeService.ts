@@ -6,6 +6,7 @@ import { formatMoney } from '$lib/game/money';
 import { EVICTION_AFTER, RENT_PERIOD_DAYS, ROUGH_SLEEP_LOCATION_ID, getHome } from '$lib/game/homes';
 import { reputationService } from './reputationService';
 import { EVICTION_STANDING } from '$lib/game/underworld';
+import { roommateShare } from '$lib/game/homeLife';
 import { levelFor, parseSkills, skillLabel, type SkillId } from '$lib/game/skills';
 
 /**
@@ -127,7 +128,10 @@ registerCatchUp('rent', async (game) => {
 		rentDueDay += RENT_PERIOD_DAYS;
 		const home = getHome(homeId);
 		if (!home) continue;
-		const total = Math.round((home.weeklyRent + rentOwed) * 100) / 100;
+		// A roommate pays their share (goals: homeLife.ts)
+		const share = game.roommateCharacterId ? roommateShare(home.weeklyRent) : 0;
+		const rent = Math.round((home.weeklyRent - share) * 100) / 100;
+		const total = Math.round((rent + rentOwed) * 100) / 100;
 		if (money >= total) {
 			money = Math.round((money - total) * 100) / 100;
 			await lifeService.log(
@@ -135,7 +139,7 @@ registerCatchUp('rent', async (game) => {
 				'rent',
 				rentOwed > 0
 					? `Rent taken: ${formatMoney(total)} for ${home.name}, including ${formatMoney(rentOwed)} you owed.`
-					: `Rent taken: ${formatMoney(total)} for ${home.name}.`,
+					: `Rent taken: ${formatMoney(total)} for ${home.name}${share > 0 ? `; your roommate paid ${formatMoney(share)}` : ''}.`,
 				'neutral',
 				due
 			);
@@ -143,7 +147,7 @@ registerCatchUp('rent', async (game) => {
 			missedRent = 0;
 			continue;
 		}
-		rentOwed = Math.round((rentOwed + home.weeklyRent) * 100) / 100;
+		rentOwed = Math.round((rentOwed + rent) * 100) / 100;
 		missedRent += 1;
 		if (missedRent >= EVICTION_AFTER) {
 			await lifeService.log(

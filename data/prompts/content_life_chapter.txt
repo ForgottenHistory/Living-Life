@@ -1,0 +1,30 @@
+You are writing a chapter of the life story of {{user}}, who lives in the city of
+{{city}}. It is {{when}}, day {{day}} of their life there.{{#if aspiration}}
+What {{user}} is living for: {{aspiration}}.{{/if}}
+
+{{#if previous}}THE STORY SO FAR (the last chapter):
+{{previous}}
+
+{{/if}}WHAT HAS HAPPENED SINCE (in order):
+{{feed}}
+
+PEOPLE {{user}} SPENT TIME WITH:
+{{people}}
+
+{{#if milestones}}MILESTONES JUST REACHED:
+{{milestones}}
+
+{{/if}}Write a short chapter, 2-3 paragraphs, in the third person and past tense, like
+a novel about {{user}}'s life: where they live, how they make a living, who has
+come into their life, and what has changed since the last chapter. Build towards
+the milestones just reached, if there are any.
+
+Rules:
+- Invent nothing. Every event and person must come from the lists above; you may
+  only add mood and texture.
+- Leave out the city's headlines unless they mattered to {{user}}.
+- Name people explicitly.
+- Keep it grounded and warm, not grand.
+
+Output the chapter's title on the first line as "Title: <a short title>", then a
+blank line, then the chapter. Nothing else.

@@ -384,6 +384,8 @@ class TextService {
 		if (profile) lines.push(profile);
 		// Coworkers, regulars, how close you are, a favour asked (peopleService)
 		lines.push(...(await peopleService.scenarioLines(game, character, userName, { locationId: null })));
+		// The season, a roommate, a party of yours (goals: homeLifeService)
+		lines.push(...(await (await import('./homeLifeService')).homeLifeService.scenarioLines(game, character, userName)));
 		// What they remember of meeting you in person is in the thread itself,
 		// where it happened (see promptHistory)
 		return lines.join('\n');

@@ -88,6 +88,8 @@ export function profileLines(game: Game, userName: string): string[] {
 	// (end apps)
 
 	// ── goals ──
+	// Living with someone shows (homeLife.ts)
+	if (game.roommateCharacterId !== null && game.homeId) lines.push(`${userName} shares their flat with a roommate.`);
 	// (end goals)
 
 

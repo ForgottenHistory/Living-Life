@@ -23,6 +23,8 @@ import { socialService } from '$lib/server/services/socialService';
 // (end apps imports)
 
 // ── goals imports ──
+import { goalsService } from '$lib/server/services/goalsService';
+import { homeLifeService } from '$lib/server/services/homeLifeService';
 // (end goals imports)
 
 
@@ -138,6 +140,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end apps data)
 
 	// ── goals data ──
+	// Your life goal's milestones, and home life (roommate, parties)
+	const goals = await goalsService.view(game);
+	const homeLife = await homeLifeService.view(game);
 	// (end goals data)
 
 
@@ -186,6 +191,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end apps return)
 
 		// ── goals return ──
+		goals,
+		homeLife,
 		// (end goals return)
 
 	};

@@ -54,6 +54,8 @@
 	// (end apps imports)
 
 	// ── goals imports ──
+	import GoalsPanel from '$lib/components/game/GoalsPanel.svelte';
+	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
 	// (end goals imports)
 
 
@@ -713,6 +715,7 @@
 						<!-- (end apps) -->
 
 						<!-- ── goals ── -->
+						<HomeLifePanel {game} homeLife={data.homeLife} />
 						<!-- (end goals) -->
 
 
@@ -887,6 +890,7 @@
 				<!-- (end apps side) -->
 
 				<!-- ── goals (side) ── -->
+				<GoalsPanel {game} goals={data.goals} />
 				<!-- (end goals side) -->
 
 

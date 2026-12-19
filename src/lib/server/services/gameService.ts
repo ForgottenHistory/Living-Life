@@ -76,6 +76,8 @@ export interface ActionResult {
 export interface CreateGameInput {
 	cityName: string;
 	startingMoney?: number;
+	/** A life goal (goals.ts), or none. */
+	aspiration?: string | null;
 }
 
 /**
@@ -139,6 +141,7 @@ class GameService {
 					hour: DEFAULT_START_HOUR,
 				minute: 0,
 					money,
+					aspiration: input.aspiration ?? null,
 					...STARTING_NEEDS,
 					createdAt: new Date(),
 					updatedAt: new Date()
