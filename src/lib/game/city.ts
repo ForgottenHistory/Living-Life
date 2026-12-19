@@ -335,6 +335,23 @@ export const LOCATIONS: readonly Location[] = [
 	// (end city life)
 
 	// ── money ──
+	// (a leading comma: the entry before the markers has none)
+	,
+	{
+		id: 'casino',
+		name: 'The Gilded Ace',
+		description:
+			'A casino downtown behind a gold-lit facade: rows of chiming slot machines, a roulette wheel under a chandelier, green-felt blackjack tables with dealers in waistcoats, a cocktail bar, and no clocks on the walls.',
+		hours: { open: 20, close: 6 },
+		isPublic: true,
+		kind: 'nightlife',
+		atPhase: {
+			morning: 'Closed. The doors are locked; inside, the cleaners vacuum the carpet between dark, silent slot machines under plain work lights.',
+			afternoon: 'Closed. Staff count chips at the cage and polish the tables; the doors open at eight.',
+			evening: 'Just opened and filling up: well-dressed couples at the roulette wheel, the slots chiming, the first big bets of the night.',
+			night: 'In full swing: crowds three deep round the roulette wheel, whoops from a lucky streak at the slots, high rollers hunched over the blackjack tables, cocktails everywhere.'
+		}
+	}
 	// (end money)
 ];
 

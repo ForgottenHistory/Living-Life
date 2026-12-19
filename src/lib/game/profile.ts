@@ -48,6 +48,13 @@ export function profileLines(game: Game, userName: string): string[] {
 	// (end city life)
 
 	// ── money ──
+	// A reputation at the casino, once the tally is big enough to be talked about
+	const CASINO_REPUTATION = 2000;
+	if (game.casinoNet >= CASINO_REPUTATION) {
+		lines.push(`${userName} has had a lucky streak at the Gilded Ace casino, and it shows.`);
+	} else if (game.casinoNet <= -CASINO_REPUTATION) {
+		lines.push(`${userName} has been losing a lot of money at the Gilded Ace casino lately.`);
+	}
 	// (end money)
 
 
