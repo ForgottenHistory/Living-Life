@@ -642,11 +642,33 @@ Output ONLY comma-separated tags, no explanations.`
 		}
 	}
 
-	function loadPresetSettings(preset: any) {
-		// Apply all prompts from preset
+	// Choosing a preset applies it: every prompt in it is saved (live from the
+	// next call), not just put in the editor waiting for each Save
+	let applyingPreset = $state(false);
+	async function loadPresetSettings(preset: any) {
 		prompts = { ...preset.prompts };
-		message = { type: 'success', text: `Loaded preset: ${preset.name}` };
-		setTimeout(() => (message = null), 3000);
+		applyingPreset = true;
+		message = null;
+		const failed: string[] = [];
+		for (const [category, entries] of Object.entries(preset.prompts ?? {})) {
+			for (const [name, content] of Object.entries((entries ?? {}) as Record<string, string>)) {
+				try {
+					const response = await fetch('/api/prompts', {
+						method: 'PUT',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ category, name, content })
+					});
+					if (!response.ok) failed.push(`${category}/${name}`);
+				} catch {
+					failed.push(`${category}/${name}`);
+				}
+			}
+		}
+		applyingPreset = false;
+		message = failed.length
+			? { type: 'error', text: `Applied ${preset.name}, but couldn't save: ${failed.join(', ')}` }
+			: { type: 'success', text: `Applied preset: ${preset.name}` };
+		setTimeout(() => (message = null), 4000);
 	}
 
 	async function deletePreset(presetId: number) {
@@ -748,7 +770,7 @@ Output ONLY comma-separated tags, no explanations.`
 				<div class="flex items-center justify-between mb-4">
 					<div>
 						<h2 class="text-lg font-semibold text-[var(--text-primary)]">Prompt Presets</h2>
-						<p class="text-sm text-[var(--text-muted)]">Save and load all prompts across all categories</p>
+						<p class="text-sm text-[var(--text-muted)]">Save all prompts as a preset; choosing one applies it</p>
 					</div>
 					<button
 						onclick={() => (showSavePresetDialog = true)}
@@ -764,6 +786,7 @@ Output ONLY comma-separated tags, no explanations.`
 					<div class="flex items-center gap-3">
 						<select
 							bind:value={selectedPresetId}
+							disabled={applyingPreset}
 							onchange={(e) => {
 								const presetId = parseInt(e.currentTarget.value);
 								if (presetId) {
@@ -773,7 +796,7 @@ Output ONLY comma-separated tags, no explanations.`
 							}}
 							class="flex-1 px-4 py-3 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 						>
-							<option value="" disabled>Select a preset to load...</option>
+							<option value="" disabled>Select a preset to apply...</option>
 							{#each presets as preset}
 								<option value={String(preset.id)}>{preset.name}</option>
 							{/each}
