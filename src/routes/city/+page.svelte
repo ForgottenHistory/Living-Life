@@ -3,6 +3,8 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import SleepModal from '$lib/components/game/SleepModal.svelte';
+	import MiniGameModal from '$lib/components/game/MiniGameModal.svelte';
+	import { miniGameForCareer, type MiniGame } from '$lib/game/minigames';
 	import CallOverModal from '$lib/components/game/CallOverModal.svelte';
 	import TravelModal from '$lib/components/game/TravelModal.svelte';
 	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
@@ -268,13 +270,31 @@
 		return `You passed out from exhaustion and woke up ${getHome(game.homeId) ? 'at home' : 'on a park bench'} ${durationLabel(result.passedOut)} later.`;
 	}
 
+	// The mini game on offer before a shift or a session, while it's open
+	let miniGame = $state<{ game: MiniGame; reward: 'performance' | 'xp'; resolve: (score: number | null) => void } | null>(null);
+
+	function playMiniGame(game: MiniGame, reward: 'performance' | 'xp'): Promise<number | null> {
+		return new Promise((resolve) => (miniGame = { game, reward, resolve }));
+	}
+
+	function miniGameDone(score: number | null) {
+		miniGame?.resolve(score);
+		miniGame = null;
+	}
+
+	/** "Mini game 80%. " for a notice, or nothing when skipped. */
+	function miniGameNote(score: number | null): string | null {
+		return score === null ? null : `Mini game ${Math.round(score * 100)}%.`;
+	}
+
 	// Panels in Do here (HousingPanel, …) run their actions through these
 	setCityActions({
 		act,
 		passTime,
 		busy: () => busy,
 		setNotice: (text) => (notice = text),
-		passedOutNotice
+		passedOutNotice,
+		playMiniGame
 	});
 
 	async function travel(locationId: string) {
@@ -398,11 +418,16 @@
 	}
 
 	async function work() {
+		if (busy || miniGame) return;
+		const offer = miniGameForCareer(game.jobId);
+		const score = offer ? await playMiniGame(offer, 'performance') : null;
 		const result = await passTime('work', `Working as a ${myJob?.title ?? 'worker'}…`, here.name, `/api/games/${game.id}/work`, {
+			body: { miniGame: score },
 			withTime: false
 		});
 		if (result) {
 			notice = [
+				miniGameNote(score),
 				`You worked ${durationLabel(result.minutes)} and earned ${formatMoney(result.earned)}.`,
 				result.careerNote,
 				passedOutNotice(result)
@@ -805,6 +830,10 @@
 			</div>
 		</section>
 	</div>
+
+	{#if miniGame}
+		<MiniGameModal game={miniGame.game} reward={miniGame.reward} onDone={miniGameDone} />
+	{/if}
 
 	<SleepModal
 		bind:show={sleepOpen}

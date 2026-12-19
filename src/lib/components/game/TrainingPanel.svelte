@@ -31,6 +31,7 @@
 		sessionsTotal,
 		type Course
 	} from '$lib/game/courses';
+	import { miniGameForCourse, miniGameForTraining, type MiniGame } from '$lib/game/minigames';
 	import ActionRow from './ActionRow.svelte';
 	import { PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from './buttons';
 	import { getCityActions } from './cityContext';
@@ -74,12 +75,22 @@
 		return result.levelUp && result.skill ? `${skillLabel(result.skill)} went up to level ${result.levelUp}!` : null;
 	}
 
+	/** The mini game's score before a session, or null (skipped, or none here). */
+	async function miniGameFirst(offer: MiniGame | null): Promise<number | null> {
+		if (!offer || !city.playMiniGame || city.busy() !== null) return null;
+		return city.playMiniGame(offer, 'xp');
+	}
+
+	const miniGameNote = (score: number | null) => (score === null ? '' : `Mini game ${Math.round(score * 100)}%. `);
+
 	async function train(training: Training, minutes: number) {
+		if (city.busy() !== null) return;
+		const score = await miniGameFirst(miniGameForTraining(training.id));
 		const result = await city.passTime(`train:${training.id}:${minutes}`, `${training.label}…`, here.name, `/api/games/${game.id}/train`, {
-			body: { trainingId: training.id, minutes }
+			body: { trainingId: training.id, minutes, miniGame: score }
 		});
 		if (!result) return;
-		const parts = [`+${result.xp} ${skillLabel(result.skill).toLowerCase()} experience.`];
+		const parts = [`${miniGameNote(score)}+${result.xp} ${skillLabel(result.skill).toLowerCase()} experience.`];
 		if (result.fee > 0) parts.push(`Day pass ${formatMoney(result.fee)}.`);
 		if (result.piecesFinished > 0) parts.push(result.piecesFinished === 1 ? 'You finished a piece worth selling.' : `You finished ${result.piecesFinished} pieces worth selling.`);
 		const levelUp = levelUpNotice(result);
@@ -116,12 +127,14 @@
 	}
 
 	async function attend(course: Course) {
+		if (city.busy() !== null) return;
+		const score = await miniGameFirst(miniGameForCourse(course.id));
 		const result = await city.passTime(`attend:${course.id}`, `${course.name}…`, here.name, `/api/games/${game.id}/course/attend`, {
-			body: { courseId: course.id }
+			body: { courseId: course.id, miniGame: score }
 		});
 		if (!result) return;
 		const levelUp = levelUpNotice(result);
-		city.setNotice(city.passedOutNotice(result) ?? `Class over. +${result.xp} ${skillLabel(result.skill).toLowerCase()} experience.${levelUp ? ` ${levelUp}` : ''}`);
+		city.setNotice(city.passedOutNotice(result) ?? `Class over. ${miniGameNote(score)}+${result.xp} ${skillLabel(result.skill).toLowerCase()} experience.${levelUp ? ` ${levelUp}` : ''}`);
 	}
 </script>
 

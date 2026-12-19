@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import type { MiniGame } from '$lib/game/minigames';
 
 /**
  * What the city page lends the panels inside it (HousingPanel and the rest):
@@ -22,6 +23,11 @@ export interface CityActions {
 	setNotice: (text: string | null) => void;
 	/** "You passed out…" for a result that says so, else null. */
 	passedOutNotice: (result: { passedOut?: number | null } | null) => string | null;
+	/**
+	 * Offer a mini game before an action (MiniGameModal): its score (0-1), or
+	 * null when skipped. Absent where there's no room for one (the phone).
+	 */
+	playMiniGame?: (game: MiniGame, reward: 'performance' | 'xp') => Promise<number | null>;
 }
 
 const KEY = Symbol('city-actions');

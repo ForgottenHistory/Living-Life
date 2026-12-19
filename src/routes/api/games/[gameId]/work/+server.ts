@@ -2,9 +2,10 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { GameActionError } from '$lib/server/services/gameService';
 import { employmentService } from '$lib/server/services/employmentService';
+import { parseMiniGameScore } from '$lib/game/minigames';
 
-// POST /api/games/[gameId]/work - Work the rest of the current shift
-export const POST: RequestHandler = async ({ cookies, params }) => {
+// POST /api/games/[gameId]/work - Work the rest of the current shift ({ miniGame?: 0-1 })
+export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const userId = cookies.get('userId');
 	if (!userId) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
@@ -15,8 +16,9 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 		return json({ error: 'Invalid game id' }, { status: 400 });
 	}
 
+	const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 	try {
-		const result = await employmentService.work(gameId, parseInt(userId));
+		const result = await employmentService.work(gameId, parseInt(userId), parseMiniGameScore(body.miniGame));
 		if (!result) {
 			return json({ error: 'Game not found' }, { status: 404 });
 		}
