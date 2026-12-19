@@ -41,11 +41,19 @@
 	let {
 		data,
 		anchor,
+		handle,
 		open = $bindable(false)
 	}: {
 		data: PhoneData;
 		/** Where along the bottom edge it sits. */
 		anchor: string;
+		/**
+		 * How it's reached while closed. 'peek': its top edge shows above the
+		 * bottom of the screen (the city page). 'tab': it's out of sight, with a
+		 * tab on the right edge like the sidebar's on the left (pages with
+		 * something along the bottom, like a chat's input).
+		 */
+		handle: 'peek' | 'tab';
 		open?: boolean;
 	} = $props();
 
@@ -361,16 +369,35 @@
 	></button>
 {/if}
 
+{#if handle === 'tab' && !open}
+	<button
+		type="button"
+		onclick={() => (open = true)}
+		class="fixed right-0 top-1/2 -translate-y-1/2 z-40 bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-secondary)] p-2 rounded-l-lg shadow-md hover:bg-[var(--bg-tertiary)] transition"
+		title={badges ? `Open your phone (${badges} new)` : 'Open your phone'}
+		aria-label={badges ? `Open your phone, ${badges} new` : 'Open your phone'}
+	>
+		{#if badges}
+			<span
+				class="absolute -top-2.5 -left-2.5 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums border-2 border-[var(--bg-secondary)] box-content"
+			>
+				{badges}
+			</span>
+		{/if}
+		{@render icon(['M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z'], 'w-5 h-5')}
+	</button>
+{/if}
+
 <!-- The phone itself. Closed, only its top edge shows above the bottom of the
-     screen; open, it slides up. -->
+     screen (or nothing, with the tab); open, it slides up. -->
 <div
-	class="phone fixed bottom-0 z-40 {anchor} w-[23.5rem] max-w-[calc(100vw-2rem)] {open ? 'phone-open' : ''}"
+	class="phone fixed bottom-0 z-40 {anchor} w-[23.5rem] max-w-[calc(100vw-2rem)] {open ? 'phone-open' : handle === 'tab' ? 'phone-away' : ''}"
 >
 	<div
 		class="relative h-[min(47rem,calc(100vh-5.5rem))] rounded-[2.75rem] bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] p-2.5 shadow-[0_30px_80px_-10px_var(--bg-primary)]"
 	>
 		<div class="relative h-full rounded-[2.2rem] bg-[var(--bg-primary)] border border-[var(--border-primary)] overflow-hidden flex flex-col">
-			{#if !open}
+			{#if !open && handle === 'peek'}
 				<!-- Asleep: the lock screen's top is the handle that wakes it -->
 				<button
 					type="button"
@@ -675,7 +702,14 @@
 		transform: translateY(calc(100% - 3.75rem));
 		transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
 	}
-	.phone:not(.phone-open):hover {
+	.phone-away {
+		transform: translateY(105%);
+		visibility: hidden;
+		transition:
+			transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1),
+			visibility 0s 0.35s;
+	}
+	.phone:not(.phone-open):not(.phone-away):hover {
 		transform: translateY(calc(100% - 4.25rem));
 	}
 	.phone-open {

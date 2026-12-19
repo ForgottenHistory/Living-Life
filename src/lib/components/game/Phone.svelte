@@ -11,9 +11,13 @@
 	 * Nothing is drawn without an active life.
 	 */
 	let {
-		anchor = 'right-4'
+		anchor
 	}: {
-		/** Where along the bottom edge it sits (the city page keeps it clear of Do here). */
+		/**
+		 * Where along the bottom edge it peeks up (the city page gives this, and
+		 * keeps it clear of Do here). Without one it stays out of sight behind a
+		 * tab on the right edge, so it never covers a chat's input.
+		 */
 		anchor?: string;
 	} = $props();
 
@@ -44,5 +48,5 @@
 </script>
 
 {#if data}
-	<PhoneBody {data} {anchor} />
+	<PhoneBody {data} anchor={anchor ?? 'right-4'} handle={anchor ? 'peek' : 'tab'} />
 {/if}

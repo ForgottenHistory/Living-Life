@@ -14,7 +14,7 @@
 		// getUserById strips the hash before anything reaches the client
 		user: Omit<User, 'passwordHash'>;
 		currentPath: string;
-		/** Where the phone sits along the bottom edge (Tailwind position classes). */
+		/** Where the phone peeks up along the bottom edge (Tailwind position classes); without it, it's behind a tab on the right edge. */
 		phoneAnchor?: string;
 	}
 
@@ -25,7 +25,7 @@
 		personaId: number | null;
 	}
 
-	let { user, currentPath, phoneAnchor = 'right-4' }: Props = $props();
+	let { user, currentPath, phoneAnchor }: Props = $props();
 
 	// The phone belongs to the game: it's on the pages you play on, not on the
 	// library and settings pages around it
