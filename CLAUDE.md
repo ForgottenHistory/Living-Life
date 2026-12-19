@@ -388,6 +388,74 @@ host, gym, study, party) in `HOMES`.
 - **Sleep quality** scales fatigue relief (`advanceNeeds(…, sleepQuality)`).
   Passing out wakes you at home, or on the park bench.
 
+### Money: stocks, the lottery, the casino (`stocks.ts`, `lottery.ts`, `casino.ts`, `marketService.ts`, `casinoService.ts`)
+
+Ways to grow (or lose) money besides work. The city page has **Investments**
+(`PortfolioCard.svelte`, beside Lately: portfolio value, P/L per holding,
+tickets waiting on a draw, a link to Markets) and `MoneyPanel.svelte` in Do
+here (the lottery kiosk anywhere public; at the casino, Play at the tables).
+
+- **Stock market** (`$lib/game/stocks.ts`, `/markets`): seven authored
+  companies (`STOCKS`: the café chain, the office-tower tech firm, the ramen
+  group, the estate agents, the casino's owner, a biotech gamble, and HypeCoin)
+  with drift, volatility and news jumps. **Prices are computed, never stored**:
+  a seeded random walk per life, the move in each hour a hash of (game id,
+  ticker, hour index) (`priceHistory`), so any game time's price can be worked
+  out again and reloads never change history. The walk starts
+  `MARKET_HISTORY_DAYS` (14) before day 1, so a new life has history. Stocks move
+  and trade weekdays `MARKET_OPEN`–`MARKET_CLOSE` (09–17); crypto (`allHours`)
+  every hour. Judged on the hour, like everything else.
+- **Trading** from anywhere, no time, only while the market's open (409 naming
+  when it opens), whole shares, `tradeFee` = `TRADE_FEE` + `TRADE_FEE_RATE` of
+  the value. `stock_holdings` (one row per ticker; `avgCost` includes fees;
+  sold out = row gone). A sale with `TRADE_FEED_THRESHOLD`+ profit or loss goes
+  to the feed. `POST /api/games/[gameId]/market/buy|sell` (`{ ticker, shares }`).
+- **Market news** (catch-up `market-news`): jumps in stocks you hold since
+  `newsUpTo` (set to the buying hour) are logged with their headline, stamped
+  at the hour they happened.
+- **Markets page**: each ticker's price, change since the start of today, an
+  inline-SVG `Sparkline` of its last `SPARK_POINTS` trading hours (status
+  colours up/down), your shares and P/L, quantity with Max/All, Buy/Sell.
+  `MoneyHeader.svelte` (back, title, cash, clock) is shared with the casino.
+- **Lottery** (`lottery.ts`): quick picks of `LOTTERY_PICKS` from
+  `LOTTERY_POOL` (6 of 40), `LOTTERY_TICKET_PRICE` each, bought at any public
+  place (no time); `POST /api/games/[gameId]/lottery` (`{ count }`). Drawn each
+  Sunday at `LOTTERY_DRAW_HOUR` (20:00); the winning numbers are seeded from the
+  life and draw day (`winningNumbers`). Catch-up `lottery` settles tickets
+  (`lottery_tickets.matches/prize`), pays, one feed line per draw.
+  `LOTTERY_PRIZES`: 3 → $5 … 6 → $1,000,000 (about 45% returned; jackpot 1 in
+  3.8 million).
+- **The casino**: **The Gilded Ace** (`casino`, nightlife, 20:00–06:00,
+  public; no art yet). `/casino` only while you're there (redirects to the city
+  otherwise; says so when it's closed). Outcomes are thrown on the server only
+  (`crypto.randomInt`). Bets are whole dollars within `BET_LIMITS`
+  (`betProblem`). Not during a live encounter (409, as texting). Every round
+  goes through `spendTime` (`SLOT_SPIN_MINUTES` 1, `ROULETTE_SPIN_MINUTES` 2,
+  `BLACKJACK_HAND_MINUTES` 3, charged on the deal), so a night at the tables
+  burns the clock and fatigue and you can pass out there (`passedOut`, the page
+  sends you back to the city). **The encounter isn't cleared per spin**: only
+  a round that crosses into a new hour counts as time passing, clears whoever
+  was there and rolls (`EncounterActivity` `'gambled'`: "has been playing at
+  the tables here for a while"). Then the usual `summariseEnded`,
+  `missedMeetups`, `maybeTextFirst`, `catchUp`.
+  - **Slots**: three reels weighted by `REEL`, `SLOT_TRIPLES` / two stars / one
+    star (bet back). **Roulette**: European, one bet per spin: red/black,
+    odd/even, a dozen (2:1), a number (35:1). **Blackjack**: a fresh
+    `BLACKJACK_DECKS` shoe per hand, kept with both hands in `blackjack_hands`
+    (one row per life; the dealer's hole card isn't sent until it's over,
+    `blackjackView`). Deal / hit / stand / double (first two cards, takes the
+    extra stake); dealer stands on all 17s; a natural pays 3:2 and the dealer
+    peeks; no split or insurance.
+  - Returns (`scripts/sim_money.ts`, `npx esbuild scripts/sim_money.ts --bundle
+    --platform=node --outfile=/tmp/sim.cjs && node /tmp/sim.cjs`): slots
+    94.2%, roulette 97.3%, blackjack ~99% with a simple strategy.
+  - `games.casinoNet` tallies wins minus losses; past ±2000 it's a profile
+    line (a lucky streak / losing a lot at the Gilded Ace). Rounds of
+    `CASINO_FEED_THRESHOLD`+ either way, and the top slot lines, go to the feed.
+  - `POST /api/games/[gameId]/casino/slots` (`{ bet }`), `…/casino/roulette`
+    (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
+    (`{ bet }`), `…/blackjack/hit|stand|double`.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no

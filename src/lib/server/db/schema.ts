@@ -389,6 +389,8 @@ export const games = sqliteTable('games', {
 	// (end city life)
 
 	// ── money ──
+	// The casino's tally this life (net won, negative = lost), for the profile.
+	casinoNet: real('casino_net').notNull().default(0),
 	// (end money)
 
 	createdAt: integer('created_at', { mode: 'timestamp' })
@@ -474,6 +476,68 @@ export type LifeEvent = typeof lifeEvents.$inferSelect;
 // (end city life)
 
 // ── money ──
+/**
+ * Shares you own in this life ($lib/game/stocks.ts), one row per ticker; sold
+ * out = row gone. `newsUpTo` is the hour index the market-news catch-up has
+ * reported jumps up to (set to the buying hour, so old news isn't news).
+ */
+export const stockHoldings = sqliteTable(
+	'stock_holdings',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		ticker: text('ticker').notNull(),
+		shares: integer('shares').notNull(),
+		// What you paid per share on average, fees included
+		avgCost: real('avg_cost').notNull(),
+		newsUpTo: integer('news_up_to').notNull().default(0)
+	},
+	(table) => [uniqueIndex('stock_holdings_game_ticker').on(table.gameId, table.ticker)]
+);
+
+export type StockHolding = typeof stockHoldings.$inferSelect;
+
+/**
+ * Lottery tickets ($lib/game/lottery.ts): quick-pick numbers for the draw on
+ * `drawDay`. `matches`/`prize` stay null until the lottery catch-up settles it.
+ */
+export const lotteryTickets = sqliteTable('lottery_tickets', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	drawDay: integer('draw_day').notNull(),
+	// JSON array of numbers, sorted
+	numbers: text('numbers').notNull(),
+	boughtDay: integer('bought_day').notNull(),
+	matches: integer('matches'),
+	prize: real('prize')
+});
+
+export type LotteryTicket = typeof lotteryTickets.$inferSelect;
+
+/**
+ * The blackjack hand on the table, one per life, kept on the server so it
+ * can't be cheated: the shoe's remaining cards, both hands (JSON arrays of
+ * "<rank><suit>"), the stake (doubled included). `outcome` set = finished.
+ */
+export const blackjackHands = sqliteTable('blackjack_hands', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	stake: real('stake').notNull(),
+	shoe: text('shoe').notNull(),
+	player: text('player').notNull(),
+	dealer: text('dealer').notNull(),
+	doubled: integer('doubled', { mode: 'boolean' }).notNull().default(false),
+	outcome: text('outcome').$type<'blackjack' | 'win' | 'push' | 'lose' | 'bust' | 'dealer_blackjack'>(),
+	// What came back to you (stake included), once finished
+	returned: real('returned')
+});
+
+export type BlackjackHand = typeof blackjackHands.$inferSelect;
 // (end money)
 
 

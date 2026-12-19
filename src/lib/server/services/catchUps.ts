@@ -18,5 +18,6 @@ import './lifeService';
 // (end city life)
 
 // ── money ──
+import './marketService';
 // (end money)
 

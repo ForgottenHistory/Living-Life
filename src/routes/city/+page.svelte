@@ -25,6 +25,8 @@
 	// (end city life imports)
 
 	// ── money imports ──
+	import MoneyPanel from '$lib/components/game/MoneyPanel.svelte';
+	import PortfolioCard from '$lib/components/game/PortfolioCard.svelte';
 	// (end money imports)
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -660,6 +662,7 @@
 						<!-- (end city life) -->
 
 						<!-- ── money ── -->
+						<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
 						<!-- (end money) -->
 
 
@@ -813,6 +816,7 @@
 				<!-- (end city life side) -->
 
 				<!-- ── money (side) ── -->
+				<PortfolioCard portfolio={data.portfolio} tickets={data.lottery} day={game.day} />
 				<!-- (end money side) -->
 
 

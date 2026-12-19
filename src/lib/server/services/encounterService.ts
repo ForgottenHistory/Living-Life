@@ -32,7 +32,7 @@ export type EncounterApproach = 'player' | 'character' | 'called' | 'stayed' | '
  * character and the World panel all read it. Meals and jobs carry their id, so
  * renaming one doesn't strand the stored text.
  */
-export type EncounterActivity = 'arrived' | 'waited' | `ate:${string}` | `worked:${string}`;
+export type EncounterActivity = 'arrived' | 'waited' | 'gambled' | `ate:${string}` | `worked:${string}`;
 
 /** The scenario's line for an activity, or null for none (encounters from before it was recorded). */
 export function activityLine(activity: string | null, userName: string): string | null {
@@ -43,6 +43,8 @@ export function activityLine(activity: string | null, userName: string): string 
 			return `${userName} has just arrived here.`;
 		case 'waited':
 			return `${userName} has been here a while, passing the time.`;
+		case 'gambled':
+			return `${userName} has been playing at the tables here for a while.`;
 		case 'ate': {
 			const meal = id ? getMeal(id) : null;
 			return `${userName} has just finished eating here${meal ? ` (${meal.name.toLowerCase()})` : ''}.`;

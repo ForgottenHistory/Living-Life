@@ -83,6 +83,10 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end city life data)
 
 	// ── money data ──
+	// Shares priced now, and lottery tickets waiting on a draw
+	const { marketService } = await import('$lib/server/services/marketService');
+	const portfolio = await marketService.portfolio(game);
+	const lottery = await marketService.tickets(game.id);
 	// (end money data)
 
 	return {
@@ -108,6 +112,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end city life return)
 
 		// ── money return ──
+		portfolio,
+		lottery,
 		// (end money return)
 	};
 };
