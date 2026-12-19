@@ -425,6 +425,10 @@ export const games = sqliteTable('games', {
 	// (end money)
 
 	// ── business ──
+	// Businesses you own ($lib/game/business.ts), as a JSON list of their
+	// location ids, kept in step with the businesses table so the profile
+	// (pure, reads only the game row) can say "owns The Low Light".
+	ownedBusinesses: text('owned_businesses').notNull().default('[]'),
 	// (end business)
 
 	// ── underworld ──
@@ -753,6 +757,67 @@ export type BlackjackHand = typeof blackjackHands.$inferSelect;
 // (end money)
 
 // ── business ──
+/**
+ * A business you own in this life ($lib/game/business.ts BUSINESSES, keyed by
+ * its location id): the levers you set (price level, upgrades bought), its
+ * reputation (0-100), the hours you've managed it this week, what it owes
+ * (losses you couldn't cover), and the next Monday it's settled on
+ * (`nextSettleDay`, the business catch-up's "done up to"). Last week's
+ * figures are kept for the city page. Sold = row gone.
+ */
+export const businesses = sqliteTable(
+	'businesses',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		businessId: text('business_id').notNull(),
+		boughtDay: integer('bought_day').notNull(),
+		pricePaid: real('price_paid').notNull(),
+		priceLevel: text('price_level').$type<'cheap' | 'normal' | 'premium'>().notNull().default('normal'),
+		// JSON list of upgrade ids bought, and what they cost all told (for the sale)
+		upgrades: text('upgrades').notNull().default('[]'),
+		upgradeSpend: real('upgrade_spend').notNull().default(0),
+		reputation: real('reputation').notNull().default(50),
+		managedMinutes: integer('managed_minutes').notNull().default(0),
+		owed: real('owed').notNull().default(0),
+		nextSettleDay: integer('next_settle_day').notNull(),
+		lastWeekRevenue: real('last_week_revenue'),
+		lastWeekCosts: real('last_week_costs'),
+		lastWeekProfit: real('last_week_profit'),
+		lastWeekDay: integer('last_week_day')
+	},
+	(table) => [uniqueIndex('businesses_game_business').on(table.gameId, table.businessId)]
+);
+
+export type Business = typeof businesses.$inferSelect;
+
+/**
+ * Library characters you've hired at one of your businesses: their weekly
+ * wage, how good they are (0-100, rolled at hiring, drifting weekly), and a
+ * raise they've asked for (null = none open). One business per character.
+ */
+export const businessStaff = sqliteTable(
+	'business_staff',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		businessId: text('business_id').notNull(),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		wage: real('wage').notNull(),
+		performance: real('performance').notNull(),
+		sinceDay: integer('since_day').notNull(),
+		raiseAsked: real('raise_asked')
+	},
+	(table) => [uniqueIndex('business_staff_game_character').on(table.gameId, table.characterId)]
+);
+
+export type BusinessStaff = typeof businessStaff.$inferSelect;
 // (end business)
 
 // ── underworld ──

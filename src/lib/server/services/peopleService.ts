@@ -61,6 +61,7 @@ import {
 	type FavourKind
 } from '$lib/game/people';
 import type { ActionResult } from './gameService';
+import { STAFF_ENCOUNTER_CHANCE, staffLine, staffOnDuty } from './businessStaff';
 
 type Moment = { day: number; hour: number; minute: number };
 
@@ -222,6 +223,9 @@ class PeopleService {
 				.where(and(eq(coworkers.gameId, gameId), eq(coworkers.locationId, locationId), isNull(coworkers.leftDay)));
 			if (staff.length > 0 && Math.random() < COWORKER_CHANCE) return pick(staff).characterId;
 		}
+		// At a business you own: one of your staff on shift (business)
+		const onDuty = await staffOnDuty(gameId, locationId, at.hour);
+		if (onDuty.length > 0 && Math.random() < STAFF_ENCOUNTER_CHANCE) return pick(onDuty);
 		const regular = await this.regularAt(gameId, userId, locationId);
 		if (regular && inRegularHours(regular, at.hour) && Math.random() < REGULAR_CHANCE) return regular.characterId;
 		return null;
@@ -344,6 +348,10 @@ class PeopleService {
 				lines.push(`${char} used to work with ${userName} at ${place}, until ${userName} quit.`);
 			}
 		}
+
+		// Working for you at a business you own (business)
+		const boss = await staffLine(game.id, character.id, char, userName);
+		if (boss) lines.push(boss);
 
 		const regularRows = await db
 			.select()

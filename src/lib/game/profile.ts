@@ -13,6 +13,7 @@ import { jobFor } from './jobs';
 import { SKILLS, skillLevels, levelWord } from './skills';
 import { getOutfit } from './wardrobe';
 import { getVehicle } from './transport';
+import { businessName, parseOwned } from './business';
 
 /** Lines about `userName` worth a character knowing, as of now. */
 export function profileLines(game: Game, userName: string): string[] {
@@ -58,6 +59,9 @@ export function profileLines(game: Game, userName: string): string[] {
 	// (end money)
 
 	// ── business ──
+	// Owning a place shows: people talk about who owns the bar
+	const owned = parseOwned(game.ownedBusinesses).map(businessName);
+	if (owned.length > 0) lines.push(`${userName} owns ${owned.length === 1 ? owned[0] : `${owned.slice(0, -1).join(', ')} and ${owned.at(-1)}`}.`);
 	// (end business)
 
 	// ── underworld ──

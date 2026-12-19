@@ -40,6 +40,8 @@
 	// (end money imports)
 
 	// ── business imports ──
+	import BusinessPanel from '$lib/components/game/BusinessPanel.svelte';
+	import BusinessCard from '$lib/components/game/BusinessCard.svelte';
 	// (end business imports)
 
 	// ── underworld imports ──
@@ -697,6 +699,7 @@
 						<!-- (end money) -->
 
 						<!-- ── business ── -->
+						<BusinessPanel {game} business={data.business} />
 						<!-- (end business) -->
 
 						<!-- ── underworld ── -->
@@ -868,6 +871,7 @@
 				<!-- (end money side) -->
 
 				<!-- ── business (side) ── -->
+				<BusinessCard business={data.business} gameId={game.id} />
 				<!-- (end business side) -->
 
 				<!-- ── underworld (side) ── -->

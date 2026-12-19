@@ -10,6 +10,7 @@ import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
 
 // ── business imports ──
+import { businessService } from '$lib/server/services/businessService';
 // (end business imports)
 
 // ── underworld imports ──
@@ -117,6 +118,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end money data)
 
 	// ── business data ──
+	// Businesses you own (with this week's projection) and, standing in one, its applicants
+	const business = await businessService.view(game, user.id);
 	// (end business data)
 
 	// ── underworld data ──
@@ -162,6 +165,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end money return)
 
 		// ── business return ──
+		business,
 		// (end business return)
 
 		// ── underworld return ──

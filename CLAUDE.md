@@ -642,6 +642,62 @@ here (the lottery kiosk anywhere public; at the casino, Play at the tables).
     (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
     (`{ bet }`), `…/blackjack/hit|stand|double`.
 
+### Owning a business (`business.ts`, `businessService.ts`, `businessStaff.ts`, `BusinessPanel.svelte`)
+
+The late-game money engine. Four places can be bought outright (`BUSINESSES`,
+keyed by their location id): Corner Café $85k, Noodle Lantern $110k, The Low
+Light $160k, The Brass Monkey $400k. Each has weekly revenue, a goods rate,
+overheads, `staffNeeded`, a base wage, the owner's skill (cooking or
+charisma) and how the day's news moves it. Tables `businesses` (one row per
+owned place; sold = gone) and `business_staff`; `games.ownedBusinesses`
+(JSON ids, kept in step) lets the pure profile say "owns The Low Light".
+
+- **Buying and selling** at Keystone Realty or the place itself, while open,
+  `BUY_BUSINESS_HOURS` (clock-moving, encounter cleared like signing a lease).
+  No cap on how many. Selling settles what's due first, then pays `saleValue`
+  (`SALE_SHARE` of the price scaled by reputation, `UPGRADE_RESALE` of the
+  upgrades, less what it owes); the staff are let go.
+- **The week** (`weekResult`, pure, shared by the settlement and the panel's
+  projection): customers (price level × reputation × upgrades) × staffing
+  (`STAFF_FLOOR` with nobody, 1 when fully staffed) × events at the place that
+  week (`eventFactor`, crowd-hours from `CITY_EVENTS`) × the daily news
+  (`newsFactor`); takings add price, staff performance, your skill level and
+  the manage boost. Costs: goods, overheads, wages (a part week is prorated).
+- **Settled each Monday** by the `business` catch-up (`nextSettleDay` per row,
+  claimed compare-and-set): profit pays the business's debts first, then into
+  your money; a loss you can't cover becomes `owed` and every unpaid staff
+  member walks out. A feed line per week; last week's figures stay on the row.
+  Reputation moves by price level (cheap builds it, premium costs it unless
+  renovated), staff performance, understaffing and your managing.
+- **Levers at the place** (no time): price level (`PRICE_LEVELS`), upgrades
+  (`UPGRADES`, once each, a share of the price), staff. **Manage a shift**
+  (2/4/6 h, must stay open through it): `spendTime`, `MANAGE_XP_PER_HOUR` of
+  the business's skill, adds `managedMinutes` toward this week's boost (up to
+  `MANAGE_BOOST_MAX`), rolls the encounter as `'managed:<id>'`.
+- **Staff** are library characters: `APPLICANTS_PER_WEEK` answer the notice
+  each week (`applicantsFor`, seeded per life/business/week, each with a
+  performance and asking wage), not anyone already working for you. Hire and
+  let go take no time. Weekly: performance drifts `STAFF_DRIFT`; below
+  `STAFF_QUIT_PERFORMANCE` they may quit; `RAISE_ASK_CHANCE` they ask for a
+  raise (feed line; answer in the panel or the side card from anywhere; yes =
+  wage up and happier, no or unanswered by the next Monday = less happy, maybe
+  gone).
+- **Staff in the world:** `peopleService.tiedHere` checks `staffOnDuty` (your
+  place, open) before the regular, at `STAFF_ENCOUNTER_CHANCE`; `scenarioLines`
+  adds `staffLine` ("X works for Y at Z, which Y owns"), so encounters and
+  texts both know. `businessStaff.ts` holds these so peopleService doesn't
+  import businessService.
+- **UI:** `BusinessPanel` in Do here (listings at the realty; Buy at a place
+  for sale; at yours: the week's projection, Manage, Prices, upgrades, staff,
+  applicants, Sell) and `BusinessCard` (Your businesses: last week's P/L, the
+  projection, staff, reputation, debts, raise requests) in the side column.
+- `POST /api/games/[gameId]/business/buy|sell` (`{ businessId }`), `/price`
+  (`{ businessId, level }`), `/upgrade` (`{ businessId, upgradeId }`), `/hire`
+  (`{ businessId, characterId }`), `/fire` (`{ staffId }`), `/raise`
+  (`{ staffId, give }`), `/manage` (`{ businessId, hours }`).
+- **Known gap:** a business deep in debt is never repossessed; it just keeps
+  owing until profits or a sale clear it.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no
