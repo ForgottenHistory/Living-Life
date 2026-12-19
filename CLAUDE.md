@@ -24,6 +24,20 @@ the **World panel** and **scene actions** in it (from Tenants), and
 **swapping numbers** in encounters, a **Phone** view in the left sidebar,
 **texting** them, and **photos in texts** (a Cupid-style decision engine).
 
+**The life-sim layer** (December 2026, built in parallel and merged): the
+**housing ladder** up to a penthouse with weekly rent and eviction,
+**careers** with ranks, performance and promotions, **side hustles**,
+**skills** and training (gym, night classes, cooking at home), **people from
+your routine** (coworkers, regulars, relationship levels, favours), **city
+life** (weekly events, daily news, transport, wardrobe, weekly recap),
+**stocks, a casino and a lottery**, **owning a business**, **the darker
+side** (the fixer, heat and arrests, a heist, reputation, a rival), the
+**Spark** dating app and **Lens** social feed, and **life goals**, seasons, a
+roommate and house parties. Each has its section below. New places without
+art yet: `realty`, the four homes above the studio, `market`, `college`,
+`wheels`, `boutique`, `casino`, `station`. **Existing databases need
+`npm run db:push`** for the new columns and tables (all defaulted).
+
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only (Vite doesn't type-check, the app
 runs). Compare against this count; anything above it is a regression.
@@ -309,8 +323,7 @@ work means walking the city.
   at midnight and rolls the clock to the next day). Allowing past-midnight
   shifts would mean deciding which day a 01:00 hour belongs to. Each shift must
   also fit inside its location's opening hours.
-- **Missed shifts have no consequence** yet — deliberately, until the basics
-  feel right.
+- **Missed shifts** now cost performance and can get you fired (see Careers).
 
 ### Needs (`src/lib/game/needs.ts`, `meals.ts`)
 

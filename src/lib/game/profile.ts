@@ -32,25 +32,14 @@ export function profileLines(game: Game, userName: string): string[] {
 	const notable = SKILLS.filter((s) => levels[s.id] >= 3).map((s) => `${levelWord(levels[s.id])} at ${s.label.toLowerCase()}`);
 	if (notable.length > 0) lines.push(`${userName} is ${notable.join(', ')}.`);
 
-	// ── careers ──
 	// How it's going at work shows (a title earned, or a job hanging by a thread)
 	if (job && job.rank > 0) lines.push(`${userName} has worked their way up to ${job.title.toLowerCase()} and is ${careerStanding(game.jobPerformance)} at work.`);
 	else if (job && (game.jobPerformance < 50 || game.jobPerformance >= 70)) lines.push(`${userName} is ${careerStanding(game.jobPerformance)} at work.`);
-	// (end careers)
 
-	// ── skills ──
-	// (end skills)
-
-	// ── people ──
-	// (end people)
-
-	// ── city life ──
 	lines.push(`${userName} is dressed in ${getOutfit(game.outfitId).looks}.`);
 	const vehicle = getVehicle(game.vehicleId);
 	if (vehicle) lines.push(`${userName} gets around by ${vehicle.name.toLowerCase()}.`);
-	// (end city life)
 
-	// ── money ──
 	// A reputation at the casino, once the tally is big enough to be talked about
 	const CASINO_REPUTATION = 2000;
 	if (game.casinoNet >= CASINO_REPUTATION) {
@@ -58,15 +47,11 @@ export function profileLines(game: Game, userName: string): string[] {
 	} else if (game.casinoNet <= -CASINO_REPUTATION) {
 		lines.push(`${userName} has been losing a lot of money at the Gilded Ace casino lately.`);
 	}
-	// (end money)
 
-	// ── business ──
 	// Owning a place shows: people talk about who owns the bar
 	const owned = parseOwned(game.ownedBusinesses).map(businessName);
 	if (owned.length > 0) lines.push(`${userName} owns ${owned.length === 1 ? owned[0] : `${owned.slice(0, -1).join(', ')} and ${owned.at(-1)}`}.`);
-	// (end business)
 
-	// ── underworld ──
 	// Reputation: what respectable people think, and what the other kind know
 	const standing = standingTier(game).id;
 	if (standing === 'scorned') lines.push(`People around town look down on ${userName}.`);
@@ -79,20 +64,13 @@ export function profileLines(game: Game, userName: string): string[] {
 	else if (notoriety === 'notorious' || notoriety === 'legend') lines.push(`People talk about ${userName} in whispers: they say ${userName} is mixed up in serious crime.`);
 	if (game.criminalRecord > 0) lines.push(`${userName} has a criminal record${game.criminalRecord > 1 ? ` (${game.criminalRecord} arrests)` : ''}.`);
 	if (game.heat >= HEAT_WATCHED) lines.push(`The police have been asking questions about ${userName} lately.`);
-	// (end underworld)
 
-	// ── apps ──
 	// A following on Lens, once it's big enough to be noticed
 	const lens = influencerTier(game.followers);
 	if (lens) lines.push(`${userName} has ${game.followers.toLocaleString('en-US')} followers on ${SOCIAL_APP_NAME}, a ${lens.label.toLowerCase()} around the city.`);
-	// (end apps)
 
-	// ── goals ──
 	// Living with someone shows (homeLife.ts)
 	if (game.roommateCharacterId !== null && game.homeId) lines.push(`${userName} shares their flat with a roommate.`);
-	// (end goals)
-
-
 
 	return lines;
 }

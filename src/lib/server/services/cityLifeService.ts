@@ -301,7 +301,10 @@ registerCatchUp('news', async (game) => {
 			day < game.day || game.hour >= NEWS_HOUR
 				? { day, hour: NEWS_HOUR, minute: 0 }
 				: { day, hour: game.hour, minute: game.minute };
-		await lifeService.log(game, 'news', `${headlineText(game.id, day, game.cityName)}${note}`, headline.effect ? 'bad' : 'neutral', at);
+		// Only days that change something go in the feed (Today's paper shows every headline)
+		if (headline.effect) {
+			await lifeService.log(game, 'news', `${headlineText(game.id, day, game.cityName)}${note}`, 'bad', at);
+		}
 	}
 	return { newsLoggedDay: game.day };
 });

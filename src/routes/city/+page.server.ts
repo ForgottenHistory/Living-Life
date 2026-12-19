@@ -9,24 +9,15 @@ import { contactService } from '$lib/server/services/contactService';
 import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
 
-// ── business imports ──
 import { businessService } from '$lib/server/services/businessService';
-// (end business imports)
 
-// ── underworld imports ──
 import { underworldService } from '$lib/server/services/underworldService';
-// (end underworld imports)
 
-// ── apps imports ──
 import { datingService } from '$lib/server/services/datingService';
 import { socialService } from '$lib/server/services/socialService';
-// (end apps imports)
 
-// ── goals imports ──
 import { goalsService } from '$lib/server/services/goalsService';
 import { homeLifeService } from '$lib/server/services/homeLifeService';
-// (end goals imports)
-
 
 import { trainingService } from '$lib/server/services/trainingService';
 
@@ -94,57 +85,37 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// The life's feed: rent, moves, level-ups and whatever else happened
 	const lately = await lifeService.recent(game.id);
 
-	// ── careers data ──
-	// (end careers data)
-
-	// ── skills data ──
 	// Night classes you're in or have taken
 	const enrollments = await trainingService.enrollments(game.id);
-	// (end skills data)
 
-	// ── people data ──
 	// Coworkers, this place's regular, and favours people have asked (peopleService)
 	const { peopleService } = await import('$lib/server/services/peopleService');
 	const peopleView = await peopleService.cityView(game, user.id, (characterId) => encounterService.isStranger(game, user.id, characterId));
 	const favours = await peopleService.openFavours(game);
-	// (end people data)
 
-	// ── city life data ──
 	// Today's paper and the last few "your week" recaps
 	const headline = headlineText(game.id, game.day, game.cityName);
 	const recaps = (await cityLifeService.recaps(game.id)).map(({ week, text }) => ({ week, text }));
-	// (end city life data)
 
-	// ── money data ──
 	// Shares priced now, and lottery tickets waiting on a draw
 	const { marketService } = await import('$lib/server/services/marketService');
 	const portfolio = await marketService.portfolio(game);
 	const lottery = await marketService.tickets(game.id);
-	// (end money data)
 
-	// ── business data ──
 	// Businesses you own (with this week's projection) and, standing in one, its applicants
 	const business = await businessService.view(game, user.id);
-	// (end business data)
 
-	// ── underworld data ──
 	// The fixer's work, heat, reputation, your rival and the heist
 	const underworld = await underworldService.view(game, user.id);
-	// (end underworld data)
 
-	// ── apps data ──
 	const phoneApps = {
 		matches: (await datingService.matches(game.id)).length,
 		postsToday: await socialService.postsToday(game.id, game.day)
 	};
-	// (end apps data)
 
-	// ── goals data ──
 	// Your life goal's milestones, and home life (roommate, parties)
 	const goals = await goalsService.view(game);
 	const homeLife = await homeLifeService.view(game);
-	// (end goals data)
-
 
 	return {
 		user,
@@ -156,44 +127,25 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		meetups,
 		lately,
 
-		// ── careers return ──
-		// (end careers return)
-
-		// ── skills return ──
 		enrollments,
-		// (end skills return)
 
-		// ── people return ──
 		peopleView,
 		favours,
-		// (end people return)
 
-		// ── city life return ──
 		headline,
 		recaps,
-		// (end city life return)
 
-		// ── money return ──
 		portfolio,
 		lottery,
-		// (end money return)
 
-		// ── business return ──
 		business,
-		// (end business return)
 
-		// ── underworld return ──
 		underworld,
-		// (end underworld return)
 
-		// ── apps return ──
 		phoneApps,
-		// (end apps return)
 
-		// ── goals return ──
 		goals,
 		homeLife,
-		// (end goals return)
 
 	};
 };

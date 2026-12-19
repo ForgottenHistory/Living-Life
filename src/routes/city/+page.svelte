@@ -11,53 +11,35 @@
 	import LifeFeed from '$lib/components/game/LifeFeed.svelte';
 	import { setCityActions } from '$lib/components/game/cityContext';
 	import { getHome, sleepPlaceId } from '$lib/game/homes';
+	import { roommateShare } from '$lib/game/homeLife';
 
-	// ── careers imports ──
 	import CareerPanel from '$lib/components/game/CareerPanel.svelte';
 	import { jobFor } from '$lib/game/jobs';
-	// (end careers imports)
 
-	// ── skills imports ──
 	import TrainingPanel from '$lib/components/game/TrainingPanel.svelte';
 	import SkillsPanel from '$lib/components/game/SkillsPanel.svelte';
-	// (end skills imports)
 
-	// ── people imports ──
 	import PeoplePanel from '$lib/components/game/PeoplePanel.svelte';
 	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
-	// (end people imports)
 
-	// ── city life imports ──
 	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
 	import WhatsOnPanel from '$lib/components/game/WhatsOnPanel.svelte';
 	import { travelMinutes } from '$lib/game/transport';
 	import { addMinutes } from '$lib/game/clock';
-	// (end city life imports)
 
-	// ── money imports ──
 	import MoneyPanel from '$lib/components/game/MoneyPanel.svelte';
 	import PortfolioCard from '$lib/components/game/PortfolioCard.svelte';
-	// (end money imports)
 
-	// ── business imports ──
 	import BusinessPanel from '$lib/components/game/BusinessPanel.svelte';
 	import BusinessCard from '$lib/components/game/BusinessCard.svelte';
-	// (end business imports)
 
-	// ── underworld imports ──
 	import UnderworldPanel from '$lib/components/game/UnderworldPanel.svelte';
 	import UnderworldCard from '$lib/components/game/UnderworldCard.svelte';
-	// (end underworld imports)
 
-	// ── apps imports ──
 	import PhoneAppsCard from '$lib/components/game/PhoneAppsCard.svelte';
-	// (end apps imports)
 
-	// ── goals imports ──
 	import GoalsPanel from '$lib/components/game/GoalsPanel.svelte';
 	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
-	// (end goals imports)
-
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import {
@@ -519,7 +501,7 @@
 						</p>
 						{#if myHome}
 							<p class="text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
-								Rent {formatMoney(myHome.weeklyRent)} {game.rentDueDay === game.day ? 'today' : weekdayLabel(game.rentDueDay)}
+								Rent {formatMoney(myHome.weeklyRent - (game.roommateCharacterId ? roommateShare(myHome.weeklyRent) : 0))} {game.rentDueDay === game.day ? 'today' : weekdayLabel(game.rentDueDay)}
 							</p>
 						{/if}
 					</div>
@@ -684,41 +666,19 @@
 
 						<HousingPanel {game} />
 
-						<!-- ── careers ── -->
 						<CareerPanel {game} />
-						<!-- (end careers) -->
 
-						<!-- ── skills ── -->
 						<TrainingPanel {game} enrollments={data.enrollments} />
-						<!-- (end skills) -->
 
-						<!-- ── people ── -->
-						<!-- (end people) -->
-
-						<!-- ── city life ── -->
 						<CityLifePanel {game} />
-						<!-- (end city life) -->
 
-						<!-- ── money ── -->
 						<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
-						<!-- (end money) -->
 
-						<!-- ── business ── -->
 						<BusinessPanel {game} business={data.business} />
-						<!-- (end business) -->
 
-						<!-- ── underworld ── -->
 						<UnderworldPanel {game} view={data.underworld} />
-						<!-- (end underworld) -->
 
-						<!-- ── apps ── -->
-						<!-- (end apps) -->
-
-						<!-- ── goals ── -->
 						<HomeLifePanel {game} homeLife={data.homeLife} />
-						<!-- (end goals) -->
-
-
 
 						{#if sleepHere}
 							<div
@@ -857,43 +817,22 @@
 				<!-- What's happened in your life lately: rent, moves, level-ups, … -->
 				<LifeFeed events={data.lately} day={game.day} />
 
-				<!-- ── careers (side) ── -->
-				<!-- (end careers side) -->
-
-				<!-- ── skills (side) ── -->
 				<SkillsPanel skills={game.skills} day={game.day} hour={game.hour} enrollments={data.enrollments} />
-				<!-- (end skills side) -->
 
-				<!-- ── people (side) ── -->
 				<FavoursPanel {game} favours={data.favours} />
 				<PeoplePanel view={data.peopleView} />
-				<!-- (end people side) -->
 
-				<!-- ── city life (side) ── -->
 				<WhatsOnPanel {game} headline={data.headline} recaps={data.recaps} />
-				<!-- (end city life side) -->
 
-				<!-- ── money (side) ── -->
 				<PortfolioCard portfolio={data.portfolio} tickets={data.lottery} day={game.day} />
-				<!-- (end money side) -->
 
-				<!-- ── business (side) ── -->
 				<BusinessCard business={data.business} gameId={game.id} />
-				<!-- (end business side) -->
 
-				<!-- ── underworld (side) ── -->
 				<UnderworldCard {game} view={data.underworld} />
-				<!-- (end underworld side) -->
 
-				<!-- ── apps (side) ── -->
 				<PhoneAppsCard followers={game.followers} matches={data.phoneApps.matches} postsToday={data.phoneApps.postsToday} />
-				<!-- (end apps side) -->
 
-				<!-- ── goals (side) ── -->
 				<GoalsPanel {game} goals={data.goals} />
-				<!-- (end goals side) -->
-
-
 
 				<!-- Meetups planned by text (the thread's Plan a meetup), soonest first -->
 				{#if data.meetups.length > 0}

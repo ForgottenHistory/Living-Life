@@ -376,7 +376,6 @@ export const games = sqliteTable('games', {
 	// Skill experience by skill id ($lib/game/skills.ts), JSON: {"fitness": 140}.
 	skills: text('skills').notNull().default('{}'),
 
-	// ── careers ──
 	// Rung on the career's ladder ($lib/game/jobs.ts CAREERS), 0 = entry rank.
 	jobRank: integer('job_rank').notNull().default(0),
 	// How work rates you, 0-100: shifts worked on time raise it, missed shifts lower it.
@@ -389,9 +388,7 @@ export const games = sqliteTable('games', {
 	// both as absMinutes() (minutes since day 1, 00:00). Null = not yet.
 	jobSince: integer('job_since'),
 	careerCheckedTo: integer('career_checked_to'),
-	// (end careers)
 
-	// ── skills ──
 	// Training ($lib/game/training.ts): the gym membership runs while day < this.
 	gymMemberUntilDay: integer('gym_member_until_day'),
 	// Meals' worth of groceries in the cupboard, for cooking at home.
@@ -399,12 +396,7 @@ export const games = sqliteTable('games', {
 	// Creativity: minutes of practice toward the next finished piece, and finished pieces to sell.
 	artProgress: integer('art_progress').notNull().default(0),
 	artPieces: integer('art_pieces').notNull().default(0),
-	// (end skills)
 
-	// ── people ──
-	// (end people)
-
-	// ── city life ──
 	// City life ($lib/game/transport.ts, wardrobe.ts, news.ts, events.ts):
 	// the vehicle you own (null = on foot/transit), the day its next running
 	// cost falls due, the outfit you wear and the ones you own (JSON ids),
@@ -417,21 +409,15 @@ export const games = sqliteTable('games', {
 	newsLoggedDay: integer('news_logged_day').notNull().default(0),
 	recapWeek: integer('recap_week').notNull().default(1),
 	eventDone: text('event_done'),
-	// (end city life)
 
-	// ── money ──
 	// The casino's tally this life (net won, negative = lost), for the profile.
 	casinoNet: real('casino_net').notNull().default(0),
-	// (end money)
 
-	// ── business ──
 	// Businesses you own ($lib/game/business.ts), as a JSON list of their
 	// location ids, kept in step with the businesses table so the profile
 	// (pure, reads only the game row) can say "owns The Low Light".
 	ownedBusinesses: text('owned_businesses').notNull().default('[]'),
-	// (end business)
 
-	// ── underworld ──
 	// The darker side ($lib/game/underworld.ts): police heat 0-100 (decays
 	// daily; heatDay is the day the decay has been applied up to), arrests on
 	// record, shady jobs done, and reputation bumps on top of what's derived
@@ -444,18 +430,14 @@ export const games = sqliteTable('games', {
 	standing: real('standing').notNull().default(0),
 	notoriety: real('notoriety').notNull().default(0),
 	repTiers: text('rep_tiers').notNull().default(''),
-	// (end underworld)
 
-	// ── apps ──
 	// Lens (the social app, socialService): your followers, how far the feed's
 	// catch-up has run (absMinutes; 0 = not yet, starts from now) and the last
 	// week influencer income was paid for.
 	followers: integer('followers').notNull().default(0),
 	feedCheckedTo: integer('feed_checked_to').notNull().default(0),
 	influencerPaidWeek: integer('influencer_paid_week').notNull().default(0),
-	// (end apps)
 
-	// ── goals ──
 	// Life goals ($lib/game/goals.ts, homeLife.ts): the aspiration you chose
 	// (null = none), the week the next life chapter is written from, the day
 	// you last became jobless (Free Spirit; null while employed), and your
@@ -465,8 +447,6 @@ export const games = sqliteTable('games', {
 	freeSinceDay: integer('free_since_day'),
 	roommateCharacterId: integer('roommate_character_id').references((): AnySQLiteColumn => characters.id, { onDelete: 'set null' }),
 	roommateSinceDay: integer('roommate_since_day'),
-	// (end goals)
-
 
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
@@ -538,7 +518,6 @@ export const lifeEvents = sqliteTable('life_events', {
 
 export type LifeEvent = typeof lifeEvents.$inferSelect;
 
-// ── careers ──
 /**
  * Shifts you worked (careers): what the missed-shift catch-up checks against,
  * one row per shift worked, keyed by the day the shift was on.
@@ -563,9 +542,7 @@ export const workedShifts = sqliteTable('worked_shifts', {
 });
 
 export type WorkedShift = typeof workedShifts.$inferSelect;
-// (end careers)
 
-// ── skills ──
 /**
  * Night classes at the college ($lib/game/courses.ts): one row per course you
  * enrolled in. Sessions are the next `sessionsTotal` meetings from enrolling;
@@ -592,9 +569,7 @@ export const courseEnrollments = sqliteTable('course_enrollments', {
 });
 
 export type CourseEnrollment = typeof courseEnrollments.$inferSelect;
-// (end skills)
 
-// ── people ──
 // Your coworkers at a job (peopleService.hire): library characters on the
 // same staff, per life. Quitting keeps them as former coworkers (`leftDay`
 // set); taking the same job again brings them back.
@@ -696,9 +671,7 @@ export const favours = sqliteTable('favours', {
 });
 
 export type Favour = typeof favours.$inferSelect;
-// (end people)
 
-// ── city life ──
 /**
  * "Your week": a short paragraph per finished week of a life, written in the
  * background by the Content LLM from the feed and memories (cityLifeService).
@@ -716,9 +689,7 @@ export const weeklyRecaps = sqliteTable('weekly_recaps', {
 });
 
 export type WeeklyRecap = typeof weeklyRecaps.$inferSelect;
-// (end city life)
 
-// ── money ──
 /**
  * Shares you own in this life ($lib/game/stocks.ts), one row per ticker; sold
  * out = row gone. `newsUpTo` is the hour index the market-news catch-up has
@@ -781,9 +752,7 @@ export const blackjackHands = sqliteTable('blackjack_hands', {
 });
 
 export type BlackjackHand = typeof blackjackHands.$inferSelect;
-// (end money)
 
-// ── business ──
 /**
  * A business you own in this life ($lib/game/business.ts BUSINESSES, keyed by
  * its location id): the levers you set (price level, upgrades bought), its
@@ -845,9 +814,7 @@ export const businessStaff = sqliteTable(
 );
 
 export type BusinessStaff = typeof businessStaff.$inferSelect;
-// (end business)
 
-// ── underworld ──
 /**
  * The heist ($lib/game/underworld.ts), one per life once the fixer pitches
  * it: how often you've cased the casino, the gear tier bought, the crew
@@ -896,9 +863,7 @@ export const rivals = sqliteTable('rivals', {
 });
 
 export type Rival = typeof rivals.$inferSelect;
-// (end underworld)
 
-// ── apps ──
 // Spark (the dating app, datingService): one row per profile you've swiped in
 // a life. A like that matched made them a contact (contacts.locationId
 // APP_LOCATION_ID).
@@ -969,9 +934,7 @@ export const socialComments = sqliteTable('social_comments', {
 });
 
 export type SocialComment = typeof socialComments.$inferSelect;
-// (end apps)
 
-// ── goals ──
 // Milestones reached in this life (goals.ts keys, "<aspiration>:<id>"), and
 // facts the checks need that aren't kept anywhere else ("stayed:<characterId>":
 // someone stayed the night). One row per key per life.
@@ -1038,9 +1001,6 @@ export const houseParties = sqliteTable('house_parties', {
 });
 
 export type HouseParty = typeof houseParties.$inferSelect;
-// (end goals)
-
-
 
 export const contacts = sqliteTable(
 	'contacts',

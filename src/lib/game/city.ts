@@ -261,10 +261,6 @@ export const LOCATIONS: readonly Location[] = [
 		}
 	},
 
-	// ── careers ──
-	// (end careers)
-
-	// ── skills ──
 	{
 		id: 'market',
 		name: 'FreshWay Supermarket',
@@ -295,12 +291,7 @@ export const LOCATIONS: readonly Location[] = [
 			night: 'Closed. The car park empty, the buildings dark but for a security light over the doors.'
 		}
 	},
-	// (end skills)
 
-	// ── people ──
-	// (end people)
-
-	// ── city life ──
 	{
 		id: 'wheels',
 		name: 'Wheels & Deals',
@@ -331,9 +322,7 @@ export const LOCATIONS: readonly Location[] = [
 			night: 'Closed. The street empty, only the window display glowing.'
 		}
 	},
-	// (end city life)
 
-	// ── money ──
 	{
 		id: 'casino',
 		name: 'The Gilded Ace',
@@ -349,12 +338,7 @@ export const LOCATIONS: readonly Location[] = [
 			night: 'In full swing: crowds three deep round the roulette wheel, whoops from a lucky streak at the slots, high rollers hunched over the blackjack tables, cocktails everywhere.'
 		}
 	},
-	// (end money)
 
-	// ── business ──
-	// (end business)
-
-	// ── underworld ──
 	{
 		id: 'station',
 		name: 'Central Precinct',
@@ -370,13 +354,7 @@ export const LOCATIONS: readonly Location[] = [
 			night: 'The loud hours: drunks sleeping it off in the cells, a sergeant filling in paperwork, the radio crackling with calls from the club district.'
 		}
 	},
-	// (end underworld)
 
-	// ── apps ──
-	// (end apps)
-
-	// ── goals ──
-	// (end goals)
 ];
 
 /**

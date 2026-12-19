@@ -5,41 +5,22 @@
  */
 import './lifeService';
 
-// ── careers ──
 import './careerService';
-// (end careers)
 
-// ── skills ──
 import './trainingService';
-// (end skills)
 
-// ── people ──
 import './peopleService';
-// (end people)
 
-// ── city life ──
 import './cityLifeService';
-// (end city life)
 
-// ── money ──
 import './marketService';
-// (end money)
 
-// ── business ──
 import './businessService';
-// (end business)
 
-// ── underworld ──
 import './underworldService';
-// (end underworld)
 
-// ── apps ──
 import './socialService';
-// (end apps)
 
-// ── goals ──
 import './goalsService';
 import './homeLifeService';
-// (end goals)
-
 
