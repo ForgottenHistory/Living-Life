@@ -7,6 +7,10 @@
 	import TravelModal from '$lib/components/game/TravelModal.svelte';
 	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
+	import HousingPanel from '$lib/components/game/HousingPanel.svelte';
+	import LifeFeed from '$lib/components/game/LifeFeed.svelte';
+	import { setCityActions } from '$lib/components/game/cityContext';
+	import { getHome, sleepPlaceId } from '$lib/game/homes';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import {
 		addHours,
@@ -21,9 +25,8 @@
 		phaseAt
 	} from '$lib/game/clock';
 	import {
-		LOCATIONS,
-		HOME_LOCATION_ID,
 		TRAVEL_HOURS,
+		destinations,
 		getLocation,
 		isOpenAt,
 		placeAt,
@@ -53,7 +56,8 @@
 	let invitedTo = $derived(
 		data.meetups.map((plan) => getLocation(plan.meetup.locationId)).filter((l) => l.ownerCharacterId !== undefined)
 	);
-	let elsewhere = $derived([...LOCATIONS, ...invitedTo].filter((l) => l.id !== here.id));
+	// Homes you don't live in are listings, not places to go
+	let elsewhere = $derived(destinations(here.id, game.homeId, invitedTo));
 
 	let encounter = $derived(data.encounter);
 	// No name until you've engaged them once in this life (anonymous strangers)
@@ -95,7 +99,10 @@
 	);
 	let upcomingShift = $derived(myJob ? nextShift(myJob, game.day, game.hour) : null);
 
-	let atHome = $derived(here.id === HOME_LOCATION_ID);
+	let myHome = $derived(getHome(game.homeId));
+	let atHome = $derived(!!myHome && here.id === myHome.id);
+	// Where you sleep: home, or the park bench once you've been evicted
+	let sleepHere = $derived(here.id === sleepPlaceId(game.homeId));
 
 	let mealsHere = $derived(mealsAt(here.id));
 	let hunger = $derived(hungerLevel(game.hunger));
@@ -227,8 +234,17 @@
 	// Any action that moves the clock can end with you passing out from exhaustion.
 	function passedOutNotice(result: { passedOut?: number | null } | null): string | null {
 		if (!result?.passedOut) return null;
-		return `You passed out from exhaustion and woke up at home ${durationLabel(result.passedOut)} later.`;
+		return `You passed out from exhaustion and woke up ${getHome(game.homeId) ? 'at home' : 'on a park bench'} ${durationLabel(result.passedOut)} later.`;
 	}
+
+	// Panels in Do here (HousingPanel, …) run their actions through these
+	setCityActions({
+		act,
+		passTime,
+		busy: () => busy,
+		setNotice: (text) => (notice = text),
+		passedOutNotice
+	});
 
 	async function travel(locationId: string) {
 		const place = getLocation(locationId).name;
@@ -444,6 +460,17 @@
 						{/if}
 					</div>
 					<div>
+						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Home</p>
+						<p class="text-xl font-semibold {myHome ? 'text-[var(--text-primary)]' : 'text-[var(--error)]'}">
+							{myHome?.name ?? 'Homeless'}
+						</p>
+						{#if myHome}
+							<p class="text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
+								Rent {formatMoney(myHome.weeklyRent)} {game.rentDueDay === game.day ? 'today' : weekdayLabel(game.rentDueDay)}
+							</p>
+						{/if}
+					</div>
+					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Money</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
 							{formatMoney(game.money)}
@@ -602,13 +629,17 @@
 							</div>
 						{/if}
 
-						{#if atHome}
+						<HousingPanel {game} />
+
+						{#if sleepHere}
 							<div
 								class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
 							>
 								<div class="min-w-0">
-									<p class="font-semibold text-[var(--text-primary)]">Sleep</p>
-									<p class="text-xs text-[var(--text-muted)] mt-1">Until an hour you choose</p>
+									<p class="font-semibold text-[var(--text-primary)]">{myHome ? 'Sleep' : 'Sleep on a bench'}</p>
+									<p class="text-xs text-[var(--text-muted)] mt-1">
+										{myHome ? 'Until an hour you choose' : "Until an hour you choose. You won't rest well."}
+									</p>
 								</div>
 								<button
 									onclick={() => (sleepOpen = true)}
@@ -734,6 +765,9 @@
 				</section>
 
 				<div class="space-y-7">
+				<!-- What's happened in your life lately: rent, moves, level-ups, … -->
+				<LifeFeed events={data.lately} day={game.day} />
+
 				<!-- Meetups planned by text (the thread's Plan a meetup), soonest first -->
 				{#if data.meetups.length > 0}
 					<section>
@@ -831,6 +865,7 @@
 		day={game.day}
 		hour={game.hour}
 		locationId={here.id}
+		homeId={game.homeId}
 		title="Go somewhere"
 		invited={invitedTo}
 		onGo={travel}

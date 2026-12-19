@@ -366,6 +366,15 @@ export const games = sqliteTable('games', {
 	// Needs, 0 (fine) to 100 (the limit); rates live in $lib/game/needs.ts.
 	hunger: real('hunger').notNull().default(20),
 	fatigue: real('fatigue').notNull().default(10),
+	// Where you live: a home id from $lib/game/homes.ts; null = no home (evicted).
+	homeId: text('home_id').default('apartment'),
+	// Rent (homes.ts): the day the next week's rent is taken, what's unpaid,
+	// and how many weeks in a row were missed (EVICTION_AFTER gets you out).
+	rentDueDay: integer('rent_due_day').notNull().default(8),
+	rentOwed: real('rent_owed').notNull().default(0),
+	missedRent: integer('missed_rent').notNull().default(0),
+	// Skill experience by skill id ($lib/game/skills.ts), JSON: {"fitness": 140}.
+	skills: text('skills').notNull().default('{}'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -412,6 +421,30 @@ export type NewGame = typeof games.$inferInsert;
 // Numbers you've swapped with people, per life: who's in your phone. Written
 // when a character's reply in an encounter gives you their number or takes
 // yours (contactService). One per character per life.
+/**
+ * What happened in a life that's worth telling you: rent taken, a promotion,
+ * an event in the city. The city page's Lately feed. `lifeService.log()`.
+ */
+export const lifeEvents = sqliteTable('life_events', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	// What sort of thing: 'rent', 'home', 'skill', 'career', … (free text, for icons/filters)
+	kind: text('kind').notNull(),
+	text: text('text').notNull(),
+	// 'good' | 'bad' | 'neutral': how it's coloured
+	tone: text('tone').$type<'good' | 'bad' | 'neutral'>().notNull().default('neutral'),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type LifeEvent = typeof lifeEvents.$inferSelect;
+
 export const contacts = sqliteTable(
 	'contacts',
 	{

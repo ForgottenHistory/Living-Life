@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { profileBlock } from '$lib/game/profile';
 import { characters, conversations, games, messages, textSummaries, users } from '../db/schema';
 import type { Character, Contact, Conversation, Game, Message } from '../db/schema';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
@@ -365,6 +366,9 @@ class TextService {
 							(started ? ` That's now: ${character.name} is at ${place.name} waiting for ${userName} until ${until}.` : '')
 			);
 		}
+		// Your life as it shows: home, job, skills (profile.ts)
+		const profile = profileBlock(game, userName);
+		if (profile) lines.push(profile);
 		// What they remember of meeting you in person is in the thread itself,
 		// where it happened (see promptHistory)
 		return lines.join('\n');

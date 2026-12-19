@@ -21,7 +21,10 @@ import {
 	isKnownLocation,
 	isOpenAt
 } from '$lib/game/city';
+import { getHome, isHomeId, sleepPlaceId, sleepQualityOf } from '$lib/game/homes';
 import { GameActionError } from './gameActionError';
+import { lifeService } from './lifeService';
+import './catchUps';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
@@ -45,6 +48,9 @@ export function assertCanTravel(game: Game, locationId: string, invited = false)
 	}
 	const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
 	const destination = getLocation(locationId);
+	if (isHomeId(locationId) && locationId !== game.homeId) {
+		throw new GameActionError("You don't live there", 409);
+	}
 	if (destination.ownerCharacterId !== undefined && !invited) {
 		throw new GameActionError(`You haven't been invited to ${destination.name}`, 409);
 	}
@@ -212,7 +218,7 @@ class GameService {
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
 		this.maybeTextFirst(updated, userId, spent.passedOut);
-		return { game: updated, passedOut: spent.passedOut };
+		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
 	/** Let time pass where you are. */
@@ -236,7 +242,7 @@ class GameService {
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
 		this.maybeTextFirst(updated, userId, spent.passedOut);
-		return { game: updated, passedOut: spent.passedOut };
+		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
 	/**
@@ -288,7 +294,7 @@ class GameService {
 		memoryService.summariseEnded(gameId, userId);
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
-		return { game: updated, passedOut: spent.passedOut };
+		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
 	/**
@@ -331,7 +337,7 @@ class GameService {
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
 		this.maybeTextFirst(updated, userId, spent.passedOut);
-		return { game: updated, passedOut: spent.passedOut };
+		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
 	/** Sleep until the next `wakeHour` (0-23). Only at home. */
@@ -343,8 +349,12 @@ class GameService {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
-		if (game.locationId !== HOME_LOCATION_ID) {
-			throw new GameActionError('You can only sleep in your apartment', 400);
+		// At home, or on the park bench if you've been evicted
+		if (game.locationId !== sleepPlaceId(game.homeId)) {
+			throw new GameActionError(
+				getHome(game.homeId) ? 'You can only sleep at home' : "You've no home: the park bench is where you sleep now",
+				400
+			);
 		}
 
 		if (!Number.isInteger(wakeHour) || wakeHour < 0 || wakeHour > 23) {
@@ -356,7 +366,7 @@ class GameService {
 		const [updated] = await db
 			.update(games)
 			.set({
-				...spendTime(game, minutes, 'asleep').set,
+				...spendTime(game, minutes, 'asleep', sleepQualityOf(game.homeId)).set,
 				...NO_ENCOUNTER,
 				updatedAt: new Date()
 			})
@@ -366,7 +376,7 @@ class GameService {
 		memoryService.summariseEnded(gameId, userId);
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
-		return { game: updated, minutes };
+		return { game: await lifeService.catchUp(updated, userId), minutes };
 	}
 
 	/**

@@ -51,7 +51,8 @@ export const LOCATION_KINDS = [
 	{ id: 'nightlife', label: 'Nightlife' },
 	{ id: 'outdoors', label: 'Outdoors' },
 	{ id: 'fitness', label: 'Fitness' },
-	{ id: 'work', label: 'Work' }
+	{ id: 'work', label: 'Work' },
+	{ id: 'services', label: 'Services' }
 ] as const;
 
 export type LocationKindId = (typeof LOCATION_KINDS)[number]['id'];
@@ -181,6 +182,82 @@ export const LOCATIONS: readonly Location[] = [
 			evening: 'Warm and busy: the lantern lit outside, every stool taken, bowls passed over the counter through clouds of steam.',
 			night: 'The late crowd: a few night owls and people on their way home from the bars, hunched over bowls, the cook leaning on the counter chatting.'
 		}
+	},
+	// The housing ladder (homes.ts): only the one you live in is on the map.
+	{
+		id: 'home-onebed',
+		name: 'One-Bedroom Flat',
+		description:
+			'A second-floor flat in a brick terrace: a bedroom with a door that shuts, a living room with a worn sofa, and a narrow kitchen with a proper stove.',
+		hours: null,
+		isPublic: false,
+		kind: 'home',
+		atPhase: {
+			morning: 'Sun through the kitchen window, the kettle ticking as it cools, the neighbours\' kids thumping down the stairs to school.',
+			afternoon: 'Quiet. A square of light crawls across the living-room floor; the street outside is half asleep.',
+			evening: 'The lamps on, something simmering on the stove, a radio playing low in the flat below.',
+			night: 'Dark and still. The fridge hums; a late bus sighs past outside.'
+		}
+	},
+	{
+		id: 'home-loft',
+		name: 'Riverside Loft',
+		description:
+			'A converted warehouse loft: exposed brick, steel beams, tall factory windows over the river, an open kitchen with an island, and a big corner sofa made for company.',
+		hours: null,
+		isPublic: false,
+		kind: 'home',
+		atPhase: {
+			morning: 'Pale light off the river fills the whole space; boats sound their horns somewhere downstream.',
+			afternoon: 'Bright and warm, sunlight striping the floorboards through the tall windows.',
+			evening: 'The river turns gold then dark; string lights along the beams, the city starting to glitter across the water.',
+			night: 'The windows full of reflected city lights, the river black below, the loft lit by one lamp.'
+		}
+	},
+	{
+		id: 'home-townhouse',
+		name: 'Townhouse',
+		description:
+			'A narrow three-storey townhouse on a tree-lined street: a living room with a fireplace, a study lined with shelves, a home gym in the basement, and a small garden out back.',
+		hours: null,
+		isPublic: false,
+		kind: 'home',
+		atPhase: {
+			morning: 'Birdsong from the garden, light through the tall front windows, the street outside clean and quiet.',
+			afternoon: 'Peaceful. Leaves moving outside the study window, the house warm and still.',
+			evening: 'A fire in the grate, the street lamps glowing through the trees, neighbours walking dogs past the railings.',
+			night: 'The house asleep around you, floorboards creaking as it cools, the street empty.'
+		}
+	},
+	{
+		id: 'home-penthouse',
+		name: 'Skyline Penthouse',
+		description:
+			'The top floor of the tallest tower in the city: floor-to-ceiling glass on every side, a sunken lounge, a marble kitchen, a private gym and study, and a rooftop terrace with a pool.',
+		hours: null,
+		isPublic: false,
+		kind: 'home',
+		atPhase: {
+			morning: 'Sunrise over the whole city, the glass glowing gold, the streets far below just starting to move.',
+			afternoon: 'Blue sky all round, the pool on the terrace glittering, the city spread out like a map.',
+			evening: 'The city lights coming on below as the sky turns violet; the terrace lit with lanterns.',
+			night: 'A sea of lights in every direction, the penthouse dim and quiet above it all.'
+		}
+	},
+	{
+		id: 'realty',
+		name: 'Keystone Realty',
+		description:
+			'A bright estate agent\'s office on the high street: listings in the window, glass desks, a coffee machine, and agents in sharp suits who smile a lot.',
+		hours: { open: 9, close: 18 },
+		isPublic: true,
+		kind: 'services',
+		atPhase: {
+			morning: 'Agents on the phone, a couple being shown floor plans, the coffee machine gurgling.',
+			afternoon: 'Busy: viewings coming and going, keys on hooks, someone signing a lease at the corner desk.',
+			evening: 'Closed. The listings in the window still lit, the desks empty behind the glass.',
+			night: 'Closed. The street dark, only the window display glowing.'
+		}
 	}
 ];
 
@@ -246,4 +323,21 @@ export function hoursLabel(location: Location): string {
 	if (!location.hours) return 'Always open';
 	const pad = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 	return `${pad(location.hours.open)}–${pad(location.hours.close)}`;
+}
+
+/**
+ * Homes on the housing ladder (homes.ts) are city locations too, but only the
+ * one you live in is a place you can go. The rest are listings at the estate
+ * agent.
+ */
+export function isOthersHome(location: Location, homeId: string | null | undefined): boolean {
+	return location.kind === 'home' && location.ownerCharacterId === undefined && location.id !== homeId;
+}
+
+/**
+ * Where you can travel to from `hereId`: the city's places minus homes that
+ * aren't yours, plus someone's own places you're invited to.
+ */
+export function destinations(hereId: string, homeId: string | null | undefined, invited: readonly Location[] = []): Location[] {
+	return [...LOCATIONS.filter((l) => !isOthersHome(l, homeId)), ...invited].filter((l) => l.id !== hereId);
 }

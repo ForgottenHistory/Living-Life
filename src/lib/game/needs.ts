@@ -13,7 +13,7 @@
  *   `PASS_OUT_AT` you pass out and wake up at home once it's cleared.
  */
 import { addMinutes } from './clock';
-import { HOME_LOCATION_ID } from './city';
+import { sleepPlaceId } from './homes';
 
 export interface Needs {
 	hunger: number;
@@ -64,14 +64,20 @@ export const PASS_OUT_AT = NEED_MAX;
 const clamp = (value: number) => Math.max(0, Math.min(NEED_MAX, value));
 
 /** Needs after `minutes` of an activity. Returns a new object. */
-export function advanceNeeds(needs: Needs, minutes: number, activity: Activity = 'awake'): Needs {
+export function advanceNeeds(
+	needs: Needs,
+	minutes: number,
+	activity: Activity = 'awake',
+	/** How well you sleep where you are (homes.ts' sleepQuality): scales fatigue relief. */
+	sleepQuality = 1
+): Needs {
 	const hunger =
 		activity === 'eating'
 			? needs.hunger - RELIEF.hunger * minutes
 			: needs.hunger + RISE.hunger * minutes * (activity === 'asleep' ? ASLEEP_HUNGER_FACTOR : 1);
 	const fatigue =
 		activity === 'asleep'
-			? needs.fatigue - RELIEF.fatigue * minutes
+			? needs.fatigue - RELIEF.fatigue * sleepQuality * minutes
 			: needs.fatigue + RISE.fatigue * minutes;
 	return { hunger: clamp(hunger), fatigue: clamp(fatigue) };
 }
@@ -131,7 +137,7 @@ export interface TimeSpent {
  * Every action that moves the clock goes through this, so needs move with it.
  *
  * If you end up exhausted (`PASS_OUT_AT`) while awake, you pass out: you wake
- * up at home once fatigue has cleared. It's judged at the end of the action, so
+ * up at home (the park bench without one) once fatigue has cleared. It's judged at the end of the action, so
  * a shift that exhausts you is still worked and paid. Callers then clear the
  * encounter instead of rolling one (`NO_ENCOUNTER`).
  */
@@ -145,9 +151,14 @@ export function spendTimeAwake(game: Needs & Clock, minutes: number) {
 	return { ...addMinutes(game.day, game.hour, game.minute, minutes), ...advanceNeeds(game, minutes, 'awake') };
 }
 
-export function spendTime(game: Needs & Clock, minutes: number, activity: Activity = 'awake'): TimeSpent {
+export function spendTime(
+	game: Needs & Clock & { homeId?: string | null },
+	minutes: number,
+	activity: Activity = 'awake',
+	sleepQuality = 1
+): TimeSpent {
 	const clock = addMinutes(game.day, game.hour, game.minute, minutes);
-	const needs = advanceNeeds(game, minutes, activity);
+	const needs = advanceNeeds(game, minutes, activity, sleepQuality);
 	if (activity === 'asleep' || needs.fatigue < PASS_OUT_AT) {
 		return { set: { ...clock, ...needs }, passedOut: null };
 	}
@@ -157,7 +168,8 @@ export function spendTime(game: Needs & Clock, minutes: number, activity: Activi
 		set: {
 			...addMinutes(clock.day, clock.hour, clock.minute, rest),
 			...advanceNeeds(needs, rest, 'asleep'),
-			locationId: HOME_LOCATION_ID
+			// Home, or the park bench if you have none
+			locationId: sleepPlaceId(game.homeId)
 		},
 		passedOut: rest
 	};

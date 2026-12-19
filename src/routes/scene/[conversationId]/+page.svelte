@@ -642,6 +642,7 @@
 		day={clock.day}
 		hour={clock.hour}
 		{locationId}
+		homeId={data.game.homeId}
 		title="Go somewhere together"
 		intro="You and {character.name} head somewhere else."
 		onGo={goTogether}

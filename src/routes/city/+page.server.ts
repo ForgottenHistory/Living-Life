@@ -6,6 +6,8 @@ import { encounterService } from '$lib/server/services/encounterService';
 import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
 import { meetupOver } from '$lib/game/meetups';
 import { contactService } from '$lib/server/services/contactService';
+import { lifeService } from '$lib/server/services/lifeService';
+import '$lib/server/services/catchUps';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -23,10 +25,12 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// The city is the active life's city. Without one there's nothing to show,
 	// and Home is where a life gets started or resumed.
-	const game = await gameService.getActiveGame(user.id);
-	if (!game) {
+	const active = await gameService.getActiveGame(user.id);
+	if (!active) {
 		throw redirect(303, '/');
 	}
+	// Chat and texting move the clock too: settle whatever fell due (rent, …)
+	const game = await lifeService.catchUp(active, user.id);
 
 	const encounter = await encounterService.getCurrent(game, user.id);
 	// With "Pulled Into Conversation" on, someone coming over takes you straight
@@ -63,5 +67,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		.map((c) => ({ characterId: c.characterId, name: c.name, meetup: c.meetup! }))
 		.sort((a, b) => a.meetup.day - b.meetup.day || a.meetup.hour - b.meetup.hour);
 
-	return { user, game, encounter, pulledIntoChat, memories, contacts, meetups };
+	// The life's feed: rent, moves, level-ups and whatever else happened
+	const lately = await lifeService.recent(game.id);
+
+	return { user, game, encounter, pulledIntoChat, memories, contacts, meetups, lately };
 };

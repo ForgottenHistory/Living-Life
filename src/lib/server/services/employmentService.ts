@@ -6,6 +6,7 @@ import { gameService, GameActionError, type ActionResult } from './gameService';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { textService } from './textService';
+import { lifeService } from './lifeService';
 import { MINUTES_PER_HOUR, hourLabel, weekdayLabel } from '$lib/game/clock';
 import { STARVING_AT, spendTime } from '$lib/game/needs';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -75,7 +76,7 @@ class EmploymentService {
 		memoryService.summariseEnded(gameId, userId);
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
-		return { game: updated, passedOut: spent.passedOut };
+		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
 	/** Leave your job. Takes no time. */
@@ -142,7 +143,7 @@ class EmploymentService {
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(gameId, userId);
 		gameService.maybeTextFirst(updated, userId, spent.passedOut);
-		return { game: updated, passedOut: spent.passedOut, minutes, earned };
+		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut, minutes, earned };
 	}
 }
 

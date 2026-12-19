@@ -341,6 +341,53 @@ more pressing**). Rates are per in-game minute; the tuning is Housemates'.
   the word only changes at thresholds.
 - Characters don't see your needs yet (not in the scenario).
 
+### The life layer (`lifeService.ts`, `$lib/game/homes.ts`, `skills.ts`, `profile.ts`)
+
+Shared plumbing for the life-sim systems (housing, careers, skills, …).
+
+- **Catch-up** (`lifeService.catchUp(game, userId)`): handlers registered with
+  `registerCatchUp(name, fn)` settle whatever fell due since they last ran
+  (rent each Monday, …). **Idempotent**: each keeps its own "done up to" column
+  on the game. Runs after every clock-moving action in `gameService` /
+  `employmentService` / `housingService` / sleeping together (the returned game
+  is the caught-up one) and on loading `/city` (chat and texts move the clock
+  too). A module that registers one is imported in `services/catchUps.ts`.
+- **Feed** (`life_events`, `lifeService.log(game, kind, text, tone)`): the city
+  page's **Lately** list (`LifeFeed.svelte`), newest first. Anything worth
+  telling the player goes here.
+- **Panels**: the city page lends `act` / `passTime` / `busy` / `setNotice` to
+  child components through `cityContext.ts` (`getCityActions()`), so a system
+  adds its own panel (`HousingPanel.svelte`) with one line in Do here. Rows use
+  `ActionRow.svelte` and the classes in `buttons.ts`.
+- **Endpoints**: new game actions use `gameAction(what, run)` from
+  `$lib/server/gameEndpoint.ts` instead of repeating the cookie/id/error code.
+- **Profile** (`profileLines(game, userName)` in `profile.ts`): what people can
+  tell about you (home, job, notable skills), in both the encounter and the text
+  scenario as "About {user}: …". A system that makes you visibly different adds
+  a line there.
+- **Skills** (`skills.ts`): experience per skill in `games.skills` (JSON);
+  levels 0-10 derived (`levelFor`), each level costing more.
+  `lifeService.gainSkill(game, id, xp)` returns the column to set and logs a
+  level-up.
+
+### Housing (`homes.ts`, `housingService.ts`, `HousingPanel.svelte`)
+
+The ladder: Studio (the `apartment`) → One-Bedroom Flat → Riverside Loft →
+Townhouse → Skyline Penthouse. Each is a `kind: 'home'` location in `city.ts`
+(no art yet beyond the studio) with rent, sleep quality and perks (kitchen,
+host, gym, study, party) in `HOMES`.
+
+- `games.homeId` (null = evicted). Only your own home is a destination
+  (`destinations()`, and `assertCanTravel` refuses the others).
+- **Renting** at **Keystone Realty** (`realty`, kind `services`, 09-18): deposit
+  plus the first week (`moveInCost`), `SIGN_LEASE_HOURS`; not with rent owed.
+- **Rent** is taken each Monday by the `rent` catch-up (`rentDueDay`, first due
+  day 8). Short → `rentOwed` and `missedRent`; `EVICTION_AFTER` (2) in a row
+  and you're evicted: `homeId` null, the debt stays, sleep on the park bench
+  (`ROUGH_SLEEP_QUALITY`). Owed rent can be paid from anywhere (no time).
+- **Sleep quality** scales fatigue relief (`advanceNeeds(…, sleepQuality)`).
+  Passing out wakes you at home, or on the park bench.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no

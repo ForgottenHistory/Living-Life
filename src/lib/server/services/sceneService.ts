@@ -18,10 +18,13 @@ import { generateChatCompletion, generateImpersonation, processConditionals } fr
 import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { HOME_LOCATION_ID, TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
+import { TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
 import { MINUTES_PER_DAY, MINUTES_PER_HOUR, durationLabel, minutesUntilWake } from '$lib/game/clock';
 import { assertCanTravel } from './gameService';
 import { spendTime, spendTimeAwake } from '$lib/game/needs';
+import { getHome, sleepQualityOf } from '$lib/game/homes';
+import { profileBlock } from '$lib/game/profile';
+import { lifeService } from './lifeService';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -144,6 +147,10 @@ class SceneService {
 					`${userName} does not apply here.`
 			);
 		}
+
+		// Your life as it shows: home, job, skills (profile.ts)
+		const profile = profileBlock(game, userName);
+		if (profile) lines.push('', profile);
 
 		const recall = await memoryService.recallFor(game.id, character.id, userId, conversationId);
 		if (recall.length > 0) {
@@ -682,8 +689,8 @@ class SceneService {
 			throw new GameActionError('This conversation is over', 409);
 		}
 		const { game, character } = scene;
-		if (game.locationId !== HOME_LOCATION_ID) {
-			throw new GameActionError('You can only sleep in your apartment', 400);
+		if (!getHome(game.homeId) || game.locationId !== game.homeId) {
+			throw new GameActionError('You can only sleep at home', 400);
 		}
 
 		// You wake on the hour, so a night from 22:40 is 9 hours 20 minutes
@@ -691,7 +698,7 @@ class SceneService {
 		const [updatedGame] = await db
 			.update(games)
 			.set({
-				...spendTime(game, minutes, 'asleep').set,
+				...spendTime(game, minutes, 'asleep', sleepQualityOf(game.homeId)).set,
 				encounterCharacterId: character.id,
 				encounterApproach: 'stayed',
 				encounterActivity: null,
@@ -708,7 +715,7 @@ class SceneService {
 		}
 		// A meetup they've given up on by now: they text you about it (in the background)
 		textService.missedMeetups(game.id, userId);
-		return { game: updatedGame, minutes };
+		return { game: await lifeService.catchUp(updatedGame, userId), minutes };
 	}
 
 	/**
