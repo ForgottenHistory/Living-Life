@@ -683,6 +683,12 @@
 											Rent {formatMoney(rentShare)} due {game.rentDueDay === game.day ? 'today' : game.rentDueDay === game.day + 1 ? 'tomorrow' : weekdayLabel(game.rentDueDay)}
 										</p>
 									{/if}
+									{#if game.savings > 0 || game.loanBalance > 0}
+										<!-- The bank lives in Markets -->
+										<button type="button" onclick={() => launch('markets')} class="text-xs text-[var(--text-muted)] mt-1 tabular-nums hover:text-[var(--text-primary)] transition">
+											{game.savings > 0 ? `${formatMoney(game.savings)} saved` : ''}{game.savings > 0 && game.loanBalance > 0 ? ' · ' : ''}{game.loanBalance > 0 ? `${formatMoney(game.loanBalance)} owed on credit` : ''} ›
+										</button>
+									{/if}
 								</section>
 								<HousingPanel {game} part="owed" />
 								<PortfolioCard portfolio={data.portfolio} tickets={data.lottery} day={game.day} />

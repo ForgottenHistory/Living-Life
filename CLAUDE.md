@@ -30,7 +30,7 @@ the **World panel** and **scene actions** in it (from Tenants), and
 **skills** and training (gym, night classes, cooking at home), **people from
 your routine** (coworkers, regulars, relationship levels, favours), **city
 life** (weekly events, daily news, transport, wardrobe, weekly recap),
-**stocks, a casino and a lottery**, **owning a business**, **the darker
+**stocks, a casino and a lottery**, a **bank, credit score and trading orders** in the Markets app, **owning a business**, **the darker
 side** (the fixer, heat and arrests, a heist, reputation, a rival), the
 **Spark** dating app and **Lens** social feed, and **life goals**, seasons, a
 roommate and house parties. Each has its section below. New places without
@@ -710,6 +710,60 @@ here (the lottery kiosk anywhere public; at the casino, Play at the tables).
   - `POST /api/games/[gameId]/casino/slots` (`{ bet }`), `…/casino/roulette`
     (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
     (`{ bet }`), `…/blackjack/hit|stand|double`.
+
+### The money app: banking, credit, orders (`finance.ts`, `financeService.ts`, `MarketsApp.svelte`)
+
+Markets grew into the whole money app: four tabs, all in
+`$lib/components/apps/markets/` and shared by `/markets` and the phone.
+**Nothing in it takes time**, and it works from anywhere.
+
+- **Home** (`HomeTab`): net worth (cash + savings + shares − credit line,
+  rent owed and business debts; `financeService.netWorth`) with a chart of
+  `net_worth_snapshots` (one per day, the `net-worth` catch-up,
+  `games.netWorthDay`), where it sits, **Coming up** (rent, car costs, the
+  credit payment, interest, dividends, lottery draws; worked out on the
+  client), your shares, today's movers and the **statement** (feed lines of
+  the `MONEY_KINDS`).
+- **Trade** (`TradeTab`, `StockDetail`): tickers as rows with sector chips,
+  open and recent orders. A ticker opens its detail: `PriceChart` (crosshair,
+  1D/1W/1M/All of trading hours, a "you paid" line), the ticket, your
+  position, stats (`riskLabel`, dividend yield) and its news (the walk's
+  jumps). **The detail computes the history on the client** from the same
+  `priceHistory`, so it needs no endpoint.
+- **Orders** (`market_orders`): limit buy (at or under), limit sell (at or
+  over), stop-loss (sell at or under), stop buy (at or over). Placed any
+  time, even with the market shut; nothing is reserved. The `market-orders`
+  catch-up walks each open order hour by hour from `checkedTo` and fills at
+  the first trading hour its price is reached, at that hour's price; if you
+  can't cover it then it's cancelled with the reason. Fills and cancels go to
+  the feed. Catch-ups return `{ money }`, so the fill helpers
+  (`addShares`/`removeShares`) write only the holding.
+  `POST …/market/order` (`{ ticker, side, kind, shares, price }`),
+  `…/market/cancel-order` (`{ orderId }`).
+- **Dividends**: `Stock.dividendYield` (yearly), paid each Monday on the
+  price going into it (`weeklyDividend`; a game year is `WEEKS_PER_YEAR`,
+  four seasons). Two new tickers: **CITY** (an index fund) and **BOND** (a
+  bond fund), low risk, dividend payers.
+- **Bank** (`BankTab`): `games.savings`, `SAVINGS_APY` paid each Monday.
+  **Rent and credit payments dip into savings when cash runs short** (the
+  rent catch-up in `lifeService`); fines and the casino only see cash.
+  `POST …/bank/deposit|withdraw` (`{ amount }`).
+- **Credit** (`CreditTab`): `creditReport(game)` is pure: a score 300-850
+  from a base plus history length, on-time payments (`games.creditOnTime`:
+  rent paid on its due day, credit payments), missed ones
+  (`games.creditMissed`), a job and its rank, rent owed, no home, a record,
+  and how much of the line you use. Its tier (`CREDIT_TIERS`) sets the APR
+  and the limit (base + weeks of `weeklyPay`; utilisation doesn't shrink
+  the line). `games.loanBalance`; each Monday interest is added and
+  `minimumPayment` taken from cash then savings. Missed: `LATE_FEE`,
+  `games.loanMissed`; `COLLECTIONS_AFTER` in a row and collections take
+  savings then cash, with a standing bump. No borrowing while a payment is
+  missed. `POST …/credit/borrow|repay` (`{ amount }`).
+- **The `finance` catch-up** settles every Monday since `games.financeWeek`
+  (interest, dividends, the credit payment); 0 means a life from before it,
+  which starts from the current week instead of paying back weeks. It's
+  imported last in `catchUps.ts`, so Monday's income has arrived first.
+- The phone's Wallet shows savings and credit owed, linking to Markets.
 
 ### Owning a business (`business.ts`, `businessService.ts`, `businessStaff.ts`, `BusinessPanel.svelte`)
 

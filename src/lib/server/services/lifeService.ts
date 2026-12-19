@@ -120,7 +120,7 @@ export const lifeService = new LifeService();
  * the debt, and can't rent again until it's paid). No home, no rent.
  */
 registerCatchUp('rent', async (game) => {
-	let { money, rentOwed, missedRent, rentDueDay, homeId, locationId } = game;
+	let { money, savings, rentOwed, missedRent, rentDueDay, homeId, locationId, creditOnTime, creditMissed } = game;
 	let changed = false;
 	while (game.day >= rentDueDay) {
 		changed = true;
@@ -132,23 +132,30 @@ registerCatchUp('rent', async (game) => {
 		const share = game.roommateCharacterId ? roommateShare(home.weeklyRent) : 0;
 		const rent = Math.round((home.weeklyRent - share) * 100) / 100;
 		const total = Math.round((rent + rentOwed) * 100) / 100;
-		if (money >= total) {
-			money = Math.round((money - total) * 100) / 100;
+		// Short on cash, the bank covers the rest from savings (finance.ts)
+		if (money + savings >= total) {
+			const fromSavings = Math.max(0, Math.round((total - money) * 100) / 100);
+			money = Math.round((money - (total - fromSavings)) * 100) / 100;
+			savings = Math.round((savings - fromSavings) * 100) / 100;
+			const covered = fromSavings > 0 ? ` (${formatMoney(fromSavings)} of it from savings)` : '';
 			await lifeService.log(
 				game,
 				'rent',
 				rentOwed > 0
-					? `Rent taken: ${formatMoney(total)} for ${home.name}, including ${formatMoney(rentOwed)} you owed.`
-					: `Rent taken: ${formatMoney(total)} for ${home.name}${share > 0 ? `; your roommate paid ${formatMoney(share)}` : ''}.`,
+					? `Rent taken: ${formatMoney(total)} for ${home.name}, including ${formatMoney(rentOwed)} you owed${covered}.`
+					: `Rent taken: ${formatMoney(total)} for ${home.name}${share > 0 ? `; your roommate paid ${formatMoney(share)}` : ''}${covered}.`,
 				'neutral',
 				due
 			);
+			// Paying on time builds your credit; settling what you owed doesn't count as on time
+			if (rentOwed === 0) creditOnTime += 1;
 			rentOwed = 0;
 			missedRent = 0;
 			continue;
 		}
 		rentOwed = Math.round((rentOwed + rent) * 100) / 100;
 		missedRent += 1;
+		creditMissed += 1;
 		if (missedRent >= EVICTION_AFTER) {
 			await lifeService.log(
 				game,
@@ -173,5 +180,5 @@ registerCatchUp('rent', async (game) => {
 		}
 	}
 	if (!changed) return;
-	return { money, rentOwed, missedRent, rentDueDay, homeId, locationId };
+	return { money, savings, rentOwed, missedRent, rentDueDay, homeId, locationId, creditOnTime, creditMissed };
 });

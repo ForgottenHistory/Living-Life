@@ -14,6 +14,7 @@ import { goalsService } from './services/goalsService';
 import { trainingService } from './services/trainingService';
 import { cityLifeService } from './services/cityLifeService';
 import { marketService } from './services/marketService';
+import { financeService } from './services/financeService';
 import { personaService } from './services/personaService';
 import { textService } from './services/textService';
 import { peopleService } from './services/peopleService';
@@ -80,10 +81,26 @@ export async function phoneView(game: Game, user: Viewer) {
 
 export type PhoneData = Awaited<ReturnType<typeof phoneView>>;
 
-/** The stock market: every ticker priced now, and what you own. */
+/**
+ * The money app: every ticker priced now, what you own, your orders, and
+ * the bank (net worth and its history, savings, credit, bills coming up,
+ * the statement).
+ */
 export async function marketsData(game: Game) {
 	const quotes = marketService.quotes(game);
-	return { game, quotes, portfolio: await marketService.portfolio(game, quotes) };
+	return {
+		game,
+		quotes,
+		portfolio: await marketService.portfolio(game, quotes),
+		orders: await marketService.orders(game.id),
+		lottery: await marketService.tickets(game.id),
+		netWorth: await financeService.netWorth(game),
+		history: (await financeService.history(game.id)).map(({ day, cash, savings, investments, debt }) => ({
+			day,
+			total: Math.round((cash + savings + investments - debt) * 100) / 100
+		})),
+		statement: await financeService.statement(game.id)
+	};
 }
 
 /** Spark, the dating app: the deck of people you haven't met, and your matches. */
