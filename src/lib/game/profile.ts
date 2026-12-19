@@ -27,6 +27,22 @@ export function profileLines(game: Game, userName: string): string[] {
 	const notable = SKILLS.filter((s) => levels[s.id] >= 3).map((s) => `${levelWord(levels[s.id])} at ${s.label.toLowerCase()}`);
 	if (notable.length > 0) lines.push(`${userName} is ${notable.join(', ')}.`);
 
+	// ── careers ──
+	// (end careers)
+
+	// ── skills ──
+	// (end skills)
+
+	// ── people ──
+	// (end people)
+
+	// ── city life ──
+	// (end city life)
+
+	// ── money ──
+	// (end money)
+
+
 	return lines;
 }
 

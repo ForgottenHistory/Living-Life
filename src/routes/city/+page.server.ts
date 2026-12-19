@@ -70,5 +70,44 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// The life's feed: rent, moves, level-ups and whatever else happened
 	const lately = await lifeService.recent(game.id);
 
-	return { user, game, encounter, pulledIntoChat, memories, contacts, meetups, lately };
+	// ── careers data ──
+	// (end careers data)
+
+	// ── skills data ──
+	// (end skills data)
+
+	// ── people data ──
+	// (end people data)
+
+	// ── city life data ──
+	// (end city life data)
+
+	// ── money data ──
+	// (end money data)
+
+	return {
+		user,
+		game,
+		encounter,
+		pulledIntoChat,
+		memories,
+		contacts,
+		meetups,
+		lately,
+
+		// ── careers return ──
+		// (end careers return)
+
+		// ── skills return ──
+		// (end skills return)
+
+		// ── people return ──
+		// (end people return)
+
+		// ── city life return ──
+		// (end city life return)
+
+		// ── money return ──
+		// (end money return)
+	};
 };

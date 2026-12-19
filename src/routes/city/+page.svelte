@@ -11,6 +11,22 @@
 	import LifeFeed from '$lib/components/game/LifeFeed.svelte';
 	import { setCityActions } from '$lib/components/game/cityContext';
 	import { getHome, sleepPlaceId } from '$lib/game/homes';
+
+	// ── careers imports ──
+	// (end careers imports)
+
+	// ── skills imports ──
+	// (end skills imports)
+
+	// ── people imports ──
+	// (end people imports)
+
+	// ── city life imports ──
+	// (end city life imports)
+
+	// ── money imports ──
+	// (end money imports)
+
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import {
 		addHours,
@@ -631,6 +647,22 @@
 
 						<HousingPanel {game} />
 
+						<!-- ── careers ── -->
+						<!-- (end careers) -->
+
+						<!-- ── skills ── -->
+						<!-- (end skills) -->
+
+						<!-- ── people ── -->
+						<!-- (end people) -->
+
+						<!-- ── city life ── -->
+						<!-- (end city life) -->
+
+						<!-- ── money ── -->
+						<!-- (end money) -->
+
+
 						{#if sleepHere}
 							<div
 								class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
@@ -767,6 +799,22 @@
 				<div class="space-y-7">
 				<!-- What's happened in your life lately: rent, moves, level-ups, … -->
 				<LifeFeed events={data.lately} day={game.day} />
+
+				<!-- ── careers (side) ── -->
+				<!-- (end careers side) -->
+
+				<!-- ── skills (side) ── -->
+				<!-- (end skills side) -->
+
+				<!-- ── people (side) ── -->
+				<!-- (end people side) -->
+
+				<!-- ── city life (side) ── -->
+				<!-- (end city life side) -->
+
+				<!-- ── money (side) ── -->
+				<!-- (end money side) -->
+
 
 				<!-- Meetups planned by text (the thread's Plan a meetup), soonest first -->
 				{#if data.meetups.length > 0}

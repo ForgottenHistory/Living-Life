@@ -259,6 +259,21 @@ export const LOCATIONS: readonly Location[] = [
 			night: 'Closed. The street dark, only the window display glowing.'
 		}
 	}
+
+	// ── careers ──
+	// (end careers)
+
+	// ── skills ──
+	// (end skills)
+
+	// ── people ──
+	// (end people)
+
+	// ── city life ──
+	// (end city life)
+
+	// ── money ──
+	// (end money)
 ];
 
 /**

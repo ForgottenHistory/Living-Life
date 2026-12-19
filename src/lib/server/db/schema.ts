@@ -375,6 +375,22 @@ export const games = sqliteTable('games', {
 	missedRent: integer('missed_rent').notNull().default(0),
 	// Skill experience by skill id ($lib/game/skills.ts), JSON: {"fitness": 140}.
 	skills: text('skills').notNull().default('{}'),
+
+	// ── careers ──
+	// (end careers)
+
+	// ── skills ──
+	// (end skills)
+
+	// ── people ──
+	// (end people)
+
+	// ── city life ──
+	// (end city life)
+
+	// ── money ──
+	// (end money)
+
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -444,6 +460,22 @@ export const lifeEvents = sqliteTable('life_events', {
 });
 
 export type LifeEvent = typeof lifeEvents.$inferSelect;
+
+// ── careers ──
+// (end careers)
+
+// ── skills ──
+// (end skills)
+
+// ── people ──
+// (end people)
+
+// ── city life ──
+// (end city life)
+
+// ── money ──
+// (end money)
+
 
 export const contacts = sqliteTable(
 	'contacts',
