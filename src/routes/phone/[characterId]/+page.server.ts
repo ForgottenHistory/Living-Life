@@ -5,6 +5,7 @@ import { getUserById } from '$lib/server/auth';
 import { textService } from '$lib/server/services/textService';
 import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
 import { meetupOf, meetupOver } from '$lib/game/meetups';
+import { peopleService } from '$lib/server/services/peopleService';
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	const userId = cookies.get('userId');
@@ -78,6 +79,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 			const meetup = meetupOf(thread.contact);
 			return meetup && !meetupOver(meetup, thread.game) ? meetup : null;
 		})(),
+		// How close you are (counted up to now)
+		relationship: await peopleService.relationshipOf(thread.game.id, characterId),
 		// You can't text while you're talking to someone in person
 		inEncounter: thread.game.encounterConversationId !== null
 	};

@@ -19,6 +19,8 @@
 	// (end skills imports)
 
 	// ── people imports ──
+	import PeoplePanel from '$lib/components/game/PeoplePanel.svelte';
+	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
 	// (end people imports)
 
 	// ── city life imports ──
@@ -807,6 +809,8 @@
 				<!-- (end skills side) -->
 
 				<!-- ── people (side) ── -->
+				<FavoursPanel {game} favours={data.favours} />
+				<PeoplePanel view={data.peopleView} />
 				<!-- (end people side) -->
 
 				<!-- ── city life (side) ── -->

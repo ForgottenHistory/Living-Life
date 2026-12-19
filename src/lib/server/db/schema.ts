@@ -468,6 +468,107 @@ export type LifeEvent = typeof lifeEvents.$inferSelect;
 // (end skills)
 
 // ── people ──
+// Your coworkers at a job (peopleService.hire): library characters on the
+// same staff, per life. Quitting keeps them as former coworkers (`leftDay`
+// set); taking the same job again brings them back.
+export const coworkers = sqliteTable(
+	'coworkers',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		jobId: text('job_id').notNull(),
+		locationId: text('location_id').notNull(),
+		sinceDay: integer('since_day').notNull(),
+		// Null while you still work there
+		leftDay: integer('left_day')
+	},
+	(t) => [uniqueIndex('coworkers_game_character_job').on(t.gameId, t.characterId, t.jobId)]
+);
+
+export type Coworker = typeof coworkers.$inferSelect;
+
+// Each public place's regular in a life: a library character who's there most
+// days in their usual hours (`fromHour` for `hours` hours). Picked the first
+// time you go there.
+export const regulars = sqliteTable(
+	'regulars',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		locationId: text('location_id').notNull(),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		fromHour: integer('from_hour').notNull(),
+		hours: integer('hours').notNull()
+	},
+	(t) => [uniqueIndex('regulars_game_location').on(t.gameId, t.locationId)]
+);
+
+export type Regular = typeof regulars.$inferSelect;
+
+// How many times you've been to each place in a life (arriving, waiting or
+// eating there): enough and you're a regular too.
+export const placeVisits = sqliteTable(
+	'place_visits',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		locationId: text('location_id').notNull(),
+		visits: integer('visits').notNull().default(0)
+	},
+	(t) => [uniqueIndex('place_visits_game_location').on(t.gameId, t.locationId)]
+);
+
+// The people catch-up's "done up to" state, one row per life: messages
+// already counted toward relationships, and when favours were last rolled
+// (minutes since day 1 00:00).
+export const peopleState = sqliteTable('people_state', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	creditedMessageId: integer('credited_message_id').notNull().default(0),
+	favoursCheckedAt: integer('favours_checked_at').notNull().default(0)
+});
+
+// A favour a contact asked of you (people.ts FAVOUR_KINDS): help moving at a
+// place and time, coming to their thing (a meetup), or a loan. `state`:
+// 'asked' → 'accepted' → 'done', or 'declined' / 'ignored' / 'missed'.
+export const favours = sqliteTable('favours', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	characterId: integer('character_id')
+		.notNull()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	kind: text('kind').$type<'move' | 'event' | 'loan'>().notNull(),
+	state: text('state').$type<'asked' | 'accepted' | 'done' | 'declined' | 'ignored' | 'missed'>().notNull().default('asked'),
+	// Where and when (move, event); null for a loan
+	locationId: text('location_id'),
+	day: integer('day'),
+	hour: integer('hour'),
+	// A loan's amount
+	amount: real('amount'),
+	// Answer by (minutes since day 1 00:00); past it unanswered = ignored
+	answerBy: integer('answer_by').notNull(),
+	// A loan they'll pay back on this day (null: not lent, or paid back)
+	repayDay: integer('repay_day'),
+	askedDay: integer('asked_day').notNull(),
+	askedHour: integer('asked_hour').notNull(),
+	askedMinute: integer('asked_minute').notNull()
+});
+
+export type Favour = typeof favours.$inferSelect;
 // (end people)
 
 // ── city life ──
@@ -498,6 +599,9 @@ export const contacts = sqliteTable(
 		meetupLocationId: text('meetup_location_id'),
 		meetupDay: integer('meetup_day'),
 		meetupHour: integer('meetup_hour'),
+		// How close you are (people.ts relationshipLevel): points from time
+		// together, texts, kept meetups and favours; down for standing them up.
+		relationship: real('relationship').notNull().default(0),
 		createdAt: integer('created_at', { mode: 'timestamp' })
 			.notNull()
 			.$defaultFn(() => new Date())

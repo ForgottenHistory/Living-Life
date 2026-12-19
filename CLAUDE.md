@@ -388,6 +388,57 @@ host, gym, study, party) in `HOMES`.
 - **Sleep quality** scales fatigue relief (`advanceNeeds(…, sleepQuality)`).
   Passing out wakes you at home, or on the park bench.
 
+### People from your routine (`$lib/game/people.ts`, `peopleService.ts`)
+
+Characters come from your life, not only from chance. Tunables and pure
+helpers in `people.ts`; tables `coworkers`, `regulars`, `place_visits`,
+`people_state`, `favours`, plus `contacts.relationship`. All of it copes with
+an empty library (nobody is assigned, nobody turns up).
+
+- **Coworkers** (`peopleService.hire`, called from `employmentService.apply`):
+  1 to `MAX_COWORKERS` library characters on your job's staff, people not yet
+  tied to you first. **Quitting keeps them as former coworkers** (`leftDay`
+  set; the scenario says "used to work with"), and taking the same job again
+  brings the same people back.
+- **Regulars**: each public place gets one library character the first time
+  it's rolled or shown, with usual hours (`pickRegularHours`: `REGULAR_HOURS`
+  inside opening hours). Arriving, waiting and eating there count as visits
+  (`place_visits`, counted in `roll`); at `REGULAR_AFTER_VISITS` you're a
+  regular too (a Lately line).
+- **The roll** (`encounterService.roll`): your meetup first, as before; then
+  `peopleService.tiedHere`: after a shift a coworker (`COWORKER_CHANCE`),
+  else the place's regular in their hours (`REGULAR_CHANCE`); otherwise the
+  random library pick at `ENCOUNTER_CHANCE`. Approach 50/50 as usual.
+- **Scenario** (`scenarioLines`, in both `sceneService.buildScenario` and the
+  text scenario): coworkers (worded as knowing each other by sight on a first
+  meeting), the regular (at the encounter's place; any place for texts, and
+  "seen each other around" once you're a regular too), how close you are, and
+  any open favour.
+- **Relationship** (`contacts.relationship`, points; `relationshipLevel`:
+  Strained < 0, Acquaintance, Friend 25, Close Friend 70, Best Friend 150; no
+  romance track): every encounter line and text from either side counts
+  (`credit`, a "done up to" message id in `people_state`, compare-and-set; run
+  by the `people` catch-up, `GET /api/contacts` and the thread page). Kept
+  meetups up, stood up (`textService.missedMeetups` → `stoodUp`) down, favours
+  a lot either way. Shown small in the phone rows and as a pill in the thread
+  header.
+- **Favours** (`favours`, the `people` catch-up): `FAVOUR_CHANCE_PER_HOUR`
+  for each hour since the last check, one open favour per contact, not while
+  you're with someone. Kinds: **move** (be at a public place at a time, Do =
+  `MOVE_HOURS` through `spendTime`, from the hour for `MOVE_WINDOW_HOURS`),
+  **event** (saying yes plans a meetup with `contactService.planMeetup`; the
+  meetup kept/stood up settles it), **loan** (money handed over on yes; paid
+  back after `LOAN_REPAY_DAYS`, `LOAN_REPAY_CHANCE`). Fixed templates, no LLM:
+  a `role: 'system'` notice in their thread and a Lately line for each ask and
+  outcome. Unanswered by `answerBy` = ignored; yes but not done = missed;
+  backing out counts as missed. `FavoursPanel.svelte` (Say yes / Lend / Say
+  no / Back out / Help) and `PeoplePanel.svelte` (coworkers, this place's
+  regular, your visits; names hidden for strangers) in the city page's side
+  column. `POST /api/games/[gameId]/favours/accept|decline|do`
+  (`{ favourId }`).
+- **Known gap:** replacing an event favour's meetup with another plan leaves
+  the favour to lapse as missed.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no
@@ -420,8 +471,9 @@ player choosing it, except the setting below.
   in the scenario: "Albin has just finished eating here (sandwich and coffee)."
   The narrator, the character and the World panel all read it. Null (older
   encounters) adds nothing.
-- **Who:** anyone in the user's character library, at random — the whole
-  library is the pool, as in Tenants. Importing a card is all it takes.
+- **Who:** people from your routine first (coworkers, regulars: see People
+  from your routine), else anyone in the user's character library, at
+  random. Importing a card is all it takes.
 - **An encounter belongs to a moment.** Every action that moves the clock
   clears it (they've moved on) — travel/wait/work then roll a fresh one; sleep
   and job applications just clear. Quit (no time) leaves it.

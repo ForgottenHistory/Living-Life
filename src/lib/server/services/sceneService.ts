@@ -5,6 +5,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
 import { activityLine, encounterService, NO_ENCOUNTER, type EncounterApproach } from './encounterService';
+import { peopleService } from './peopleService';
 import { memoryService } from './memoryService';
 import { textService } from './textService';
 import { contactService } from './contactService';
@@ -151,6 +152,9 @@ class SceneService {
 		// Your life as it shows: home, job, skills (profile.ts)
 		const profile = profileBlock(game, userName);
 		if (profile) lines.push('', profile);
+		// Coworkers, regulars, how close you are, a favour asked (peopleService)
+		const people = await peopleService.scenarioLines(game, character, userName, { locationId: began?.locationId ?? game.locationId, conversationId });
+		if (people.length > 0) lines.push('', ...people);
 
 		const recall = await memoryService.recallFor(game.id, character.id, userId, conversationId);
 		if (recall.length > 0) {
