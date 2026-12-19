@@ -567,12 +567,19 @@
 					: 'grid grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(20rem,1fr)_minmax(0,64rem)_minmax(0,1fr)]'}"
 		>
 			{#if character.imageData}
+				<!-- Fills its column top to bottom, the picture cropped around its
+				     middle. The img is absolutely placed so it always takes the box's
+				     size. -->
 				<div
 					class="relative w-80 flex-shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-primary)] hidden {worldEnabled
 						? '2xl:block'
 						: 'lg:block'}"
 				>
-					<img src={character.imageData} alt={character.name} class="w-full h-full object-cover object-center" />
+					<img
+						src={character.imageData}
+						alt={character.name}
+						class="absolute inset-0 w-full h-full object-cover object-center"
+					/>
 				</div>
 			{/if}
 

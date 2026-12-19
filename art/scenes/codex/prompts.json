@@ -1,0 +1,203 @@
+{
+ "style": "Background art for a narrative life-simulation game: a wide establishing view of the place at eye level, as if you had just walked in. Anime background art in the style of a slice-of-life anime film: hand-painted detailed backgrounds, clean linework, soft cel shading, rich atmospheric light that clearly reads as this time of day. If people are described they stay small, in the background and without detailed faces; otherwise nobody is there. No text, no lettering, no signs with words, no UI, no border, no watermark.",
+ "places": {
+  "realty": {
+   "morning": {
+    "closed": false,
+    "subject": "Keystone Realty, in the morning. A bright estate agent's office on the high street: listings in the window, glass desks, a coffee machine, and agents in sharp suits who smile a lot. Agents on the phone, a couple being shown floor plans, the coffee machine gurgling."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Keystone Realty, in the afternoon. A bright estate agent's office on the high street: listings in the window, glass desks, a coffee machine, and agents in sharp suits who smile a lot. Busy: viewings coming and going, keys on hooks, someone signing a lease at the corner desk."
+   },
+   "evening": {
+    "closed": true,
+    "subject": "Keystone Realty, in the evening. A bright estate agent's office on the high street: listings in the window, glass desks, a coffee machine, and agents in sharp suits who smile a lot. Closed. The listings in the window still lit, the desks empty behind the glass. The place is closed: nobody there except anyone this description mentions."
+   },
+   "night": {
+    "closed": true,
+    "subject": "Keystone Realty, in the night. A bright estate agent's office on the high street: listings in the window, glass desks, a coffee machine, and agents in sharp suits who smile a lot. Closed. The street dark, only the window display glowing. The place is closed: nobody there except anyone this description mentions."
+   }
+  },
+  "home-onebed": {
+   "morning": {
+    "closed": false,
+    "subject": "One-Bedroom Flat, in the morning. A second-floor flat in a brick terrace: a bedroom with a door that shuts, a living room with a worn sofa, and a narrow kitchen with a proper stove. Sun through the kitchen window, the kettle ticking as it cools, the neighbours' kids thumping down the stairs to school."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "One-Bedroom Flat, in the afternoon. A second-floor flat in a brick terrace: a bedroom with a door that shuts, a living room with a worn sofa, and a narrow kitchen with a proper stove. Quiet. A square of light crawls across the living-room floor; the street outside is half asleep."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "One-Bedroom Flat, in the evening. A second-floor flat in a brick terrace: a bedroom with a door that shuts, a living room with a worn sofa, and a narrow kitchen with a proper stove. The lamps on, something simmering on the stove, a radio playing low in the flat below."
+   },
+   "night": {
+    "closed": false,
+    "subject": "One-Bedroom Flat, in the night. A second-floor flat in a brick terrace: a bedroom with a door that shuts, a living room with a worn sofa, and a narrow kitchen with a proper stove. Dark and still. The fridge hums; a late bus sighs past outside."
+   }
+  },
+  "home-loft": {
+   "morning": {
+    "closed": false,
+    "subject": "Riverside Loft, in the morning. A converted warehouse loft: exposed brick, steel beams, tall factory windows over the river, an open kitchen with an island, and a big corner sofa made for company. Pale light off the river fills the whole space; boats sound their horns somewhere downstream."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Riverside Loft, in the afternoon. A converted warehouse loft: exposed brick, steel beams, tall factory windows over the river, an open kitchen with an island, and a big corner sofa made for company. Bright and warm, sunlight striping the floorboards through the tall windows."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "Riverside Loft, in the evening. A converted warehouse loft: exposed brick, steel beams, tall factory windows over the river, an open kitchen with an island, and a big corner sofa made for company. The river turns gold then dark; string lights along the beams, the city starting to glitter across the water."
+   },
+   "night": {
+    "closed": false,
+    "subject": "Riverside Loft, in the night. A converted warehouse loft: exposed brick, steel beams, tall factory windows over the river, an open kitchen with an island, and a big corner sofa made for company. The windows full of reflected city lights, the river black below, the loft lit by one lamp."
+   }
+  },
+  "home-townhouse": {
+   "morning": {
+    "closed": false,
+    "subject": "Townhouse, in the morning. A narrow three-storey townhouse on a tree-lined street: a living room with a fireplace, a study lined with shelves, a home gym in the basement, and a small garden out back. Birdsong from the garden, light through the tall front windows, the street outside clean and quiet."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Townhouse, in the afternoon. A narrow three-storey townhouse on a tree-lined street: a living room with a fireplace, a study lined with shelves, a home gym in the basement, and a small garden out back. Peaceful. Leaves moving outside the study window, the house warm and still."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "Townhouse, in the evening. A narrow three-storey townhouse on a tree-lined street: a living room with a fireplace, a study lined with shelves, a home gym in the basement, and a small garden out back. A fire in the grate, the street lamps glowing through the trees, neighbours walking dogs past the railings."
+   },
+   "night": {
+    "closed": false,
+    "subject": "Townhouse, in the night. A narrow three-storey townhouse on a tree-lined street: a living room with a fireplace, a study lined with shelves, a home gym in the basement, and a small garden out back. The house asleep around you, floorboards creaking as it cools, the street empty."
+   }
+  },
+  "home-penthouse": {
+   "morning": {
+    "closed": false,
+    "subject": "Skyline Penthouse, in the morning. The top floor of the tallest tower in the city: floor-to-ceiling glass on every side, a sunken lounge, a marble kitchen, a private gym and study, and a rooftop terrace with a pool. Sunrise over the whole city, the glass glowing gold, the streets far below just starting to move."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Skyline Penthouse, in the afternoon. The top floor of the tallest tower in the city: floor-to-ceiling glass on every side, a sunken lounge, a marble kitchen, a private gym and study, and a rooftop terrace with a pool. Blue sky all round, the pool on the terrace glittering, the city spread out like a map."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "Skyline Penthouse, in the evening. The top floor of the tallest tower in the city: floor-to-ceiling glass on every side, a sunken lounge, a marble kitchen, a private gym and study, and a rooftop terrace with a pool. The city lights coming on below as the sky turns violet; the terrace lit with lanterns."
+   },
+   "night": {
+    "closed": false,
+    "subject": "Skyline Penthouse, in the night. The top floor of the tallest tower in the city: floor-to-ceiling glass on every side, a sunken lounge, a marble kitchen, a private gym and study, and a rooftop terrace with a pool. A sea of lights in every direction, the penthouse dim and quiet above it all."
+   }
+  },
+  "market": {
+   "morning": {
+    "closed": false,
+    "subject": "FreshWay Supermarket, in the morning. The supermarket on the ground floor under City Gym: bright aisles of fresh produce, a bakery counter, chiller cabinets humming along the back wall, and self-checkouts by the doors. Staff restocking the shelves, the smell of fresh bread from the bakery, a few early shoppers with baskets."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "FreshWay Supermarket, in the afternoon. The supermarket on the ground floor under City Gym: bright aisles of fresh produce, a bakery counter, chiller cabinets humming along the back wall, and self-checkouts by the doors. Steady trade: parents with trolleys, someone hunting for the right avocado, a queue at the self-checkouts."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "FreshWay Supermarket, in the evening. The supermarket on the ground floor under City Gym: bright aisles of fresh produce, a bakery counter, chiller cabinets humming along the back wall, and self-checkouts by the doors. The after-work rush: people grabbing dinner on the way home, yellow reduced stickers going on in the chiller aisle."
+   },
+   "night": {
+    "closed": true,
+    "subject": "FreshWay Supermarket, in the night. The supermarket on the ground floor under City Gym: bright aisles of fresh produce, a bakery counter, chiller cabinets humming along the back wall, and self-checkouts by the doors. Closed until morning. The aisles half-lit behind the glass doors, a cleaner pushing a floor polisher. The place is closed: nobody there except anyone this description mentions."
+   }
+  },
+  "college": {
+   "morning": {
+    "closed": true,
+    "subject": "Riverside Community College, in the morning. A red-brick college by the river: corridors of classrooms, an art studio with easels, a computer lab, a teaching kitchen, and a noticeboard crowded with flyers for night classes. Closed to the public until noon. Day students cut across the lawn; the night-class office is still locked. The place is closed: nobody there except anyone this description mentions."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Riverside Community College, in the afternoon. A red-brick college by the river: corridors of classrooms, an art studio with easels, a computer lab, a teaching kitchen, and a noticeboard crowded with flyers for night classes. Students drifting between buildings, the café in the foyer busy, a weekend class setting up in the teaching kitchen."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "Riverside Community College, in the evening. A red-brick college by the river: corridors of classrooms, an art studio with easels, a computer lab, a teaching kitchen, and a noticeboard crowded with flyers for night classes. Night classes in session: lit windows down every corridor, adults with folders and coffee, the hum of a lecture through a door."
+   },
+   "night": {
+    "closed": true,
+    "subject": "Riverside Community College, in the night. A red-brick college by the river: corridors of classrooms, an art studio with easels, a computer lab, a teaching kitchen, and a noticeboard crowded with flyers for night classes. Closed. The car park empty, the buildings dark but for a security light over the doors. The place is closed: nobody there except anyone this description mentions."
+   }
+  },
+  "wheels": {
+   "morning": {
+    "closed": false,
+    "subject": "Wheels & Deals, in the morning. A motor and cycle dealer on the ring road: bikes hung in rows from the ceiling, a line of mopeds by the door, a forecourt of used cars with prices on the windscreens, and a salesman who calls everyone \"boss\". Just opened: the roller door up, a mechanic pumping tyres, the salesman polishing a windscreen with his sleeve."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Wheels & Deals, in the afternoon. A motor and cycle dealer on the ring road: bikes hung in rows from the ceiling, a line of mopeds by the door, a forecourt of used cars with prices on the windscreens, and a salesman who calls everyone \"boss\". Customers kicking tyres on the forecourt, a test ride wobbling round the car park, the smell of oil and new rubber."
+   },
+   "evening": {
+    "closed": true,
+    "subject": "Wheels & Deals, in the evening. A motor and cycle dealer on the ring road: bikes hung in rows from the ceiling, a line of mopeds by the door, a forecourt of used cars with prices on the windscreens, and a salesman who calls everyone \"boss\". Closed. The forecourt chained off, the cars dark under the security lights. The place is closed: nobody there except anyone this description mentions."
+   },
+   "night": {
+    "closed": true,
+    "subject": "Wheels & Deals, in the night. A motor and cycle dealer on the ring road: bikes hung in rows from the ceiling, a line of mopeds by the door, a forecourt of used cars with prices on the windscreens, and a salesman who calls everyone \"boss\". Closed. Shutters down, a guard dog asleep by the gate. The place is closed: nobody there except anyone this description mentions."
+   }
+  },
+  "boutique": {
+   "morning": {
+    "closed": false,
+    "subject": "Thread & Needle, in the morning. A clothing store over two floors: racks of everyday basics downstairs, a mezzanine of suits and evening wear upstairs, a wall of mirrors and curtained fitting rooms, and staff who notice what you're wearing. Quiet: staff folding sweaters and steaming shirts, music low, the odd early shopper browsing the sale rail."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Thread & Needle, in the afternoon. A clothing store over two floors: racks of everyday basics downstairs, a mezzanine of suits and evening wear upstairs, a wall of mirrors and curtained fitting rooms, and staff who notice what you're wearing. Busy: shoppers with bags on their arms, a queue for the fitting rooms, the tills beeping."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "Thread & Needle, in the evening. A clothing store over two floors: racks of everyday basics downstairs, a mezzanine of suits and evening wear upstairs, a wall of mirrors and curtained fitting rooms, and staff who notice what you're wearing. The last shoppers at the tills before closing at eight, staff tidying the racks and turning the mannequins' lights on in the window."
+   },
+   "night": {
+    "closed": true,
+    "subject": "Thread & Needle, in the night. A clothing store over two floors: racks of everyday basics downstairs, a mezzanine of suits and evening wear upstairs, a wall of mirrors and curtained fitting rooms, and staff who notice what you're wearing. Closed. The street empty, only the window display glowing. The place is closed: nobody there except anyone this description mentions."
+   }
+  },
+  "casino": {
+   "morning": {
+    "closed": true,
+    "subject": "The Gilded Ace, in the morning. A casino downtown behind a gold-lit facade: rows of chiming slot machines, a roulette wheel under a chandelier, green-felt blackjack tables with dealers in waistcoats, a cocktail bar, and no clocks on the walls. Closed. The doors are locked; inside, the cleaners vacuum the carpet between dark, silent slot machines under plain work lights. The place is closed: nobody there except anyone this description mentions."
+   },
+   "afternoon": {
+    "closed": true,
+    "subject": "The Gilded Ace, in the afternoon. A casino downtown behind a gold-lit facade: rows of chiming slot machines, a roulette wheel under a chandelier, green-felt blackjack tables with dealers in waistcoats, a cocktail bar, and no clocks on the walls. Closed. Staff count chips at the cage and polish the tables; the doors open at eight. The place is closed: nobody there except anyone this description mentions."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "The Gilded Ace, in the evening. A casino downtown behind a gold-lit facade: rows of chiming slot machines, a roulette wheel under a chandelier, green-felt blackjack tables with dealers in waistcoats, a cocktail bar, and no clocks on the walls. Just opened and filling up: well-dressed couples at the roulette wheel, the slots chiming, the first big bets of the night."
+   },
+   "night": {
+    "closed": false,
+    "subject": "The Gilded Ace, in the night. A casino downtown behind a gold-lit facade: rows of chiming slot machines, a roulette wheel under a chandelier, green-felt blackjack tables with dealers in waistcoats, a cocktail bar, and no clocks on the walls. In full swing: crowds three deep round the roulette wheel, whoops from a lucky streak at the slots, high rollers hunched over the blackjack tables, cocktails everywhere."
+   }
+  },
+  "station": {
+   "morning": {
+    "closed": false,
+    "subject": "Central Precinct, in the morning. The city police station: a squat concrete block with a blue lamp over the steps, a front desk behind scratched plexiglass, plastic chairs bolted in a row, wanted posters on a corkboard, and the holding cells somewhere down the corridor behind a buzzing door. The night shift hands over to the day: tired officers with coffee, last night's arrests being released one by one through the buzzing door, blinking at the daylight."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "Central Precinct, in the afternoon. The city police station: a squat concrete block with a blue lamp over the steps, a front desk behind scratched plexiglass, plastic chairs bolted in a row, wanted posters on a corkboard, and the holding cells somewhere down the corridor behind a buzzing door. Steady and dull: people reporting stolen bikes at the desk, a phone that never stops ringing, an officer typing with two fingers."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "Central Precinct, in the evening. The city police station: a squat concrete block with a blue lamp over the steps, a front desk behind scratched plexiglass, plastic chairs bolted in a row, wanted posters on a corkboard, and the holding cells somewhere down the corridor behind a buzzing door. Getting busier: a pair of officers bringing someone in, raised voices at the desk, the strip lights already harsh against the dark windows."
+   },
+   "night": {
+    "closed": false,
+    "subject": "Central Precinct, in the night. The city police station: a squat concrete block with a blue lamp over the steps, a front desk behind scratched plexiglass, plastic chairs bolted in a row, wanted posters on a corkboard, and the holding cells somewhere down the corridor behind a buzzing door. The loud hours: drunks sleeping it off in the cells, a sergeant filling in paperwork, the radio crackling with calls from the club district."
+   }
+  }
+ }
+}
