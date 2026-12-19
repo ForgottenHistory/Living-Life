@@ -448,6 +448,22 @@ export const games = sqliteTable('games', {
 	roommateCharacterId: integer('roommate_character_id').references((): AnySQLiteColumn => characters.id, { onDelete: 'set null' }),
 	roommateSinceDay: integer('roommate_since_day'),
 
+	// Spark premium ($lib/game/spark.ts, datingService): the plan you pay for
+	// (null = free), its length in weeks, the day it renews or ends, whether it
+	// renews by itself, whether the new-member offer is spent; Super Likes and
+	// Boosts bought (on top of the plan's weekly ones), when the running Boost
+	// ends (absMinutes; 0 = none), and how far the likes-you catch-up has run
+	// (absMinutes; 0 = not yet, starts from now).
+	sparkTier: text('spark_tier'),
+	sparkPlanWeeks: integer('spark_plan_weeks').notNull().default(1),
+	sparkRenewDay: integer('spark_renew_day'),
+	sparkAutoRenew: integer('spark_auto_renew', { mode: 'boolean' }).notNull().default(true),
+	sparkIntroUsed: integer('spark_intro_used', { mode: 'boolean' }).notNull().default(false),
+	sparkSuperLikes: integer('spark_super_likes').notNull().default(0),
+	sparkBoosts: integer('spark_boosts').notNull().default(0),
+	sparkBoostUntil: integer('spark_boost_until').notNull().default(0),
+	sparkCheckedTo: integer('spark_checked_to').notNull().default(0),
+
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -879,6 +895,8 @@ export const datingSwipes = sqliteTable(
 			.references(() => characters.id, { onDelete: 'cascade' }),
 		liked: integer('liked', { mode: 'boolean' }).notNull(),
 		matched: integer('matched', { mode: 'boolean' }).notNull().default(false),
+		// A Super Like (counts against the week's Super Likes, not the day's likes)
+		superLike: integer('super_like', { mode: 'boolean' }).notNull().default(false),
 		day: integer('day').notNull(),
 		hour: integer('hour').notNull(),
 		minute: integer('minute').notNull()
@@ -887,6 +905,26 @@ export const datingSwipes = sqliteTable(
 );
 
 export type DatingSwipe = typeof datingSwipes.$inferSelect;
+
+// Someone on Spark who liked you (the Likes You list), rolled by the spark
+// catch-up and by Boosts. Liking them back is a match. Rows stay after you
+// swipe on them; the list only shows the ones still in your deck.
+export const datingAdmirers = sqliteTable(
+	'dating_admirers',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull()
+	},
+	(t) => [uniqueIndex('dating_admirers_game_character').on(t.gameId, t.characterId)]
+);
 
 // A character's dating-app bio, written once by the Content LLM from the card
 // and reused in every life. Without one the profile shows a trimmed description.

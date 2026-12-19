@@ -20,6 +20,7 @@ import './businessService';
 import './underworldService';
 
 import './socialService';
+import './datingService';
 
 import './goalsService';
 import './homeLifeService';

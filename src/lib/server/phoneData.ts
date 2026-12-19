@@ -88,10 +88,14 @@ export async function marketsData(game: Game) {
 
 /** Spark, the dating app: the deck of people you haven't met, and your matches. */
 export async function sparkData(game: Game, user: Viewer) {
+	const profiles = await datingService.profiles(game, user.id);
+	const likesYou = await datingService.likesYou(game, profiles);
 	return {
 		game,
-		profiles: await datingService.profiles(game, user.id),
-		matches: await datingService.matches(game.id)
+		profiles,
+		matches: await datingService.matches(game.id),
+		likesYou,
+		status: await datingService.status(game, likesYou.count)
 	};
 }
 

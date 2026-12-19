@@ -860,11 +860,43 @@ pure helpers are in `apps.ts`.
   haven't met in this life (no contact, no conversation of any kind, not
   swiped, not your encounter), one card at a time in a fixed per-life order
   (`seeded`). Pass / Like (buttons or ←/→), `POST /api/games/[gameId]/dating/swipe`
-  (`{ characterId, like }`), one swipe per profile (`dating_swipes`). No daily
-  like limit. A like matches at `matchChance(game)`: `MATCH_BASE_CHANCE` plus
+  (`{ characterId, like, superLike? }`), one swipe per profile (`dating_swipes`).
+  Daily like limit on the free plan (see Spark premium). A like matches at `matchChance(game)`: `MATCH_BASE_CHANCE` plus
   charisma, outfit tier, home tier and job rank (`matchFactors`; the chance is
   never shown to the player, by the user's choice),
   capped at `MATCH_MAX_CHANCE`.
+- **Spark premium** (`$lib/game/spark.ts`, all in `datingService`; the user
+  asked for "all the bullshit real dating apps got"). **Free**: `dailyLikes`
+  (8) a game day, reset at midnight (`minutesUntilLikesReset`), then a paywall
+  card (even Pass is blocked; a Super Like still works); 1 Super Like a week;
+  an ad card every `AD_EVERY` swipes (dismissal in `localStorage
+  sparkAdSeen:<gameId>`); Likes You as a count and blurred "?" cards (names and
+  faces **not sent**, as anonymous strangers). **Plus / Gold / Platinum**
+  (`SPARK_TIERS`, $15/$30/$50 a week): unlimited likes, Rewind, more weekly
+  Super Likes, no ads; Gold adds Likes You and a Boost a week; Platinum adds
+  `PRIORITY_BONUS`. Plans of 1 or 4 weeks (`SPARK_PLANS`, 4 = 25% off), the
+  first payment ever `INTRO_DISCOUNT` off (`games.sparkIntroUsed`). **They
+  renew by themselves**: the `spark` catch-up charges on `sparkRenewDay`; too
+  little money = "payment declined", back to free; cancelling
+  (`sparkAutoRenew` false, behind an "Are you sure?") runs to the end.
+  Switching starts a new period with no refund. Columns `games.spark*`.
+  - **Super Like** (↑): +`SUPER_LIKE_BONUS`, the week's allowance first
+    (counted from `dating_swipes.superLike` in the Monday-Sunday week), then
+    bought ones (`sparkSuperLikes`). **Rewind**: only the last swipe, only a
+    pass (undoing a missed like would be a free reroll). **Boost**
+    (`sparkBoosts`, `sparkBoostUntil`): `BOOST_MATCH_BONUS` for
+    `BOOST_MINUTES` of game time, and starting one makes each deck person like
+    you at match chance × `BOOST_ADMIRER_SHARE`. Packs (`SPARK_PACKS`) sell
+    both. Bonuses cap at `BOOSTED_MAX_CHANCE`.
+  - **Likes You** (`dating_admirers`): the `spark` catch-up rolls each deck
+    person each hour at match chance × `ADMIRER_DAILY_RATE` / 24 (first run
+    only starts `sparkCheckedTo`), one Lately line per run ("See who with
+    Spark Gold" on lower plans). **Liking an admirer always matches.** Only
+    admirers still in the deck count; passing one loses them.
+  - Endpoints (no time): `POST /api/games/[gameId]/dating/rewind`, `/boost`,
+    `/subscribe` (`{ tier, weeks }`), `/auto-renew` (`{ on }`), `/buy`
+    (`{ packId }`). `sparkData` adds `status` (`SparkStatus`) and `likesYou`.
+  - The app has tabs: Discover, Likes You, Matches, Premium.
 - **Bios**: a trimmed description (`trimBio`, `BIO_CHARS`) until the Content LLM
   has written one (`content_dating_bio.txt`, in the background for the next
   `BIO_PREFETCH` cards, cached per character in `dating_bios`). A failure is
