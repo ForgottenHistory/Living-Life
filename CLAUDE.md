@@ -539,6 +539,30 @@ Lately feed.
   (`textService.send`); empty sends (Generate) give none.
 - New locations `market` and `college` have **no art yet**.
 
+### Mini games (`$lib/game/minigames.ts`, `MiniGameModal.svelte`, `components/game/minigames/`)
+
+A short round before a **work shift**, a **training session** or a **night
+class**, themed on what you're doing. **Optional**: the modal opens on
+Work / a training duration / Attend with Skip and Play (and "Stop and skip"
+mid-round); skipping keeps the old result. The action runs after it either way.
+
+- Three kinds, each themed per career / training / course (`CAREER_GAMES`,
+  `TRAINING_GAMES`, `COURSE_GAMES`): **orders** (`OrdersGame`: memorise an
+  order, make it in the same order; barista, bartender, chef, promoter,
+  creativity practice, drawing, speaking and cooking classes), **timing**
+  (`TimingGame`: stop the marker in a shrinking zone, Space or the button;
+  trainer, gym, home gym, run), **figures** (`FiguresGame`: sums, multiplying
+  or number sequences against the clock, keys 1-4; clerk, realtor, study,
+  the logic class). A career or training with no entry just has no game.
+- Score 0-1, played and scored in the browser; the server only clamps it
+  (`parseMiniGameScore`). Sent as `miniGame` to `/work`, `/train` and
+  `/course/attend`. A shift gets `miniGamePerformance` (up to
+  `MINIGAME_PERFORMANCE_BONUS`, +4, shown as "+4 for a sharp shift" in the
+  performance note); a session `miniGameXp` (up to `MINIGAME_XP_BONUS`, +50%).
+- The city page owns the modal and lends `playMiniGame` through
+  `cityContext` (optional: the phone's runner has none, so no game there).
+  Cooking at home has no game yet.
+
 ### People from your routine (`$lib/game/people.ts`, `peopleService.ts`)
 
 Characters come from your life, not only from chance. Tunables and pure

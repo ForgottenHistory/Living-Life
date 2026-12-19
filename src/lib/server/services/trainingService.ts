@@ -43,6 +43,7 @@ import {
 	sessionXpFor,
 	sessionsTotal
 } from '$lib/game/courses';
+import { miniGameXp } from '$lib/game/minigames';
 
 const money = (n: number) => Math.round(n * 100) / 100;
 
@@ -99,8 +100,10 @@ class TrainingService {
 	 * charges a day fee unless you're a member. Experience is granted even if
 	 * it exhausts you (judged at the end, like a shift). Creativity practice at
 	 * SELL_MIN_LEVEL or above works toward finished pieces you can sell.
+	 * `miniGame` is the session's mini game score (0-1, null when skipped): a
+	 * good one adds experience (`miniGameXp`).
 	 */
-	async train(gameId: number, userId: number, trainingId: string, minutes: number): Promise<(TrainingResult & { fee: number; piecesFinished: number }) | null> {
+	async train(gameId: number, userId: number, trainingId: string, minutes: number, miniGame: number | null = null): Promise<(TrainingResult & { fee: number; piecesFinished: number }) | null> {
 		const game = await this.game(gameId, userId);
 		if (!game) return null;
 		const training = getTraining(trainingId);
@@ -121,7 +124,7 @@ class TrainingService {
 			},
 			minutes
 		);
-		const xp = trainingXp(training, minutes, game.homeId);
+		const xp = miniGameXp(trainingXp(training, minutes, game.homeId), miniGame);
 		const gained = await lifeService.gainSkill(game, training.skill, xp);
 
 		let piecesFinished = 0;
@@ -264,9 +267,10 @@ class TrainingService {
 
 	/**
 	 * Attend a session of a course you're enrolled in: at the college, during
-	 * the session, once a day. Runs to the session's end; experience by the minute.
+	 * the session, once a day. Runs to the session's end; experience by the
+	 * minute, plus the mini game's bonus (`miniGame`, as for `train`).
 	 */
-	async attend(gameId: number, userId: number, courseId: string): Promise<(TrainingResult & { minutes: number }) | null> {
+	async attend(gameId: number, userId: number, courseId: string, miniGame: number | null = null): Promise<(TrainingResult & { minutes: number }) | null> {
 		const game = await this.game(gameId, userId);
 		if (!game) return null;
 		const course = getCourse(courseId);
@@ -281,7 +285,7 @@ class TrainingService {
 		const minutes = minutesLeftInSession(course, game.hour, game.minute);
 
 		const spent = spendTime(game, minutes);
-		const xp = sessionXpFor(course, minutes);
+		const xp = miniGameXp(sessionXpFor(course, minutes), miniGame);
 		const gained = await lifeService.gainSkill(game, course.skill, xp);
 		await db
 			.update(courseEnrollments)

@@ -46,6 +46,7 @@ import {
 	getHustle,
 	hustleOpenAt
 } from '$lib/game/hustles';
+import { miniGamePerformance } from '$lib/game/minigames';
 
 export interface WorkResult extends ActionResult {
 	minutes: number;
@@ -162,8 +163,10 @@ class EmploymentService {
 	/**
 	 * Work the rest of the current shift. You must be at the workplace during
 	 * your shift; arriving late means fewer hours and less pay. Paid on the spot.
+	 * `miniGame` is the shift's mini game score (0-1), null when skipped: a
+	 * good one adds performance (`miniGamePerformance`).
 	 */
-	async work(gameId: number, userId: number): Promise<WorkResult | null> {
+	async work(gameId: number, userId: number, miniGame: number | null = null): Promise<WorkResult | null> {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
 
@@ -207,6 +210,11 @@ class EmploymentService {
 		if (game.fatigue >= WORN_OUT_FATIGUE) {
 			change -= PERFORMANCE_WORN_OUT_PENALTY;
 			reasons.push('exhausted');
+		}
+		const bonus = miniGamePerformance(miniGame);
+		if (bonus > 0) {
+			change += bonus;
+			reasons.push(`+${bonus} for a sharp shift`);
 		}
 		let performance = Math.max(0, Math.min(PERFORMANCE_MAX, game.jobPerformance + change));
 		let rankShifts = game.rankShifts + 1;
