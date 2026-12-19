@@ -18,6 +18,8 @@
 	// (end careers imports)
 
 	// ── skills imports ──
+	import TrainingPanel from '$lib/components/game/TrainingPanel.svelte';
+	import SkillsPanel from '$lib/components/game/SkillsPanel.svelte';
 	// (end skills imports)
 
 	// ── people imports ──
@@ -655,6 +657,7 @@
 						<!-- (end careers) -->
 
 						<!-- ── skills ── -->
+						<TrainingPanel {game} enrollments={data.enrollments} />
 						<!-- (end skills) -->
 
 						<!-- ── people ── -->
@@ -808,6 +811,7 @@
 				<!-- (end careers side) -->
 
 				<!-- ── skills (side) ── -->
+				<SkillsPanel skills={game.skills} day={game.day} hour={game.hour} enrollments={data.enrollments} />
 				<!-- (end skills side) -->
 
 				<!-- ── people (side) ── -->

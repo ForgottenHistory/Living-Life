@@ -392,6 +392,13 @@ export const games = sqliteTable('games', {
 	// (end careers)
 
 	// ── skills ──
+	// Training ($lib/game/training.ts): the gym membership runs while day < this.
+	gymMemberUntilDay: integer('gym_member_until_day'),
+	// Meals' worth of groceries in the cupboard, for cooking at home.
+	groceries: integer('groceries').notNull().default(0),
+	// Creativity: minutes of practice toward the next finished piece, and finished pieces to sell.
+	artProgress: integer('art_progress').notNull().default(0),
+	artPieces: integer('art_pieces').notNull().default(0),
 	// (end skills)
 
 	// ── people ──
@@ -501,6 +508,32 @@ export type WorkedShift = typeof workedShifts.$inferSelect;
 // (end careers)
 
 // ── skills ──
+/**
+ * Night classes at the college ($lib/game/courses.ts): one row per course you
+ * enrolled in. Sessions are the next `sessionsTotal` meetings from enrolling;
+ * the course ends after the last (`endDay` at the course's end hour), and the
+ * `courses` catch-up settles it ('active' → 'completed').
+ */
+export const courseEnrollments = sqliteTable('course_enrollments', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	courseId: text('course_id').notNull(),
+	enrolledDay: integer('enrolled_day').notNull(),
+	// The day of the last session
+	endDay: integer('end_day').notNull(),
+	sessionsTotal: integer('sessions_total').notNull(),
+	sessionsAttended: integer('sessions_attended').notNull().default(0),
+	// The day you last attended, so a session can't be attended twice
+	lastAttendedDay: integer('last_attended_day'),
+	status: text('status').$type<'active' | 'completed'>().notNull().default('active'),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type CourseEnrollment = typeof courseEnrollments.$inferSelect;
 // (end skills)
 
 // ── people ──

@@ -25,6 +25,7 @@ import { spendTime, spendTimeAwake } from '$lib/game/needs';
 import { getHome, sleepQualityOf } from '$lib/game/homes';
 import { profileBlock } from '$lib/game/profile';
 import { lifeService } from './lifeService';
+import { CHAT_CHARISMA_XP } from '$lib/game/training';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -448,6 +449,8 @@ class SceneService {
 				minute: next.minute,
 				hunger: next.hunger,
 				fatigue: next.fatigue,
+				// Talking to people builds charisma (only lines you actually say)
+				...(text ? { skills: (await lifeService.gainSkill(game, 'charisma', CHAT_CHARISMA_XP)).skills } : {}),
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, game.id))

@@ -8,6 +8,7 @@ import { meetupOver } from '$lib/game/meetups';
 import { contactService } from '$lib/server/services/contactService';
 import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
+import { trainingService } from '$lib/server/services/trainingService';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -74,6 +75,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end careers data)
 
 	// ── skills data ──
+	// Night classes you're in or have taken
+	const enrollments = await trainingService.enrollments(game.id);
 	// (end skills data)
 
 	// ── people data ──
@@ -99,6 +102,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end careers return)
 
 		// ── skills return ──
+		enrollments,
 		// (end skills return)
 
 		// ── people return ──
