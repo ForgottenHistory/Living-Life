@@ -2,6 +2,7 @@
 	import type { User } from '$lib/server/db/schema';
 	import { onMount } from 'svelte';
 	import { getEncountersCache, setEncountersCache, type EncounterList, type EncounterListItem } from '$lib/stores/encounters';
+	import { relationshipLevel } from '$lib/game/people';
 	import { getContactsCache, setContactsCache, type ContactList, type ContactListItem } from '$lib/stores/contacts';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -357,7 +358,11 @@
 									</div>
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2 mb-0.5">
-											<h4 class="font-bold text-[var(--text-primary)] truncate">{contact.name}</h4>
+											<h4 class="font-bold text-[var(--text-primary)] truncate">
+												{contact.name}
+												<!-- How close you are (people.ts) -->
+												<span class="ml-1 text-[0.65rem] font-normal uppercase tracking-wider text-[var(--text-muted)]">{relationshipLevel(contact.relationship ?? 0).label}</span>
+											</h4>
 											{#if contact.lastText?.hour != null}
 												<span class="text-xs tabular-nums flex-shrink-0 {PHASE_TEXT[phaseAt(contact.lastText.hour).id]}">
 													{contact.lastText.day === list.day ? '' : `${weekdayLabel(contact.lastText.day ?? 1).slice(0, 3)} `}{timeLabel(contact.lastText.hour, contact.lastText.minute ?? 0)}

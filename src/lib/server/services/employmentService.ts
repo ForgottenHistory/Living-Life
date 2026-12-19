@@ -8,6 +8,8 @@ import { memoryService } from './memoryService';
 import { textService } from './textService';
 import { lifeService } from './lifeService';
 import { NO_CAREER } from './careerService';
+
+import { peopleService } from './peopleService';
 import { MINUTES_PER_HOUR, hourLabel, weekdayLabel } from '$lib/game/clock';
 import { STARVING_AT, spendTime } from '$lib/game/needs';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -125,6 +127,8 @@ class EmploymentService {
 			})
 			.where(eq(games.id, gameId))
 			.returning();
+		// Your new coworkers (or the old ones, back at a job you had before)
+		await peopleService.hire(updated, userId);
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
 		// A meetup they've given up on by now: they text you about it (in the background)
@@ -149,6 +153,9 @@ class EmploymentService {
 			.where(eq(games.id, gameId))
 			.returning();
 		await lifeService.log(updated, 'career', `Quit your job as ${job.title} at ${getLocation(job.locationId).name}.`, 'neutral');
+
+		// They're former coworkers now
+		await peopleService.quit(updated, game.jobId);
 		return updated;
 	}
 

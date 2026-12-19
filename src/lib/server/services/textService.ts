@@ -18,6 +18,7 @@ import { spendTimeAwake } from '$lib/game/needs';
 import { TEXT_CHARISMA_XP } from '$lib/game/training';
 import { lifeService } from './lifeService';
 import { readPrompt } from '../prompts';
+import { peopleService } from './peopleService';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
 import { sdService } from './sdService';
@@ -257,6 +258,7 @@ class TextService {
 			// Cleared first, and only by one caller: actions in a row don't text twice
 			if (!(await contactService.clearMeetupIf(game.id, person.characterId, meetup))) continue;
 			if (person.nearby) continue;
+			await peopleService.stoodUp(game, person.characterId);
 			await this.textStoodUp(game, userId, person.characterId, meetup);
 		}
 	}
@@ -371,6 +373,8 @@ class TextService {
 		// Your life as it shows: home, job, skills (profile.ts)
 		const profile = profileBlock(game, userName);
 		if (profile) lines.push(profile);
+		// Coworkers, regulars, how close you are, a favour asked (peopleService)
+		lines.push(...(await peopleService.scenarioLines(game, character, userName, { locationId: null })));
 		// What they remember of meeting you in person is in the thread itself,
 		// where it happened (see promptHistory)
 		return lines.join('\n');

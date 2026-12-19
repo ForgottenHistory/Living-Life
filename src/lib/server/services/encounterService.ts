@@ -9,6 +9,7 @@ import { getMeal } from '$lib/game/meals';
 import { getJob } from '$lib/game/jobs';
 import { getHustle } from '$lib/game/hustles';
 import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
+import { peopleService } from './peopleService';
 
 /**
  * Chance that arriving somewhere public, waiting there, or finishing a shift
@@ -112,9 +113,22 @@ class EncounterService {
 		const place = getLocation(locationId);
 		// Someone's own place: only them, by plan; nobody turns up by chance
 		if (!place.isPublic && place.ownerCharacterId === undefined) return NO_ENCOUNTER;
+		// Arriving, waiting or eating somewhere public counts as a visit (regulars)
+		await peopleService.visit({ id: gameId }, locationId, activity, at);
 		const meetup = await this.meetupHere(gameId, locationId, activity, at);
 		if (meetup) return meetup;
 		if (!place.isPublic) return NO_ENCOUNTER;
+		// People from your routine first: a coworker after your shift, the place's regular in their hours
+		const tied = await peopleService.tiedHere(userId, gameId, locationId, activity, at);
+		if (tied !== null) {
+			return {
+				encounterCharacterId: tied,
+				encounterApproach: (Math.random() < CHARACTER_APPROACH_CHANCE ? 'character' : 'player') as EncounterApproach,
+				encounterActivity: activity,
+				encounterConversationId: null
+			};
+		}
+		// Otherwise anyone in the library, by chance
 		if (Math.random() >= ENCOUNTER_CHANCE) return NO_ENCOUNTER;
 
 		const pool = await db
@@ -158,6 +172,9 @@ class EncounterService {
 			.update(contacts)
 			.set({ meetupLocationId: null, meetupDay: null, meetupHour: null })
 			.where(eq(contacts.id, due.contact.id));
+		// Turning up counts (and finishes a "come to my thing" favour)
+		const [game] = await db.select().from(games).where(eq(games.id, gameId)).limit(1);
+		if (game) await peopleService.meetupKept(game, due.contact.characterId);
 		return {
 			encounterCharacterId: due.contact.characterId,
 			encounterApproach: 'planned' as const,

@@ -80,6 +80,10 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end skills data)
 
 	// ── people data ──
+	// Coworkers, this place's regular, and favours people have asked (peopleService)
+	const { peopleService } = await import('$lib/server/services/peopleService');
+	const peopleView = await peopleService.cityView(game, user.id, (characterId) => encounterService.isStranger(game, user.id, characterId));
+	const favours = await peopleService.openFavours(game);
 	// (end people data)
 
 	// ── city life data ──
@@ -106,6 +110,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end skills return)
 
 		// ── people return ──
+		peopleView,
+		favours,
 		// (end people return)
 
 		// ── city life return ──

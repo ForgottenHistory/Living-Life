@@ -3,6 +3,7 @@
 	import type { Message } from '$lib/server/db/schema';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
+	import { relationshipLevel } from '$lib/game/people';
 	import MeetupModal from '$lib/components/game/MeetupModal.svelte';
 	import { meetupLabel, type Meetup } from '$lib/game/meetups';
 	import { getLocation, registerPlaces } from '$lib/game/city';
@@ -444,6 +445,13 @@
 					<h1 class="text-2xl font-bold text-[var(--text-primary)] leading-tight truncate">{character.name}</h1>
 					<div class="flex items-center gap-2 flex-wrap">
 						<p class="text-sm text-[var(--text-muted)]">{sending ? 'typing…' : 'Texting'}</p>
+						<!-- How close you are (people.ts) -->
+						<span
+							class="text-xs px-2 py-0.5 rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] tabular-nums"
+							title="{Math.round(data.relationship)} points"
+						>
+							{relationshipLevel(data.relationship).label}
+						</span>
 						<!-- Mood and state (Cupid-AI's status bar); the goal is private, on hover -->
 						{#if status.mood}
 							<span

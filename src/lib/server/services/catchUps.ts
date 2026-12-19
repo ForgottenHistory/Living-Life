@@ -14,6 +14,7 @@ import './trainingService';
 // (end skills)
 
 // ── people ──
+import './peopleService';
 // (end people)
 
 // ── city life ──

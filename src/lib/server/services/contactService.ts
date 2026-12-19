@@ -36,6 +36,8 @@ export interface ContactListItem {
 	unread: number;
 	/** The meetup planned with them, as stored (may be over: check `meetupOver`). */
 	meetup: Meetup | null;
+	/** How close you are: points (people.ts relationshipLevel). */
+	relationship: number;
 }
 
 /**
@@ -82,7 +84,8 @@ class ContactService {
 				minute: contacts.minute,
 				meetupLocationId: contacts.meetupLocationId,
 				meetupDay: contacts.meetupDay,
-				meetupHour: contacts.meetupHour
+				meetupHour: contacts.meetupHour,
+				relationship: contacts.relationship
 			})
 			.from(contacts)
 			.innerJoin(characters, eq(contacts.characterId, characters.id))
