@@ -5,7 +5,7 @@
 	import { PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from '$lib/components/game/buttons';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
-	import { DATING_APP_NAME, MATCH_BASE_CHANCE, matchChance, matchFactors } from '$lib/game/apps';
+	import { DATING_APP_NAME } from '$lib/game/apps';
 
 	/**
 	 * Spark, the dating app: one profile at a time (portrait, name, bio), Pass
@@ -18,19 +18,15 @@
 	}: {
 		/** What the page's load returns (the phone fetches the same from /api/phone-app). */
 		data: Omit<PageData, 'user'>;
-		/** Inside the phone: no page header, just the figure and the content. */
+		/** Inside the phone: no page header, just the content. */
 		embedded?: boolean;
 	} = $props();
 
 	let game = $derived(data.game);
 	let profile = $derived(data.profiles[0] ?? null);
-	let chance = $derived(matchChance(game));
-	let factors = $derived(matchFactors(game));
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let notice = $state<{ text: string; characterId: number | null } | null>(null);
-
-	const percent = (n: number) => `${Math.round(n * 100)}%`;
 
 	async function swipe(like: boolean) {
 		if (!profile || busy) return;
@@ -70,13 +66,6 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
-
-{#snippet figure()}
-			<div title={factors.length ? factors.map((f) => `${f.label} +${percent(f.value)}`).join(' · ') : 'Better clothes, a better home, charisma and a career help'}>
-				<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Match chance</p>
-				<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">{percent(chance)}</p>
-			</div>
-{/snippet}
 
 {#snippet content()}
 	<div class="@container">
@@ -135,7 +124,7 @@
 					<h3 class={SECTION_HEADING}>Matches ({data.matches.length})</h3>
 					{#if data.matches.length === 0}
 						<p class="mt-3 text-sm text-[var(--text-muted)]">
-							No matches yet. Starting odds are {percent(MATCH_BASE_CHANCE)}; better clothes, a nicer place, charisma and a career raise them.
+							No matches yet. Better clothes, a nicer place, charisma and a career help.
 						</p>
 					{:else}
 						<div class="mt-3 space-y-2">
@@ -169,13 +158,10 @@
 {/snippet}
 
 {#if embedded}
-	<div class="mb-5 text-center">{@render figure()}</div>
 	{@render content()}
 {:else}
 	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
-		<MoneyHeader title={DATING_APP_NAME} subtitle="People in the city you haven't met yet · swiping takes no time" clock={game} money={game.money}>
-			{@render figure()}
-		</MoneyHeader>
+		<MoneyHeader title={DATING_APP_NAME} subtitle="People in the city you haven't met yet · swiping takes no time" clock={game} money={game.money} />
 
 		<div class="flex-1 min-h-0 overflow-y-auto p-6">
 			{@render content()}

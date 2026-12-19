@@ -862,7 +862,8 @@ pure helpers are in `apps.ts`.
   (`seeded`). Pass / Like (buttons or ←/→), `POST /api/games/[gameId]/dating/swipe`
   (`{ characterId, like }`), one swipe per profile (`dating_swipes`). No daily
   like limit. A like matches at `matchChance(game)`: `MATCH_BASE_CHANCE` plus
-  charisma, outfit tier, home tier and job rank (`matchFactors`, shown on hover),
+  charisma, outfit tier, home tier and job rank (`matchFactors`; the chance is
+  never shown to the player, by the user's choice),
   capped at `MATCH_MAX_CHANCE`.
 - **Bios**: a trimmed description (`trimBio`, `BIO_CHARS`) until the Content LLM
   has written one (`content_dating_bio.txt`, in the background for the next
