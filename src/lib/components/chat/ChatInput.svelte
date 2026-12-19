@@ -27,9 +27,11 @@
 		characterName?: string;
 		/** See-through bar, for pages with art behind the chat (encounter scene stage). */
 		translucent?: boolean;
+		/** Tighter bar and buttons, for a narrow column (the phone's thread). */
+		compact?: boolean;
 	}
 
-	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, onPassTime, onPlanMeetup, onMeetAtTheirPlace, characterName = 'them', translucent = false }: Props = $props();
+	let { disabled, hasAssistantMessages, impersonating, generatingImage, onSend, onGenerate, onRegenerate, onImpersonate, onGenerateImage, onSceneAction, onGoSomewhere, onPassTime, onPlanMeetup, onMeetAtTheirPlace, characterName = 'them', translucent = false, compact = false }: Props = $props();
 
 	let input = $state('');
 	let showImageDropdown = $state(false);
@@ -152,11 +154,11 @@
 <svelte:window onclick={handleClickOutside} />
 
 <div
-	class="border-t px-6 py-4 {translucent
+	class="border-t {compact ? 'px-2 py-2' : 'px-6 py-4'} {translucent
 		? 'bg-[var(--bg-primary)]/60 backdrop-blur border-[var(--border-primary)]/60'
 		: 'bg-[var(--bg-secondary)] border-[var(--border-primary)]'}"
 >
-	<div class="max-w-4xl mx-auto flex items-end gap-3">
+	<div class="max-w-4xl mx-auto flex items-end {compact ? 'gap-1' : 'gap-3'}">
 		<div class="flex items-center">
 			<!-- Scene Actions Dropdown (Tenants): the narrator describes something -->
 			{#if onSceneAction}
@@ -164,7 +166,7 @@
 					<button
 						onclick={() => (showActionsDropdown = !showActionsDropdown)}
 						{disabled}
-						class="p-3 text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
+						class="{compact ? 'p-1.5' : 'p-3'} text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
 						title="Scene actions"
 						aria-label="Scene actions"
 					>
@@ -222,7 +224,7 @@
 					<button
 						onclick={() => (showLocationDropdown = !showLocationDropdown)}
 						{disabled}
-						class="p-3 text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
+						class="{compact ? 'p-1.5' : 'p-3'} text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
 						title="Location"
 						aria-label="Location"
 					>
@@ -299,7 +301,7 @@
 					<button
 						onclick={() => (showImpersonateDropdown = !showImpersonateDropdown)}
 						disabled={disabled || impersonating}
-						class="p-3 text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
+						class="{compact ? 'p-1.5' : 'p-3'} text-[var(--text-muted)] hover:text-[var(--accent-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
 						title="Impersonate (AI writes as you)"
 					>
 						{#if impersonating}
@@ -358,7 +360,7 @@
 				<button
 					onclick={() => (showImageDropdown = !showImageDropdown)}
 					disabled={disabled || generatingImage}
-					class="p-3 text-[var(--text-muted)] hover:text-[var(--accent-secondary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
+					class="{compact ? 'p-1.5' : 'p-3'} text-[var(--text-muted)] hover:text-[var(--accent-secondary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
 					title="Generate Image"
 				>
 					{#if generatingImage}
@@ -417,7 +419,7 @@
 			<button
 				onclick={onRegenerate}
 				disabled={disabled || !hasAssistantMessages}
-				class="p-3 text-[var(--text-muted)] hover:text-[var(--text-secondary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
+				class="{compact ? 'p-1.5' : 'p-3'} text-[var(--text-muted)] hover:text-[var(--text-secondary)] disabled:opacity-30 disabled:cursor-not-allowed transition rounded-lg hover:bg-[var(--bg-tertiary)]"
 				title="Regenerate last response"
 			>
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -433,7 +435,7 @@
 				oninput={handleInput}
 				onscroll={syncScroll}
 				onkeydown={handleKeydown}
-				placeholder={impersonating ? "Generating..." : "Type a message..."}
+				placeholder={impersonating ? "Generating..." : compact ? "Message" : "Type a message..."}
 				disabled={impersonating}
 				rows="1"
 				class="rp-input-textarea"
@@ -447,7 +449,7 @@
 		<button
 			onclick={handleSubmit}
 			{disabled}
-			class="px-6 py-3 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
+			class="{compact ? 'px-3 py-2.5 text-sm' : 'px-6 py-3'} bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
 			title={input.trim() || !onGenerate ? 'Send message' : 'Generate bot response'}
 		>
 			{#if input.trim() || !onGenerate}

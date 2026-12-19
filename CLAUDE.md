@@ -266,24 +266,50 @@ over, Sleep) pinned at its top, then **only what this place offers** (Work,
 Eat, the systems' panels). **Anything that isn't about the place you're
 standing in goes in the phone, not on the page.**
 
-**The phone** (`Phone.svelte`, on the city page only): its top edge peeks up
-from the bottom of the stage; clicking it slides it open over a dimmed page
-(Escape, the home bar or the backdrop put it away). Home screen: the clock,
-an **Up next** card (next shift, meetups, rent, soonest first), a grid of
-apps and a dock (Messages, Activity, Calendar, Wallet). Apps are the
-existing cards rendered inside the phone: **Messages** (contacts, linking to
-their threads), **Activity** (`LifeFeed`), **Calendar**, **Wallet** (cash,
-rent owed via `HousingPanel part="owed"`, `PortfolioCard`), **News**
-(`WhatsOnPanel`), **Career** (`CareerPanel part="mine"`), **Skills**,
-**People** (favours, coworkers, regulars), **Business**, **Reputation**,
-**Goals**, **Memories** (Remembered). **Markets, Spark and Lens** are icons
-that open their own pages. Badges: unread texts, feed lines since you last
-opened Activity (`localStorage phoneFeedSeen:<gameId>`), meetups, open
-favours, raise requests, rent owed; their sum shows on the closed phone.
-The phone gets the page's `data` and sits inside the page, so its panels use
-`getCityActions()` like the rest. **A new system's status card becomes an
-app (or joins one) in `Phone.svelte`; only its actions at a place go in Do
-here.** `CareerPanel` and `HousingPanel` take `part` to split the two.
+**The phone** (`Phone.svelte` loads it, `PhoneBody.svelte` is the device;
+mounted by `MainLayout` on every game page, `GAME_PATHS`). On the city page
+its top edge peeks up from the bottom of the stage (`handle="peek"`, placed
+by MainLayout's `phoneAnchor`); on other pages, which have things along the
+bottom (a chat's input), it's out of sight with a tab on the right edge
+(`'tab'`). Opening slides it over a dimmed page (Escape, the home bar or the
+backdrop go back a step, then put it away). Home screen: the clock, an **Up
+next** card (next shift, meetups, rent, soonest first), a grid of apps and a
+dock (Messages, Activity, Calendar, Wallet). Apps are the existing cards
+rendered inside the phone: **Messages** (contacts, and their threads),
+**Activity** (`LifeFeed`), **Calendar**, **Wallet** (cash, rent owed via
+`HousingPanel part="owed"`, `PortfolioCard`), **News** (`WhatsOnPanel`),
+**Career** (`CareerPanel part="mine"`), **Skills**, **People** (favours,
+coworkers, regulars), **Business**, **Reputation**, **Goals**, **Memories**
+(Remembered). Badges: unread texts, feed lines since you last opened
+Activity (`localStorage phoneFeedSeen:<gameId>`), meetups, open favours,
+raise requests, rent owed; their sum shows on the closed phone.
+
+- **Data:** `phoneView()` in `$lib/server/phoneData.ts`, served by
+  `GET /api/phone-home`; `Phone.svelte` refetches whenever the page's data
+  changes or `contactsUpdated` fires (cache in `$lib/stores/phone.ts`). The
+  city page's own load only has what the stage and Do here need.
+- **Actions:** on the city page the phone's panels act through the page
+  (`getCityActions()`); elsewhere `PhoneBody` sets the same context with its
+  own runner (no time-passing screen, notices inside the phone).
+- **Markets, Spark, Lens and text threads open inside the phone too.** Each
+  is a component in `$lib/components/apps/` (`MarketsApp`, `SparkApp`,
+  `LensApp`, `TextThread`) with an `embedded` prop, used by both its page
+  (`/markets`, `/apps/dating`, `/apps/social`, `/phone/[characterId]`, now
+  thin wrappers) and the phone, with the same data: `marketsData` /
+  `sparkData` / `lensData` / `threadData` in `phoneData.ts`, for the phone
+  through `GET /api/phone-app/[app]` and
+  `GET /api/phone-app/thread/[characterId]`. They lay out by **container
+  queries** (`@container`, `@2xl:`), not viewport breakpoints, so they fit
+  the phone's width. **Any link to `/phone/<id>` inside the phone opens that
+  thread in the phone** (`onLink`). The embedded thread has no portrait or
+  Remembered panel, uses `ChatInput compact`, and moves its `MeetupModal`
+  out to `document.body` (the phone is a transformed box, which would trap a
+  fixed dialog).
+- **A new system's status card becomes an app (or joins one) in
+  `PhoneBody.svelte`; only its actions at a place go in Do here.**
+  `CareerPanel` and `HousingPanel` take `part` to split the two.
+- Sections below written before the phone say a card is "in the side
+  column" or on the city page's Apps card: those are phone apps now.
 
 **Go somewhere** is the button at the top of Do here ("N of M open when you'd arrive") that
 opens `TravelModal.svelte`, since the city keeps growing: a grid of picture

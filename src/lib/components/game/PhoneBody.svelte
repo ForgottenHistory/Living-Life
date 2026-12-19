@@ -7,6 +7,7 @@
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
+	import TextThread from '$lib/components/apps/TextThread.svelte';
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { getHome } from '$lib/game/homes';
@@ -227,12 +228,64 @@
 	let app = $state<AppId | null>(null);
 	let appLabel = $derived([...grid, ...dock].find((a) => a.id === app)?.label ?? '');
 
+	// Messages: the thread that's open (null is the list of contacts). Loaded
+	// when opened, as its page loads it; from then on the thread keeps itself.
+	let threadId = $state<number | null>(null);
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let thread = $state<any>(null);
+	let threadName = $derived(
+		thread?.character.name ?? contacts.find((c) => c.characterId === threadId)?.name ?? ''
+	);
+
+	async function openThread(characterId: number) {
+		app = 'messages';
+		threadId = characterId;
+		thread = null;
+		notice = null;
+		problem = null;
+		try {
+			const response = await fetch(`/api/phone-app/thread/${characterId}`);
+			const result = await response.json().catch(() => ({}));
+			if (threadId !== characterId) return;
+			if (!response.ok) {
+				problem = result.error ?? 'Failed to load the thread';
+				threadId = null;
+				return;
+			}
+			thread = result;
+			// Opening it read it
+			loadContacts();
+		} catch {
+			if (threadId !== characterId) return;
+			problem = 'Failed to load the thread';
+			threadId = null;
+		}
+	}
+
+	function closeThread() {
+		threadId = null;
+		thread = null;
+		loadContacts();
+	}
+
+	// Any link to a text thread inside the phone (a contact, a meetup, a
+	// memory, a favour) opens it here, not as a page
+	function onLink(event: MouseEvent) {
+		const link = (event.target as Element).closest?.('a[href^="/phone/"]');
+		const id = Number(link?.getAttribute('href')?.slice('/phone/'.length));
+		if (!link || !Number.isInteger(id)) return;
+		event.preventDefault();
+		openThread(id);
+	}
+
 	function isBig(id: AppId | null): id is BigApp {
 		return BIG_APPS.includes(id as BigApp);
 	}
 
 	function launch(id: AppId) {
 		app = id;
+		threadId = null;
+		thread = null;
 		notice = null;
 		problem = null;
 		if (isBig(id)) loadApp(id);
@@ -248,7 +301,8 @@
 
 	/** The bar at the bottom of the screen: back to the home screen, then away. */
 	function home() {
-		if (app) app = null;
+		if (threadId !== null) closeThread();
+		else if (app) app = null;
 		else close();
 	}
 
@@ -424,7 +478,8 @@
 				</button>
 			{/if}
 
-			<div class="contents" inert={!open} aria-hidden={!open}>
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+			<div class="contents" inert={!open} aria-hidden={!open} onclick={onLink}>
 				<!-- Wallpaper: wherever you are, far out of focus -->
 				{#if wallpaper && !app}
 					{#key wallpaper}
@@ -490,17 +545,31 @@
 					<div class="relative flex items-center gap-2 px-4 pt-3 pb-3 border-b border-[var(--border-primary)] flex-shrink-0">
 						<button
 							type="button"
-							onclick={() => (app = null)}
+							onclick={() => (threadId !== null ? closeThread() : (app = null))}
 							class="p-2 -ml-1 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition"
-							aria-label="Back to the home screen"
+							aria-label={threadId !== null ? 'Back to Messages' : 'Back to the home screen'}
 						>
 							<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
 							</svg>
 						</button>
-						<h2 class="text-lg font-semibold text-[var(--text-primary)]">{appLabel}</h2>
+						<h2 class="text-lg font-semibold text-[var(--text-primary)] truncate">{threadId !== null ? threadName : appLabel}</h2>
 					</div>
 
+					{#if threadId !== null}
+						<!-- A text thread: its own scroller and input, edge to edge -->
+						<div class="relative flex-1 min-h-0 animate-slide-up">
+							{#if !thread}
+								<div class="flex justify-center py-10" role="status" aria-label="Loading">
+									<div class="w-6 h-6 border-2 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin"></div>
+								</div>
+							{:else}
+								{#key thread.conversationId}
+									<TextThread data={thread} embedded />
+								{/key}
+							{/if}
+						</div>
+					{:else}
 					{#key app}
 						<div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 space-y-7 animate-slide-up">
 							{#if notice}
@@ -680,6 +749,7 @@
 							{/if}
 						</div>
 					{/key}
+					{/if}
 				{/if}
 
 				<!-- Home bar: back to the home screen, then away -->
