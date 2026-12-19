@@ -8,11 +8,14 @@
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { parseSdImage } from '$lib/sdImage';
 	import { initSocket } from '$lib/stores/socket';
+	import Phone from '$lib/components/game/Phone.svelte';
 
 	interface Props {
 		// getUserById strips the hash before anything reaches the client
 		user: Omit<User, 'passwordHash'>;
 		currentPath: string;
+		/** Where the phone sits along the bottom edge (Tailwind position classes). */
+		phoneAnchor?: string;
 	}
 
 	interface ActivePersonaInfo {
@@ -22,7 +25,12 @@
 		personaId: number | null;
 	}
 
-	let { user, currentPath }: Props = $props();
+	let { user, currentPath, phoneAnchor = 'right-4' }: Props = $props();
+
+	// The phone belongs to the game: it's on the pages you play on, not on the
+	// library and settings pages around it
+	const GAME_PATHS = ['/city', '/scene/', '/phone/', '/markets', '/apps/', '/casino', '/life'];
+	let inGame = $derived(GAME_PATHS.some((path) => currentPath.startsWith(path)));
 
 	let sidebarCollapsed = $state(false);
 	let topbarCollapsed = $state(false);
@@ -641,6 +649,10 @@
 				</svg>
 			</button>
 		</div>
+	{/if}
+
+	{#if inGame}
+		<Phone anchor={phoneAnchor} />
 	{/if}
 
 	<!-- Main Content Area -->

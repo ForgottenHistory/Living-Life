@@ -7,7 +7,6 @@
 	import TravelModal from '$lib/components/game/TravelModal.svelte';
 	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
-	import Phone from '$lib/components/game/Phone.svelte';
 	import HousingPanel from '$lib/components/game/HousingPanel.svelte';
 	import { setCityActions } from '$lib/components/game/cityContext';
 	import { getHome, sleepPlaceId } from '$lib/game/homes';
@@ -129,7 +128,6 @@
 	let callOverOpen = $state(false);
 	let travelOpen = $state(false);
 	let sleepTogetherOpen = $state(false);
-	let phoneOpen = $state(false);
 	// Someone over at your place: the scene with them is live here
 	let haveSomeoneOver = $derived(atHome && !!encounter && game.encounterConversationId !== null);
 
@@ -419,7 +417,7 @@
 	<title>{game.cityName} | Living Life</title>
 </svelte:head>
 
-<MainLayout user={data.user} currentPath="/city">
+<MainLayout user={data.user} currentPath="/city" phoneAnchor="right-4 xl:right-[29rem]">
 	<!-- One screen: the place itself fills it, edge to edge. The clock and needs
 	     sit over it like a HUD; where you are is bottom-left with whoever you've
 	     run into; what you can do here is the panel on the right. Everything
@@ -807,8 +805,6 @@
 			</div>
 		</section>
 	</div>
-
-	<Phone {data} bind:open={phoneOpen} />
 
 	<SleepModal
 		bind:show={sleepOpen}

@@ -3,7 +3,6 @@ import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
 import { encounterService } from '$lib/server/services/encounterService';
-import { memoryService, memoryHeading } from '$lib/server/services/memoryService';
 import { meetupOver } from '$lib/game/meetups';
 import { contactService } from '$lib/server/services/contactService';
 import { lifeService } from '$lib/server/services/lifeService';
@@ -13,16 +12,11 @@ import { businessService } from '$lib/server/services/businessService';
 
 import { underworldService } from '$lib/server/services/underworldService';
 
-import { datingService } from '$lib/server/services/datingService';
-import { socialService } from '$lib/server/services/socialService';
 
-import { goalsService } from '$lib/server/services/goalsService';
 import { homeLifeService } from '$lib/server/services/homeLifeService';
 
 import { trainingService } from '$lib/server/services/trainingService';
 
-import { cityLifeService } from '$lib/server/services/cityLifeService';
-import { headlineText } from '$lib/game/news';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -56,16 +50,6 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		encounter?.approach === 'character' &&
 		game.encounterConversationId === null;
 
-	// Exactly what characters recall, so a bad summary is visible rather than mysterious
-	const memories = (await memoryService.getMemories(game.id)).map((m) => ({
-		key: m.key,
-		// Where "Read" goes: the encounter, or the text thread
-		href: m.kind === 'text' ? `/phone/${m.characterId}` : `/scene/${m.conversationId}`,
-		characterName: m.characterName,
-		heading: memoryHeading(m),
-		summary: m.summary
-	}));
-
 	// Who you can call over: the people in your phone
 	const people = await contactService.list(game);
 	const contacts = people.map(({ characterId, name, image, place, nearby }) => ({
@@ -82,39 +66,20 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		.map((c) => ({ characterId: c.characterId, name: c.name, meetup: c.meetup! }))
 		.sort((a, b) => a.meetup.day - b.meetup.day || a.meetup.hour - b.meetup.hour);
 
-	// The life's feed: rent, moves, level-ups and whatever else happened
-	const lately = await lifeService.recent(game.id);
-
 	// Night classes you're in or have taken
 	const enrollments = await trainingService.enrollments(game.id);
 
-	// Coworkers, this place's regular, and favours people have asked (peopleService)
-	const { peopleService } = await import('$lib/server/services/peopleService');
-	const peopleView = await peopleService.cityView(game, user.id, (characterId) => encounterService.isStranger(game, user.id, characterId));
-	const favours = await peopleService.openFavours(game);
-
-	// Today's paper and the last few "your week" recaps
-	const headline = headlineText(game.id, game.day, game.cityName);
-	const recaps = (await cityLifeService.recaps(game.id)).map(({ week, text }) => ({ week, text }));
-
-	// Shares priced now, and lottery tickets waiting on a draw
+	// Lottery tickets waiting on a draw
 	const { marketService } = await import('$lib/server/services/marketService');
-	const portfolio = await marketService.portfolio(game);
 	const lottery = await marketService.tickets(game.id);
 
 	// Businesses you own (with this week's projection) and, standing in one, its applicants
 	const business = await businessService.view(game, user.id);
 
-	// The fixer's work, heat, reputation, your rival and the heist
+	// The fixer's work, heat and the heist
 	const underworld = await underworldService.view(game, user.id);
 
-	const phoneApps = {
-		matches: (await datingService.matches(game.id)).length,
-		postsToday: await socialService.postsToday(game.id, game.day)
-	};
-
-	// Your life goal's milestones, and home life (roommate, parties)
-	const goals = await goalsService.view(game);
+	// Home life (roommate, parties)
 	const homeLife = await homeLifeService.view(game);
 
 	return {
@@ -122,30 +87,12 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		game,
 		encounter,
 		pulledIntoChat,
-		memories,
 		contacts,
 		meetups,
-		lately,
-
 		enrollments,
-
-		peopleView,
-		favours,
-
-		headline,
-		recaps,
-
-		portfolio,
 		lottery,
-
 		business,
-
 		underworld,
-
-		phoneApps,
-
-		goals,
-		homeLife,
-
+		homeLife
 	};
 };

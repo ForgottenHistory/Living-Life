@@ -3,7 +3,7 @@ import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
 import { lifeService } from '$lib/server/services/lifeService';
-import { marketService } from '$lib/server/services/marketService';
+import { marketsData } from '$lib/server/phoneData';
 import '$lib/server/services/catchUps';
 
 // The stock market of the active life: every ticker priced now, and what you own
@@ -20,11 +20,5 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// The clock may have moved since (chat, texts): market news and the lottery catch up
 	const game = await lifeService.catchUp(active, user.id);
 
-	const quotes = marketService.quotes(game);
-	return {
-		user,
-		game,
-		quotes,
-		portfolio: await marketService.portfolio(game, quotes)
-	};
+	return { user, ...(await marketsData(game)) };
 };

@@ -3,8 +3,7 @@ import type { PageServerLoad } from './$types';
 import { getUserById } from '$lib/server/auth';
 import { gameService } from '$lib/server/services/gameService';
 import { lifeService } from '$lib/server/services/lifeService';
-import { personaService } from '$lib/server/services/personaService';
-import { socialService } from '$lib/server/services/socialService';
+import { lensData } from '$lib/server/phoneData';
 import '$lib/server/services/catchUps';
 
 // Lens, the social feed: your contacts' posts and yours, newest first
@@ -20,6 +19,6 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	if (!active) throw redirect(303, '/');
 	// The feed fills in on the catch-up (posts since you last looked)
 	const game = await lifeService.catchUp(active, user.id);
-	const userName = (await personaService.getActiveUserInfo(user.id)).name;
-	return { user, game, userName, posts: await socialService.feed(game.id, userName) };
+
+	return { user, ...(await lensData(game, user)) };
 };
