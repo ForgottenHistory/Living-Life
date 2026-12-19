@@ -301,7 +301,6 @@ export const LOCATIONS: readonly Location[] = [
 	// (end people)
 
 	// ── city life ──
-	,
 	{
 		id: 'wheels',
 		name: 'Wheels & Deals',
@@ -331,12 +330,10 @@ export const LOCATIONS: readonly Location[] = [
 			evening: 'The last shoppers at the tills before closing at eight, staff tidying the racks and turning the mannequins\' lights on in the window.',
 			night: 'Closed. The street empty, only the window display glowing.'
 		}
-	}
+	},
 	// (end city life)
 
 	// ── money ──
-	// (a leading comma: the entry before the markers has none)
-	,
 	{
 		id: 'casino',
 		name: 'The Gilded Ace',
@@ -351,7 +348,7 @@ export const LOCATIONS: readonly Location[] = [
 			evening: 'Just opened and filling up: well-dressed couples at the roulette wheel, the slots chiming, the first big bets of the night.',
 			night: 'In full swing: crowds three deep round the roulette wheel, whoops from a lucky streak at the slots, high rollers hunched over the blackjack tables, cocktails everywhere.'
 		}
-	}
+	},
 	// (end money)
 ];
 
