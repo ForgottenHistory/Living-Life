@@ -50,6 +50,7 @@
 	// (end underworld imports)
 
 	// ── apps imports ──
+	import PhoneAppsCard from '$lib/components/game/PhoneAppsCard.svelte';
 	// (end apps imports)
 
 	// ── goals imports ──
@@ -882,6 +883,7 @@
 				<!-- (end underworld side) -->
 
 				<!-- ── apps (side) ── -->
+				<PhoneAppsCard followers={game.followers} matches={data.phoneApps.matches} postsToday={data.phoneApps.postsToday} />
 				<!-- (end apps side) -->
 
 				<!-- ── goals (side) ── -->

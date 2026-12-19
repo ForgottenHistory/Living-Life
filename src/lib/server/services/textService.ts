@@ -18,6 +18,8 @@ import { spendTimeAwake } from '$lib/game/needs';
 import { TEXT_CHARISMA_XP } from '$lib/game/training';
 import { lifeService } from './lifeService';
 import { readPrompt } from '../prompts';
+import { metInPerson } from './matchScenario';
+import { DATING_APP_NAME, isAppMatch } from '$lib/game/apps';
 import { peopleService } from './peopleService';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
@@ -345,10 +347,17 @@ class TextService {
 	private async buildScenario(thread: TextThread, game: Game, userId: number, userName: string): Promise<string> {
 		const { character, contact } = thread;
 		const swappedAt = getLocation(contact.locationId).name;
+		// Matched on the dating app (datingService) rather than met in person
+		const howTheyMet = isAppMatch(contact.locationId)
+			? `They matched on ${DATING_APP_NAME}, a dating app, on ${stampLabel(contact)}, in the city of ${game.cityName}` +
+				((await metInPerson(game.id, character.id))
+					? ', and have since met in person.'
+					: ", and haven't met in person yet: they know each other only from their profiles and these texts.")
+			: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
 		const lines = [
 			[
 				`${userName} and ${character.name} are texting.`,
-				`They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`,
+				howTheyMet,
 				`It is now ${weekdayLabel(game.day)} ${phaseAt(game.hour).label.toLowerCase()}, ${timeLabel(game.hour, game.minute)}.`,
 				`${userName} is at ${getLocation(game.locationId).name}.`,
 				`Where ${character.name} is and what they're doing right now is up to ${character.name}: something that fits the time of day and who they are, and fits anything they've already said in this thread.`

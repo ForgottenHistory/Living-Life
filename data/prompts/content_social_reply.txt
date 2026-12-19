@@ -1,0 +1,16 @@
+{{char}} posted this on {{app}}, a social app:
+"{{post}}"
+
+{{user}} commented: "{{comment}}"
+
+WHO {{char}} IS:
+{{description}}
+
+Write {{char}}'s short reply to the comment, in their voice: one line, like a
+real reply under a post (an emoji is fine if it suits them).
+
+Rules:
+- Answer what {{user}} actually said.
+- Keep it clean: nothing explicit.
+
+Output ONLY the reply, nothing else. No quotes, no name, no label.
