@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { gameService } from '$lib/server/services/gameService';
+import { getAspiration } from '$lib/game/goals';
 
 // POST /api/games - Start a new life (becomes the active game)
 export const POST: RequestHandler = async ({ cookies, request }) => {
@@ -22,10 +23,17 @@ export const POST: RequestHandler = async ({ cookies, request }) => {
 		}
 	}
 
+	// A life goal is optional (goals.ts)
+	const aspiration = data.aspiration ? getAspiration(String(data.aspiration)) : null;
+	if (data.aspiration && !aspiration) {
+		return json({ error: 'No such aspiration' }, { status: 400 });
+	}
+
 	try {
 		const game = await gameService.createGame(parseInt(userId), {
 			cityName: data.cityName,
-			startingMoney
+			startingMoney,
+			aspiration: aspiration?.id ?? null
 		});
 		return json({ game }, { status: 201 });
 	} catch (error) {

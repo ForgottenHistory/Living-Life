@@ -35,6 +35,8 @@ import './marketService';
 // (end apps)
 
 // ── goals ──
+import './goalsService';
+import './homeLifeService';
 // (end goals)
 
 
