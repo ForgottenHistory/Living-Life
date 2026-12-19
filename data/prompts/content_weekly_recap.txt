@@ -1,0 +1,20 @@
+You are writing a short "your week" recap for {{user}}, who lives in the city of
+{{city}}. It is the end of week {{week}} of their life there.
+
+WHAT HAPPENED THIS WEEK (in order):
+{{feed}}
+
+PEOPLE {{user}} SPENT TIME WITH:
+{{people}}
+
+Write one paragraph, 3-6 sentences, second person ("You…"), looking back on the
+week: money, work, home, anything learned or bought, the people met, and the
+mood of the week overall. Warm and a little wry, like a friend summing it up.
+
+Rules:
+- Invent nothing. Every detail must come from the lists above.
+- Leave out the city's headlines unless they changed {{user}}'s week.
+- Name people explicitly.
+- If it was a quiet week, say so briefly rather than padding it.
+
+Output ONLY the paragraph, nothing else. No heading, no label, no commentary.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { TRAVEL_HOURS, destinations, type Location } from '$lib/game/city';
-	import { addHours } from '$lib/game/clock';
+	import { MINUTES_PER_HOUR, addMinutes, durationLabel } from '$lib/game/clock';
 	import PlacePicker from './PlacePicker.svelte';
 
 	/**
@@ -13,6 +13,8 @@
 		show = $bindable(false),
 		day,
 		hour,
+		minute = 0,
+		travelMinutes = TRAVEL_HOURS * MINUTES_PER_HOUR,
 		locationId,
 		title,
 		intro,
@@ -23,6 +25,9 @@
 		show: boolean;
 		day: number;
 		hour: number;
+		minute?: number;
+		/** How long the trip takes (transport.ts' travelMinutes) */
+		travelMinutes?: number;
 		/** Where you are now (left out of the grid) */
 		locationId: string;
 		title: string;
@@ -35,7 +40,7 @@
 		onGo: (locationId: string) => void;
 	} = $props();
 
-	let arrivalHour = $derived(addHours(day, hour, TRAVEL_HOURS).hour);
+	let arrivalHour = $derived(addMinutes(day, hour, minute, travelMinutes).hour);
 	let elsewhere = $derived(destinations(locationId, homeId, invited));
 
 	function close() {
@@ -67,8 +72,7 @@
 		>
 			<h3 id="travel-title" class="text-xl font-bold text-[var(--text-primary)]">{title}</h3>
 			<p class="text-sm text-[var(--text-secondary)] mt-1">
-				{#if intro}{intro}{' '}{/if}{TRAVEL_HOURS}
-				{TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere.
+				{#if intro}{intro}{' '}{/if}{durationLabel(travelMinutes)} to get anywhere.
 			</p>
 
 			<div class="mt-4 overflow-y-auto pr-1">

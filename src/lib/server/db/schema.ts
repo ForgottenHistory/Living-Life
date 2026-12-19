@@ -386,6 +386,18 @@ export const games = sqliteTable('games', {
 	// (end people)
 
 	// ── city life ──
+	// City life ($lib/game/transport.ts, wardrobe.ts, news.ts, events.ts):
+	// the vehicle you own (null = on foot/transit), the day its next running
+	// cost falls due, the outfit you wear and the ones you own (JSON ids),
+	// the last day whose headline went to the feed, the last week recapped,
+	// and the event occurrence you last took part in ("eventId:day").
+	vehicleId: text('vehicle_id'),
+	vehicleCostDueDay: integer('vehicle_cost_due_day'),
+	outfitId: text('outfit_id').notNull().default('basics'),
+	wardrobe: text('wardrobe').notNull().default('["basics"]'),
+	newsLoggedDay: integer('news_logged_day').notNull().default(0),
+	recapWeek: integer('recap_week').notNull().default(1),
+	eventDone: text('event_done'),
 	// (end city life)
 
 	// ── money ──
@@ -471,6 +483,23 @@ export type LifeEvent = typeof lifeEvents.$inferSelect;
 // (end people)
 
 // ── city life ──
+/**
+ * "Your week": a short paragraph per finished week of a life, written in the
+ * background by the Content LLM from the feed and memories (cityLifeService).
+ */
+export const weeklyRecaps = sqliteTable('weekly_recaps', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	week: integer('week').notNull(),
+	text: text('text').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type WeeklyRecap = typeof weeklyRecaps.$inferSelect;
 // (end city life)
 
 // ── money ──

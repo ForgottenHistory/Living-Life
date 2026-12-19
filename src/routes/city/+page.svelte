@@ -22,6 +22,10 @@
 	// (end people imports)
 
 	// ── city life imports ──
+	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
+	import WhatsOnPanel from '$lib/components/game/WhatsOnPanel.svelte';
+	import { travelMinutes } from '$lib/game/transport';
+	import { addMinutes } from '$lib/game/clock';
 	// (end city life imports)
 
 	// ── money imports ──
@@ -141,8 +145,12 @@
 
 	// Travel is judged on arrival: somewhere open now may be shut by the time
 	// you get there, and the server refuses that trip.
+	// (arrivalHour is someone called over, who takes TRAVEL_HOURS; your own trip
+	// takes travelMinutes: your wheels, or transit, slower in a strike)
 	let arrivalHour = $derived(addHours(game.day, game.hour, TRAVEL_HOURS).hour);
-	let openOnArrival = $derived(elsewhere.filter((l) => isOpenAt(l, arrivalHour)).length);
+	let tripMinutes = $derived(travelMinutes(game));
+	let tripArrivalHour = $derived(addMinutes(game.day, game.hour, game.minute, tripMinutes).hour);
+	let openOnArrival = $derived(elsewhere.filter((l) => isOpenAt(l, tripArrivalHour)).length);
 
 	// One action at a time — both move the clock.
 	let busy = $state<string | null>(null);
@@ -587,7 +595,7 @@
 							<div class="min-w-0">
 								<p class="font-semibold text-[var(--text-primary)]">Go somewhere</p>
 								<p class="text-xs text-[var(--text-muted)] mt-1">
-									{TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get anywhere · {openOnArrival} of {elsewhere.length}
+									{durationLabel(tripMinutes)} to get anywhere · {openOnArrival} of {elsewhere.length}
 									open when you'd arrive
 								</p>
 							</div>
@@ -657,6 +665,7 @@
 						<!-- (end people) -->
 
 						<!-- ── city life ── -->
+						<CityLifePanel {game} />
 						<!-- (end city life) -->
 
 						<!-- ── money ── -->
@@ -810,6 +819,7 @@
 				<!-- (end people side) -->
 
 				<!-- ── city life (side) ── -->
+				<WhatsOnPanel {game} headline={data.headline} recaps={data.recaps} />
 				<!-- (end city life side) -->
 
 				<!-- ── money (side) ── -->
@@ -912,6 +922,8 @@
 		bind:show={travelOpen}
 		day={game.day}
 		hour={game.hour}
+		minute={game.minute}
+		travelMinutes={tripMinutes}
 		locationId={here.id}
 		homeId={game.homeId}
 		title="Go somewhere"

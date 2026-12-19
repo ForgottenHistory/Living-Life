@@ -5,6 +5,7 @@ import { and, eq, lt } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { memoryService } from './memoryService';
 import { getLocation } from '$lib/game/city';
+import { encounterChanceMultiplier } from '$lib/game/events';
 import { getMeal } from '$lib/game/meals';
 import { getJob } from '$lib/game/jobs';
 import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
@@ -109,7 +110,7 @@ class EncounterService {
 		const meetup = await this.meetupHere(gameId, locationId, activity, at);
 		if (meetup) return meetup;
 		if (!place.isPublic) return NO_ENCOUNTER;
-		if (Math.random() >= ENCOUNTER_CHANCE) return NO_ENCOUNTER;
+		if (Math.random() >= ENCOUNTER_CHANCE * encounterChanceMultiplier(gameId, locationId, at.day, at.hour)) return NO_ENCOUNTER;
 
 		const pool = await db
 			.select({ id: characters.id })

@@ -14,6 +14,7 @@
  */
 import { addMinutes } from './clock';
 import { sleepPlaceId } from './homes';
+import { needsRiseFactor } from './news';
 
 export interface Needs {
 	hunger: number;
@@ -69,7 +70,9 @@ export function advanceNeeds(
 	minutes: number,
 	activity: Activity = 'awake',
 	/** How well you sleep where you are (homes.ts' sleepQuality): scales fatigue relief. */
-	sleepQuality = 1
+	sleepQuality = 1,
+	/** How much faster fatigue builds awake today (a heatwave, news.ts), 1 = usual. */
+	riseFactor = 1
 ): Needs {
 	const hunger =
 		activity === 'eating'
@@ -78,7 +81,7 @@ export function advanceNeeds(
 	const fatigue =
 		activity === 'asleep'
 			? needs.fatigue - RELIEF.fatigue * sleepQuality * minutes
-			: needs.fatigue + RISE.fatigue * minutes;
+			: needs.fatigue + RISE.fatigue * riseFactor * minutes;
 	return { hunger: clamp(hunger), fatigue: clamp(fatigue) };
 }
 
@@ -147,18 +150,23 @@ export interface TimeSpent {
  * where `spendTime`'s pass-out would add the rest to the clock mid-conversation.
  * Fatigue stops at the limit; the next action outside does the passing out.
  */
-export function spendTimeAwake(game: Needs & Clock, minutes: number) {
-	return { ...addMinutes(game.day, game.hour, game.minute, minutes), ...advanceNeeds(game, minutes, 'awake') };
+export function spendTimeAwake(game: Needs & Clock & { id?: number }, minutes: number) {
+	return { ...addMinutes(game.day, game.hour, game.minute, minutes), ...advanceNeeds(game, minutes, 'awake', 1, todaysRise(game)) };
+}
+
+/** Today's factor on fatigue (news.ts' heatwave) for a life, 1 without an id. */
+function todaysRise(game: Clock & { id?: number }): number {
+	return game.id === undefined ? 1 : needsRiseFactor(game.id, game.day);
 }
 
 export function spendTime(
-	game: Needs & Clock & { homeId?: string | null },
+	game: Needs & Clock & { homeId?: string | null; id?: number },
 	minutes: number,
 	activity: Activity = 'awake',
 	sleepQuality = 1
 ): TimeSpent {
 	const clock = addMinutes(game.day, game.hour, game.minute, minutes);
-	const needs = advanceNeeds(game, minutes, activity, sleepQuality);
+	const needs = advanceNeeds(game, minutes, activity, sleepQuality, todaysRise(game));
 	if (activity === 'asleep' || needs.fatigue < PASS_OUT_AT) {
 		return { set: { ...clock, ...needs }, passedOut: null };
 	}

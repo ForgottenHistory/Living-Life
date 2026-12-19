@@ -270,6 +270,37 @@ export const LOCATIONS: readonly Location[] = [
 	// (end people)
 
 	// ── city life ──
+	,
+	{
+		id: 'wheels',
+		name: 'Wheels & Deals',
+		description:
+			'A motor and cycle dealer on the ring road: bikes hung in rows from the ceiling, a line of mopeds by the door, a forecourt of used cars with prices on the windscreens, and a salesman who calls everyone "boss".',
+		hours: { open: 9, close: 18 },
+		isPublic: true,
+		kind: 'services',
+		atPhase: {
+			morning: 'Just opened: the roller door up, a mechanic pumping tyres, the salesman polishing a windscreen with his sleeve.',
+			afternoon: 'Customers kicking tyres on the forecourt, a test ride wobbling round the car park, the smell of oil and new rubber.',
+			evening: 'Closed. The forecourt chained off, the cars dark under the security lights.',
+			night: 'Closed. Shutters down, a guard dog asleep by the gate.'
+		}
+	},
+	{
+		id: 'boutique',
+		name: 'Thread & Needle',
+		description:
+			'A clothing store over two floors: racks of everyday basics downstairs, a mezzanine of suits and evening wear upstairs, a wall of mirrors and curtained fitting rooms, and staff who notice what you\'re wearing.',
+		hours: { open: 10, close: 20 },
+		isPublic: true,
+		kind: 'services',
+		atPhase: {
+			morning: 'Quiet: staff folding sweaters and steaming shirts, music low, the odd early shopper browsing the sale rail.',
+			afternoon: 'Busy: shoppers with bags on their arms, a queue for the fitting rooms, the tills beeping.',
+			evening: 'The last shoppers at the tills before closing at eight, staff tidying the racks and turning the mannequins\' lights on in the window.',
+			night: 'Closed. The street empty, only the window display glowing.'
+		}
+	}
 	// (end city life)
 
 	// ── money ──

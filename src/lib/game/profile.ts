@@ -11,6 +11,8 @@ import type { Game } from '$lib/server/db/schema';
 import { getHome } from './homes';
 import { getJob } from './jobs';
 import { SKILLS, skillLevels, levelWord } from './skills';
+import { getOutfit } from './wardrobe';
+import { getVehicle } from './transport';
 
 /** Lines about `userName` worth a character knowing, as of now. */
 export function profileLines(game: Game, userName: string): string[] {
@@ -37,6 +39,9 @@ export function profileLines(game: Game, userName: string): string[] {
 	// (end people)
 
 	// ── city life ──
+	lines.push(`${userName} is dressed in ${getOutfit(game.outfitId).looks}.`);
+	const vehicle = getVehicle(game.vehicleId);
+	if (vehicle) lines.push(`${userName} gets around by ${vehicle.name.toLowerCase()}.`);
 	// (end city life)
 
 	// ── money ──

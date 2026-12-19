@@ -8,6 +8,8 @@ import { meetupOver } from '$lib/game/meetups';
 import { contactService } from '$lib/server/services/contactService';
 import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
+import { cityLifeService } from '$lib/server/services/cityLifeService';
+import { headlineText } from '$lib/game/news';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -80,6 +82,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end people data)
 
 	// ── city life data ──
+	// Today's paper and the last few "your week" recaps
+	const headline = headlineText(game.id, game.day, game.cityName);
+	const recaps = (await cityLifeService.recaps(game.id)).map(({ week, text }) => ({ week, text }));
 	// (end city life data)
 
 	// ── money data ──
@@ -105,6 +110,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end people return)
 
 		// ── city life return ──
+		headline,
+		recaps,
 		// (end city life return)
 
 		// ── money return ──
