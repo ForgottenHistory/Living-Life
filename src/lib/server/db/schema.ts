@@ -431,6 +431,12 @@ export const games = sqliteTable('games', {
 	// (end underworld)
 
 	// ── apps ──
+	// Lens (the social app, socialService): your followers, how far the feed's
+	// catch-up has run (absMinutes; 0 = not yet, starts from now) and the last
+	// week influencer income was paid for.
+	followers: integer('followers').notNull().default(0),
+	feedCheckedTo: integer('feed_checked_to').notNull().default(0),
+	influencerPaidWeek: integer('influencer_paid_week').notNull().default(0),
 	// (end apps)
 
 	// ── goals ──
@@ -759,6 +765,76 @@ export type BlackjackHand = typeof blackjackHands.$inferSelect;
 // (end underworld)
 
 // ── apps ──
+// Spark (the dating app, datingService): one row per profile you've swiped in
+// a life. A like that matched made them a contact (contacts.locationId
+// APP_LOCATION_ID).
+export const datingSwipes = sqliteTable(
+	'dating_swipes',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		liked: integer('liked', { mode: 'boolean' }).notNull(),
+		matched: integer('matched', { mode: 'boolean' }).notNull().default(false),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull()
+	},
+	(t) => [uniqueIndex('dating_swipes_game_character').on(t.gameId, t.characterId)]
+);
+
+export type DatingSwipe = typeof datingSwipes.$inferSelect;
+
+// A character's dating-app bio, written once by the Content LLM from the card
+// and reused in every life. Without one the profile shows a trimmed description.
+export const datingBios = sqliteTable('dating_bios', {
+	characterId: integer('character_id')
+		.primaryKey()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	bio: text('bio').notNull()
+});
+
+// Lens posts: your contacts' (characterId set) and yours (null).
+export const socialPosts = sqliteTable('social_posts', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+	// Where it was posted from (a location id)
+	locationId: text('location_id').notNull(),
+	content: text('content').notNull(),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	// Likes from everyone else (a number, not people)
+	likes: integer('likes').notNull().default(0),
+	// You liked it
+	liked: integer('liked', { mode: 'boolean' }).notNull().default(false),
+	// Your posts: followers it brought in
+	followersGained: integer('followers_gained').notNull().default(0)
+});
+
+export type SocialPost = typeof socialPosts.$inferSelect;
+
+// Comments on Lens posts: yours (characterId null) and the poster's replies.
+export const socialComments = sqliteTable('social_comments', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	postId: integer('post_id')
+		.notNull()
+		.references(() => socialPosts.id, { onDelete: 'cascade' }),
+	characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+	content: text('content').notNull(),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull()
+});
+
+export type SocialComment = typeof socialComments.$inferSelect;
 // (end apps)
 
 // ── goals ──

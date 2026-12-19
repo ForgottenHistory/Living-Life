@@ -642,6 +642,64 @@ here (the lottery kiosk anywhere public; at the casino, Play at the tables).
     (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
     (`{ bet }`), `…/blackjack/hit|stand|double`.
 
+### Phone apps: Spark and Lens (`$lib/game/apps.ts`, `datingService.ts`, `socialService.ts`)
+
+Two apps on the phone, reachable from the **Spark / Lens buttons at the top of
+the sidebar's Phone view** (`MainLayout`; `/apps/*` pages open the sidebar on
+Phone) and the city page's **Apps** card (`PhoneAppsCard.svelte`, side column).
+Both pages use `MoneyHeader`. **Nothing in either takes time.** Tunables and
+pure helpers are in `apps.ts`.
+
+- **Spark** (`/apps/dating`, `datingService`): a deck of library characters you
+  haven't met in this life (no contact, no conversation of any kind, not
+  swiped, not your encounter), one card at a time in a fixed per-life order
+  (`seeded`). Pass / Like (buttons or ←/→), `POST /api/games/[gameId]/dating/swipe`
+  (`{ characterId, like }`), one swipe per profile (`dating_swipes`). No daily
+  like limit. A like matches at `matchChance(game)`: `MATCH_BASE_CHANCE` plus
+  charisma, outfit tier, home tier and job rank (`matchFactors`, shown on hover),
+  capped at `MATCH_MAX_CHANCE`.
+- **Bios**: a trimmed description (`trimBio`, `BIO_CHARS`) until the Content LLM
+  has written one (`content_dating_bio.txt`, in the background for the next
+  `BIO_PREFETCH` cards, cached per character in `dating_bios`). A failure is
+  logged once per run and the trimmed bio stays.
+- **A match is a contact** (`contactService.addMatch`): `conversationId` null,
+  `locationId` **`APP_LOCATION_ID`** (`'app:spark'`, not a city location, so
+  read it through `metPlaceLabel` / `isAppMatch`). `ContactListItem.fromApp`;
+  the phone rows and Call over read "Matched on Spark". The thread gets a
+  notice "[Albin and Mara matched on Spark]" and Lately a line. The text
+  scenario says they matched on the app and haven't met in person (or have
+  since: `matchScenario.metInPerson`, any non-thread conversation) instead of
+  "met in person and swapped numbers".
+- **First date**: Plan a meetup from the thread as with anyone.
+  `sceneService.buildScenario` adds `firstDateLine` (`matchScenario.ts`): for
+  a match never met in person, "This is their first date…" when the encounter
+  is the planned meetup, else "matched on Spark … first time they've met in
+  person". (The stranger line doesn't fire: the text thread counts for `hasMet`.)
+- **Lens** (`/apps/social`, `socialService`, `social_posts`,
+  `social_comments`): the `social` catch-up posts for your contacts in each
+  hour passed since `games.feedCheckedTo` (inside `POSTING_HOURS`, each at
+  `POSTS_PER_CONTACT_PER_DAY`; the first run only starts the clock), from a
+  random public place open then. Each post is a **templated line**
+  (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by the
+  Content LLM (`content_social_post.txt`) when it can, so the feed works
+  offline. No photos. Newest first, stamped in game time.
+- **Like** (toggle) and **comment** on contacts' posts:
+  `POST /api/games/[gameId]/social/like` (`{ postId }`), `/social/comment`
+  (`{ postId, text }`). A comment is worth `COMMENT_RELATIONSHIP_POINTS` and the
+  poster replies under it at `COMMENT_REPLY_CHANCE` (Content LLM,
+  `content_social_reply.txt`, awaited; a `TEMPLATE_REPLIES` line without it).
+- **Your posts** (`/social/post`, `{ caption }`, up to `CAPTION_MAX`), from where
+  you are: followers = `postReach` (base, home/outfit/job rank tiers,
+  charisma + creativity, an event on here, a night out, `POST_NETWORK_SHARE`
+  of your followers) × luck 0.5-1.5 × `SAME_DAY_FALLOFF` per earlier post
+  today; likes from that and your following. `games.followers`.
+- **Influencer income** (`INFLUENCER_TIERS`, 250 → 20,000 followers, $60 →
+  $2,500): the `social` catch-up pays each finished week at the tier your
+  followers are at then (`games.influencerPaidWeek`), with a Lately line;
+  crossing into a tier when posting is logged too. A tier is a profile line.
+- **Known gaps:** the first out-of-the-blue text from a match still says "swapped
+  numbers" (`text_proactive_first.txt`); comments don't make anyone text you.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no

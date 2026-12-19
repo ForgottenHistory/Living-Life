@@ -29,6 +29,7 @@ import { getHome, sleepQualityOf } from '$lib/game/homes';
 import { profileBlock } from '$lib/game/profile';
 import { lifeService } from './lifeService';
 import { CHAT_CHARISMA_XP } from '$lib/game/training';
+import { firstDateLine } from './matchScenario';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -152,6 +153,10 @@ class SceneService {
 					`${userName} does not apply here.`
 			);
 		}
+
+		// Matched on the dating app and meeting for the first time: a first date
+		const firstDate = await firstDateLine(game, character, userName, conversationId);
+		if (firstDate) lines.push('', firstDate);
 
 		// Your life as it shows: home, job, skills (profile.ts)
 		const profile = profileBlock(game, userName);

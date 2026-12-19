@@ -39,7 +39,7 @@
 	// Encounters or Phone. A thread opens on Phone and a scene on Encounters;
 	// elsewhere it's whichever you picked last.
 	type SidebarView = 'encounters' | 'phone';
-	let view = $state<SidebarView>(currentPath.startsWith('/phone/') ? 'phone' : 'encounters');
+	let view = $state<SidebarView>(currentPath.startsWith('/phone/') || currentPath.startsWith('/apps/') ? 'phone' : 'encounters');
 	function setView(next: SidebarView) {
 		view = next;
 		localStorage.setItem('sidebarView', next);
@@ -106,7 +106,7 @@
 		}
 		topbarCollapsed = localStorage.getItem('topbarCollapsed') === 'true';
 
-		if (!currentPath.startsWith('/phone/') && !currentPath.startsWith('/scene/')) {
+		if (!currentPath.startsWith('/phone/') && !currentPath.startsWith('/apps/') && !currentPath.startsWith('/scene/')) {
 			const saved = localStorage.getItem('sidebarView');
 			if (saved === 'encounters' || saved === 'phone') view = saved;
 		}
@@ -298,6 +298,23 @@
 				</div>
 
 				{#if view === 'phone'}
+					<!-- The phone's apps: Spark (dating) and Lens (social feed) -->
+					{#if contactList.hasLife}
+						<div class="grid grid-cols-2 gap-2 mb-4">
+							{#each [{ href: '/apps/dating', label: 'Spark', hint: 'Dating' }, { href: '/apps/social', label: 'Lens', hint: 'Feed' }] as app (app.href)}
+								<a
+									href={app.href}
+									aria-current={currentPath === app.href ? 'page' : undefined}
+									class="flex flex-col items-center gap-0.5 py-2 rounded-xl bg-[var(--bg-secondary)] border transition {currentPath === app.href
+										? 'border-[var(--accent-primary)]/60'
+										: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
+								>
+									<span class="text-sm font-semibold text-[var(--text-primary)]">{app.label}</span>
+									<span class="text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]">{app.hint}</span>
+								</a>
+							{/each}
+						</div>
+					{/if}
 					{#if contacts.length === 0}
 						<div class="text-center py-12 px-4">
 							<div
@@ -380,7 +397,7 @@
 											{:else if contact.lastText}
 												{contact.lastText.mine ? 'You: ' : ''}{parseSdImage(contact.lastText.content) ? 'Photo' : contact.lastText.content.split('\n').filter(Boolean).at(-1)}
 											{:else}
-												Met at {contact.place}
+												{contact.fromApp ? "Matched on" : "Met at"} {contact.place}
 											{/if}
 											</span>
 											{#if contact.unread > 0 && !contact.nearby}

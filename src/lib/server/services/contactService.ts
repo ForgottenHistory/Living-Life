@@ -5,6 +5,7 @@ import { and, asc, count, desc, eq, gt, ne } from 'drizzle-orm';
 import { getLocation, isKnownLocation } from '$lib/game/city';
 import { meetupOf, meetupProblem, type Meetup } from '$lib/game/meetups';
 import { readPrompt } from '../prompts';
+import { APP_LOCATION_ID, isAppMatch, metPlaceLabel } from '$lib/game/apps';
 import { GameActionError } from './gameActionError';
 
 /** The latest text in a thread, for the contact list. */
@@ -24,7 +25,10 @@ export interface ContactListItem {
 	image: string | null;
 	/** The encounter you swapped in, null if it's gone. */
 	conversationId: number | null;
+	/** Where you got their number, or the dating app's name (`fromApp`). */
 	place: string;
+	/** You matched on the dating app (Spark) instead of meeting. */
+	fromApp: boolean;
 	day: number;
 	hour: number;
 	minute: number;
@@ -98,7 +102,8 @@ class ContactService {
 				item: {
 					...row,
 					image: thumbnail || image,
-					place: getLocation(locationId).name,
+					place: metPlaceLabel(locationId),
+					fromApp: isAppMatch(locationId),
 					nearby: game.encounterCharacterId === row.characterId,
 					unread: await this.unreadCount(gameId, row.characterId),
 					meetup: meetupOf({ meetupLocationId, meetupDay, meetupHour }),
@@ -171,6 +176,25 @@ class ContactService {
 				characterId,
 				conversationId,
 				locationId: game.locationId,
+				day: game.day,
+				hour: game.hour,
+				minute: game.minute
+			})
+			.onConflictDoNothing();
+	}
+
+	/**
+	 * Matched on the dating app (datingService): in your phone without an
+	 * encounter, `locationId` APP_LOCATION_ID, stamped at the game's time.
+	 */
+	async addMatch(game: Game, characterId: number): Promise<void> {
+		await db
+			.insert(contacts)
+			.values({
+				gameId: game.id,
+				characterId,
+				conversationId: null,
+				locationId: APP_LOCATION_ID,
 				day: game.day,
 				hour: game.hour,
 				minute: game.minute

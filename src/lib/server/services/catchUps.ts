@@ -32,6 +32,7 @@ import './marketService';
 // (end underworld)
 
 // ── apps ──
+import './socialService';
 // (end apps)
 
 // ── goals ──

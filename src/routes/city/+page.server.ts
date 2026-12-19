@@ -16,6 +16,8 @@ import '$lib/server/services/catchUps';
 // (end underworld imports)
 
 // ── apps imports ──
+import { datingService } from '$lib/server/services/datingService';
+import { socialService } from '$lib/server/services/socialService';
 // (end apps imports)
 
 // ── goals imports ──
@@ -123,6 +125,10 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// (end underworld data)
 
 	// ── apps data ──
+	const phoneApps = {
+		matches: (await datingService.matches(game.id)).length,
+		postsToday: await socialService.postsToday(game.id, game.day)
+	};
 	// (end apps data)
 
 	// ── goals data ──
@@ -168,6 +174,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// (end underworld return)
 
 		// ── apps return ──
+		phoneApps,
 		// (end apps return)
 
 		// ── goals return ──

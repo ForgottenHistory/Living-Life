@@ -13,6 +13,7 @@ import { jobFor } from './jobs';
 import { SKILLS, skillLevels, levelWord } from './skills';
 import { getOutfit } from './wardrobe';
 import { getVehicle } from './transport';
+import { influencerTier, SOCIAL_APP_NAME } from './apps';
 
 /** Lines about `userName` worth a character knowing, as of now. */
 export function profileLines(game: Game, userName: string): string[] {
@@ -64,6 +65,9 @@ export function profileLines(game: Game, userName: string): string[] {
 	// (end underworld)
 
 	// ── apps ──
+	// A following on Lens, once it's big enough to be noticed
+	const lens = influencerTier(game.followers);
+	if (lens) lines.push(`${userName} has ${game.followers.toLocaleString('en-US')} followers on ${SOCIAL_APP_NAME}, a ${lens.label.toLowerCase()} around the city.`);
 	// (end apps)
 
 	// ── goals ──
