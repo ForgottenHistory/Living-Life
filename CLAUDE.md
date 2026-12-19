@@ -310,6 +310,14 @@ raise requests, rent owed; their sum shows on the closed phone.
   `CareerPanel` and `HousingPanel` take `part` to split the two.
 - Sections below written before the phone say a card is "in the side
   column" or on the city page's Apps card: those are phone apps now.
+- **The left sidebar has no Phone view any more** (it was Encounters |
+  Phone, with Spark / Lens buttons): contacts and texting are in the phone.
+  The sidebar is encounters only. `MainLayout` still loads contacts for the
+  one thing it shows: the toast when someone texts you out of the blue
+  (always shown now, not only with the sidebar collapsed), and it dispatches
+  `contactsUpdated` then so the phone's badge updates. Sections below that
+  mention the sidebar's Phone view, its badge or its rows mean the phone's
+  Messages app.
 
 **Go somewhere** is the button at the top of Do here ("N of M open when you'd arrive") that
 opens `TravelModal.svelte`, since the city keeps growing: a grid of picture
@@ -1513,8 +1521,7 @@ mutual (giving yours or getting theirs both count).
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone
 
-Two views behind a switch at the top: Encounters (below) and Phone (see
-Contacts).
+Encounters only (its Phone view moved into the phone).
 
 The sidebar (`MainLayout.svelte`) lists the **active life's encounters**, not the
 template's characters (those live on the Library page). Grouped by day, newest

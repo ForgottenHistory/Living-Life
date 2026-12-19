@@ -2,7 +2,6 @@
 	import type { User } from '$lib/server/db/schema';
 	import { onMount } from 'svelte';
 	import { getEncountersCache, setEncountersCache, type EncounterList, type EncounterListItem } from '$lib/stores/encounters';
-	import { relationshipLevel } from '$lib/game/people';
 	import { getContactsCache, setContactsCache, type ContactList, type ContactListItem } from '$lib/stores/contacts';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -38,20 +37,10 @@
 	// house's scenes): the last list at once, then refetched (see the store).
 	let list = $state<EncounterList>(getEncountersCache());
 	let encounters = $derived(list.encounters);
-	// The Phone view: the life's contacts, latest texts first
+	// The life's contacts, for the toast when one of them texts you (texting
+	// itself is in the phone, Phone.svelte)
 	let contactList = $state<ContactList>(getContactsCache());
 	let contacts = $derived(contactList.contacts);
-	// Texts you haven't read, across the phone (the Phone tab's badge)
-	let unread = $derived(contacts.reduce((sum, c) => sum + c.unread, 0));
-
-	// Encounters or Phone. A thread opens on Phone and a scene on Encounters;
-	// elsewhere it's whichever you picked last.
-	type SidebarView = 'encounters' | 'phone';
-	let view = $state<SidebarView>(currentPath.startsWith('/phone/') || currentPath.startsWith('/apps/') ? 'phone' : 'encounters');
-	function setView(next: SidebarView) {
-		view = next;
-		localStorage.setItem('sidebarView', next);
-	}
 
 	let activePersona = $state<ActivePersonaInfo | null>(null);
 	let searchQuery = $state('');
@@ -65,13 +54,6 @@
 		return encounters.filter(
 			(e) => e.characterName.toLowerCase().includes(q) || (e.place ?? '').toLowerCase().includes(q)
 		);
-	});
-
-	// Who, or where you met them
-	let filteredContacts = $derived.by(() => {
-		const q = searchQuery.trim().toLowerCase();
-		if (!q) return contacts;
-		return contacts.filter((c) => c.name.toLowerCase().includes(q) || c.place.toLowerCase().includes(q));
 	});
 
 	// Grouped by day, newest first (the list already is), as in Tenants
@@ -114,14 +96,8 @@
 		}
 		topbarCollapsed = localStorage.getItem('topbarCollapsed') === 'true';
 
-		if (!currentPath.startsWith('/phone/') && !currentPath.startsWith('/apps/') && !currentPath.startsWith('/scene/')) {
-			const saved = localStorage.getItem('sidebarView');
-			if (saved === 'encounters' || saved === 'phone') view = saved;
-		}
-
 		loadEncounters();
 		loadContacts();
-		// A thread page says when you've texted, so the latest text shows here
 		window.addEventListener('contactsUpdated', loadContacts);
 		// Someone texted you out of the blue (the server's user room)
 		const socket = initSocket();
@@ -187,15 +163,16 @@
 		}
 	}
 
-	// A text out of the blue while the sidebar is hidden: its badge can't be
-	// seen, so the text shows as a toast for a while (click it to open the thread)
+	// A text out of the blue shows as a toast for a while (click it to open the
+	// thread), and the phone hears about it for its badge
 	const TOAST_MS = 8000;
 	let toast = $state<ContactListItem | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 	async function textReceived(payload: { characterId: number }) {
 		await loadContacts();
-		if (!sidebarCollapsed || currentPath === `/phone/${payload.characterId}`) return;
+		window.dispatchEvent(new Event('contactsUpdated'));
+		if (currentPath === `/phone/${payload.characterId}`) return;
 		const contact = contacts.find((c) => c.characterId === payload.characterId);
 		if (!contact) return;
 		toast = contact;
@@ -234,32 +211,6 @@
 		<!-- Encounters: everyone you've talked to in this life (Tenants' scene list) -->
 		<div class="flex-1 overflow-y-auto">
 			<div class="p-5">
-				<!-- Encounters | Phone -->
-				<div class="flex items-center bg-[var(--bg-secondary)] rounded-lg p-1 border border-[var(--border-primary)] mb-3" role="tablist">
-					{#each [{ id: 'encounters', label: 'Encounters' }, { id: 'phone', label: 'Phone' }] as tab (tab.id)}
-						<button
-							role="tab"
-							aria-selected={view === tab.id}
-							onclick={() => setView(tab.id as SidebarView)}
-							class="flex-1 px-3 py-1.5 rounded text-sm font-medium transition {view === tab.id
-								? 'bg-[var(--accent-primary)] text-[var(--on-accent)]'
-								: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-						>
-							{tab.label}
-							{#if tab.id === 'phone' && unread > 0}
-								<span
-									class="ml-1 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full text-xs font-bold tabular-nums {view === tab.id
-										? 'bg-[var(--on-accent)] text-[var(--accent-primary)]'
-										: 'bg-[var(--accent-primary)] text-[var(--on-accent)]'}"
-									aria-label="{unread} unread"
-								>
-									{unread}
-								</span>
-							{/if}
-						</button>
-					{/each}
-				</div>
-
 				<!-- Header / Search Toggle -->
 				<div class="mb-4">
 					{#if isSearching}
@@ -274,7 +225,7 @@
 								onblur={endSearch}
 								onkeydown={(e) => e.key === 'Escape' && clearSearch()}
 								placeholder="Search by name or place..."
-								aria-label={view === 'phone' ? 'Search contacts' : 'Search encounters'}
+								aria-label="Search encounters"
 								class="w-full pl-10 pr-8 py-2 bg-[var(--accent-primary)]/10 border border-[var(--accent-primary)]/30 rounded-xl text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-transparent transition"
 							/>
 							<button
@@ -295,7 +246,7 @@
 						>
 							<div class="flex items-center justify-between">
 								<h2 class="text-xs font-bold text-[var(--accent-primary)] uppercase tracking-wider">
-									{view === 'phone' ? `Contacts (${contacts.length})` : `Encounters (${encounters.length})`}
+									Encounters ({encounters.length})
 								</h2>
 								<svg class="w-4 h-4 text-[var(--accent-primary)] opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -305,132 +256,7 @@
 					{/if}
 				</div>
 
-				{#if view === 'phone'}
-					<!-- The phone's apps: Spark (dating) and Lens (social feed) -->
-					{#if contactList.hasLife}
-						<div class="grid grid-cols-2 gap-2 mb-4">
-							{#each [{ href: '/apps/dating', label: 'Spark', hint: 'Dating' }, { href: '/apps/social', label: 'Lens', hint: 'Feed' }] as app (app.href)}
-								<a
-									href={app.href}
-									aria-current={currentPath === app.href ? 'page' : undefined}
-									class="flex flex-col items-center gap-0.5 py-2 rounded-xl bg-[var(--bg-secondary)] border transition {currentPath === app.href
-										? 'border-[var(--accent-primary)]/60'
-										: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50'}"
-								>
-									<span class="text-sm font-semibold text-[var(--text-primary)]">{app.label}</span>
-									<span class="text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]">{app.hint}</span>
-								</a>
-							{/each}
-						</div>
-					{/if}
-					{#if contacts.length === 0}
-						<div class="text-center py-12 px-4">
-							<div
-								class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-[var(--accent-primary)]/20 to-[var(--accent-secondary)]/20 flex items-center justify-center shadow-lg"
-							>
-								<svg class="w-10 h-10 text-[var(--accent-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<rect x="7" y="2.5" width="10" height="19" rx="2" stroke-width="2" /><path stroke-linecap="round" stroke-width="2" d="M11 18h2" />
-								</svg>
-							</div>
-							{#if contactList.hasLife}
-								<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No numbers yet</p>
-								<p class="text-[var(--text-muted)] text-xs">Get to know people around the city, and some may swap numbers with you.</p>
-							{:else}
-								<p class="text-[var(--text-primary)] font-semibold text-sm mb-1">No life yet</p>
-								<p class="text-[var(--text-muted)] text-xs">Start one from Home to begin!</p>
-							{/if}
-						</div>
-					{:else if filteredContacts.length === 0}
-						<div class="text-center py-8 px-4">
-							<p class="text-[var(--text-secondary)] text-sm mb-1">No matches found</p>
-							<p class="text-[var(--text-muted)] text-xs">Try a different search term</p>
-						</div>
-					{:else}
-						<div class="space-y-2">
-							{#each filteredContacts as contact (contact.characterId)}
-								<!-- Someone who's right here (your encounter) isn't texted: no link -->
-								<svelte:element
-									this={contact.nearby ? 'div' : 'a'}
-									href={contact.nearby ? undefined : `/phone/${contact.characterId}`}
-									title={contact.nearby ? `${contact.name} is right here. Talk to them in person.` : undefined}
-									aria-current={currentPath === `/phone/${contact.characterId}` ? 'page' : undefined}
-									class="group relative flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border transition-all duration-300 {contact.nearby
-										? 'border-[var(--border-primary)] opacity-60'
-										: currentPath === `/phone/${contact.characterId}`
-											? 'border-[var(--accent-primary)]/60 hover:shadow-lg hover:scale-[1.02]'
-											: 'border-[var(--border-primary)] hover:border-[var(--accent-primary)]/50 hover:shadow-lg hover:scale-[1.02]'}"
-								>
-									<!-- Portrait in a ringed frame, as in Cupid-AI's sidebar -->
-									<div class="relative flex-shrink-0">
-										<div
-											class="absolute inset-0 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-xl blur-md opacity-15 group-hover:opacity-30 transition-opacity"
-										></div>
-										<div class="relative p-0.5 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-xl">
-											{#if contact.image}
-												<img
-													src={contact.image}
-													alt={contact.name}
-													class="w-16 h-20 rounded-lg object-cover border-2 border-[var(--bg-secondary)]"
-												/>
-											{:else}
-												<div
-													class="w-16 h-20 rounded-lg border-2 border-[var(--bg-secondary)] flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-xl font-bold"
-												>
-													{contact.name.charAt(0).toUpperCase()}
-												</div>
-											{/if}
-										</div>
-									</div>
-									<div class="min-w-0 flex-1">
-										<div class="flex items-center justify-between gap-2 mb-0.5">
-											<h4 class="font-bold text-[var(--text-primary)] truncate">
-												{contact.name}
-												<!-- How close you are (people.ts) -->
-												<span class="ml-1 text-[0.65rem] font-normal uppercase tracking-wider text-[var(--text-muted)]">{relationshipLevel(contact.relationship ?? 0).label}</span>
-											</h4>
-											{#if contact.lastText?.hour != null}
-												<span class="text-xs tabular-nums flex-shrink-0 {PHASE_TEXT[phaseAt(contact.lastText.hour).id]}">
-													{contact.lastText.day === list.day ? '' : `${weekdayLabel(contact.lastText.day ?? 1).slice(0, 3)} `}{timeLabel(contact.lastText.hour, contact.lastText.minute ?? 0)}
-												</span>
-											{/if}
-										</div>
-										<p class="text-xs truncate flex items-center gap-2 {contact.unread > 0
-											? 'text-[var(--text-primary)] font-semibold'
-											: contact.lastText && !contact.nearby
-												? 'text-[var(--text-secondary)]'
-												: 'text-[var(--text-muted)]'}">
-											<span class="truncate flex-1">
-											{#if contact.nearby}
-												Here with you
-											{:else if contact.lastText}
-												{contact.lastText.mine ? 'You: ' : ''}{parseSdImage(contact.lastText.content) ? 'Photo' : contact.lastText.content.split('\n').filter(Boolean).at(-1)}
-											{:else}
-												{contact.fromApp ? "Matched on" : "Met at"} {contact.place}
-											{/if}
-											</span>
-											{#if contact.unread > 0 && !contact.nearby}
-												<span
-													class="inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums flex-shrink-0"
-													aria-label="{contact.unread} unread"
-												>
-													{contact.unread}
-												</span>
-											{/if}
-										</p>
-									</div>
-									<svg
-										class="w-5 h-5 flex-shrink-0 text-[var(--text-muted)] opacity-0 transition-all {contact.nearby ? '' : 'group-hover:opacity-100 group-hover:translate-x-1 group-hover:text-[var(--text-primary)]'}"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-									</svg>
-								</svelte:element>
-							{/each}
-						</div>
-					{/if}
-				{:else if encounters.length === 0}
+				{#if encounters.length === 0}
 					<div class="text-center py-12 px-4">
 						<div
 							class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-[var(--accent-primary)]/20 to-[var(--accent-secondary)]/20 flex items-center justify-center shadow-lg"
@@ -592,16 +418,8 @@
 		class="fixed left-{sidebarCollapsed
 			? '0'
 			: '[312px]'} top-1/2 -translate-y-1/2 z-50 bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-secondary)] p-2 rounded-r-lg shadow-md hover:bg-[var(--bg-tertiary)] transition"
-		title={sidebarCollapsed ? (unread > 0 ? `Show encounters (${unread} unread texts)` : 'Show encounters') : 'Hide encounters'}
+		title={sidebarCollapsed ? 'Show encounters' : 'Hide encounters'}
 	>
-		{#if sidebarCollapsed && unread > 0}
-			<span
-				class="absolute -top-2.5 -right-2.5 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums border-2 border-[var(--bg-secondary)] box-content"
-				aria-label="{unread} unread"
-			>
-				{unread}
-			</span>
-		{/if}
 		<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 			{#if sidebarCollapsed}
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -616,8 +434,8 @@
 		</svg>
 	</button>
 
-	<!-- A new text while the sidebar is hidden (its badge would go unseen) -->
-	{#if toast && sidebarCollapsed}
+	<!-- A new text -->
+	{#if toast}
 		<div
 			class="fixed top-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] shadow-lg animate-slide-up"
 			role="status"
