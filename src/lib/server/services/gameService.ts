@@ -13,6 +13,7 @@ import {
 import { STARTING_NEEDS, spendTime } from '$lib/game/needs';
 import { MEAL_MINUTES, getMeal } from '$lib/game/meals';
 import { formatMoney } from '$lib/game/money';
+import { dayWord, meetupOf, minutesUntilMeetup } from '$lib/game/meetups';
 import {
 	HOME_LOCATION_ID,
 	TRAVEL_HOURS,
@@ -33,8 +34,9 @@ export { GameActionError };
  * Whether you can go from where you are to `locationId`: a known place, not
  * this one, and open when you'd arrive (judged on arrival, not departure).
  * Shared by travelling alone and going somewhere together from an encounter.
+ * Someone's own place only with `invited` (assertInvited): never together.
  */
-export function assertCanTravel(game: Game, locationId: string): void {
+export function assertCanTravel(game: Game, locationId: string, invited = false): void {
 	if (!isKnownLocation(locationId)) {
 		throw new GameActionError('No such place in the city', 400);
 	}
@@ -43,6 +45,9 @@ export function assertCanTravel(game: Game, locationId: string): void {
 	}
 	const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
 	const destination = getLocation(locationId);
+	if (destination.ownerCharacterId !== undefined && !invited) {
+		throw new GameActionError(`You haven't been invited to ${destination.name}`, 409);
+	}
 	if (!isOpenAt(destination, arrival.hour)) {
 		const opens = destination.hours ? ` It opens at ${hourLabel(destination.hours.open)}.` : '';
 		throw new GameActionError(`${destination.name} would be closed by the time you got there.${opens}`, 409);
@@ -156,6 +161,30 @@ class GameService {
 	}
 
 	/**
+	 * Someone's own place can be gone to only for a meetup planned there with
+	 * them, arriving while they expect you (from the hour, for
+	 * MEETUP_WAIT_HOURS): true then. False for anywhere else; a 409 for their
+	 * place at any other time.
+	 */
+	private async assertInvited(game: Game, locationId: string): Promise<boolean> {
+		const place = getLocation(locationId);
+		if (place.ownerCharacterId === undefined) return false;
+		const contact = await contactService.get(game.id, place.ownerCharacterId);
+		const meetup = contact ? meetupOf(contact) : null;
+		if (!meetup || meetup.locationId !== locationId) {
+			throw new GameActionError(`You haven't been invited to ${place.name}`, 409);
+		}
+		const arrival = { ...addHours(game.day, game.hour, TRAVEL_HOURS), minute: game.minute };
+		if (minutesUntilMeetup(meetup, arrival) > 0) {
+			throw new GameActionError(
+				`You'd be early: you're expected at ${place.name} ${dayWord(meetup.day, game.day)} at ${hourLabel(meetup.hour)}`,
+				409
+			);
+		}
+		return true;
+	}
+
+	/**
 	 * Go somewhere else in the city. Costs TRAVEL_HOURS, and the destination
 	 * must be open when you arrive, not when you leave.
 	 */
@@ -163,7 +192,8 @@ class GameService {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
-		assertCanTravel(game, locationId);
+		const invited = await this.assertInvited(game, locationId);
+		assertCanTravel(game, locationId, invited);
 
 		const spent = spendTime(game, TRAVEL_HOURS * MINUTES_PER_HOUR);
 		const [updated] = await db

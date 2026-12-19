@@ -5,6 +5,7 @@
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import MeetupModal from '$lib/components/game/MeetupModal.svelte';
 	import { meetupLabel, type Meetup } from '$lib/game/meetups';
+	import { getLocation, registerPlaces } from '$lib/game/city';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { minutesBetween, phaseAt, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { onDestroy, onMount, tick } from 'svelte';
@@ -24,7 +25,13 @@
 	// A meetup you've agreed in the thread and recorded (Plan a meetup)
 	let meetup = $state<Meetup | null>(data.meetup);
 	let meetupOpen = $state(false);
+	// The modal's mode: a place in the city, or their own place
+	let meetupTheirPlace = $state(false);
 	let savingMeetup = $state(false);
+	function openMeetup(theirPlace: boolean) {
+		meetupTheirPlace = theirPlace;
+		meetupOpen = true;
+	}
 	let scroller = $state<HTMLDivElement | null>(null);
 
 	// Cupid-AI's portrait panel hides; remembered
@@ -255,7 +262,10 @@
 	}
 
 	// Record the meetup (or call it off). Takes no time.
-	async function changeMeetup(method: 'POST' | 'DELETE', body?: { locationId: string; day: number; hour: number }) {
+	async function changeMeetup(
+		method: 'POST' | 'DELETE',
+		body?: { locationId: string; day: number; hour: number } | { theirPlace: true; day: number; hour: number }
+	) {
 		savingMeetup = true;
 		error = null;
 		try {
@@ -269,6 +279,8 @@
 				error = result.error || 'Failed to plan the meetup';
 				return;
 			}
+			// Their place, if it was just written: a location from now on
+			if (result.place) registerPlaces([result.place]);
 			meetup = result.meetup;
 			if (result.messages) messages = result.messages;
 			meetupOpen = false;
@@ -452,7 +464,12 @@
 
 			<div class="flex items-center gap-8">
 				{#if meetup}
-					<button type="button" onclick={() => (meetupOpen = true)} class="text-left group" title="Change or call off">
+					<button
+						type="button"
+						onclick={() => openMeetup(getLocation(meetup!.locationId).ownerCharacterId !== undefined)}
+						class="text-left group"
+						title="Change or call off"
+					>
 						<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Meetup</p>
 						<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums group-hover:underline">
 							{meetupLabel(meetup, clock.day)}
@@ -710,7 +727,8 @@
 			onGenerate={() => send('')}
 			onRegenerate={regenerate}
 			onImpersonate={impersonate}
-			onPlanMeetup={() => (meetupOpen = true)}
+			onPlanMeetup={() => openMeetup(false)}
+			onMeetAtTheirPlace={() => openMeetup(true)}
 		/>
 	</div>
 
@@ -722,7 +740,9 @@
 		characterName={character.name}
 		current={meetup}
 		saving={savingMeetup}
-		onPlan={(locationId, day, hour) => changeMeetup('POST', { locationId, day, hour })}
+		theirPlace={meetupTheirPlace}
+		onPlan={(locationId, day, hour) =>
+			changeMeetup('POST', locationId === null ? { theirPlace: true, day, hour } : { locationId, day, hour })}
 		onCallOff={() => changeMeetup('DELETE')}
 	/>
 </MainLayout>

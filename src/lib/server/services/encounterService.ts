@@ -103,9 +103,12 @@ class EncounterService {
 		activity: EncounterActivity,
 		at: { day: number; hour: number; minute: number }
 	) {
-		if (!getLocation(locationId).isPublic) return NO_ENCOUNTER;
+		const place = getLocation(locationId);
+		// Someone's own place: only them, by plan; nobody turns up by chance
+		if (!place.isPublic && place.ownerCharacterId === undefined) return NO_ENCOUNTER;
 		const meetup = await this.meetupHere(gameId, locationId, activity, at);
 		if (meetup) return meetup;
+		if (!place.isPublic) return NO_ENCOUNTER;
 		if (Math.random() >= ENCOUNTER_CHANCE) return NO_ENCOUNTER;
 
 		const pool = await db

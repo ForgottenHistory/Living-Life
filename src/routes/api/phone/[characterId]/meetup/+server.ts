@@ -5,6 +5,8 @@ import { GameActionError } from '$lib/server/services/gameActionError';
 import { gameService } from '$lib/server/services/gameService';
 import { contactService } from '$lib/server/services/contactService';
 import { textService } from '$lib/server/services/textService';
+import { placeService } from '$lib/server/services/placeService';
+import type { Location } from '$lib/game/city';
 import { meetupOf } from '$lib/game/meetups';
 
 /**
@@ -15,7 +17,7 @@ import { meetupOf } from '$lib/game/meetups';
 async function handle(
 	cookies: { get(name: string): string | undefined },
 	characterIdParam: string,
-	change: (game: Game, characterId: number) => Promise<Contact>
+	change: (game: Game, userId: number, characterId: number) => Promise<Contact>
 ) {
 	const userId = cookies.get('userId');
 	if (!userId) {
@@ -34,7 +36,7 @@ async function handle(
 		}
 		const before = await contactService.get(game.id, characterId);
 		const previous = before ? meetupOf(before) : null;
-		const meetup = meetupOf(await change(game, characterId));
+		const meetup = meetupOf(await change(game, parseInt(userId), characterId));
 		const noticeOf = meetup ?? previous;
 		const messages = noticeOf ? await textService.meetupNotice(parseInt(userId), characterId, noticeOf, !meetup) : null;
 		return json({ meetup, messages });
@@ -48,15 +50,27 @@ async function handle(
 }
 
 // POST /api/phone/[characterId]/meetup - Plan one ({ locationId, day, hour }),
-// replacing any plan with them.
+// replacing any plan with them. { theirPlace: true } instead of a locationId
+// meets at their own place, written first if it doesn't exist yet (a Content
+// LLM call); it comes back as `place`, for the page's location registry.
 export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const body = await request.json().catch(() => ({}));
-	return handle(cookies, params.characterId, (game, characterId) =>
-		contactService.planMeetup(game, characterId, String(body.locationId ?? ''), Number(body.day), Number(body.hour))
-	);
+	let place: Location | null = null;
+	const response = await handle(cookies, params.characterId, async (game, userId, characterId) => {
+		if (body.theirPlace === true) {
+			if (!(await contactService.get(game.id, characterId))) {
+				throw new GameActionError("You don't have their number", 404);
+			}
+			place = await placeService.ensure(game, userId, characterId);
+		}
+		const locationId = place ? place.id : String(body.locationId ?? '');
+		return contactService.planMeetup(game, characterId, locationId, Number(body.day), Number(body.hour));
+	});
+	if (!place || !response.ok) return response;
+	return json({ ...(await response.json()), place });
 };
 
 // DELETE /api/phone/[characterId]/meetup - Call it off.
 export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	return handle(cookies, params.characterId, (game, characterId) => contactService.cancelMeetup(game, characterId));
+	return handle(cookies, params.characterId, (game, _userId, characterId) => contactService.cancelMeetup(game, characterId));
 };

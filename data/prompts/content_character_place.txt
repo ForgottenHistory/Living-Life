@@ -1,0 +1,20 @@
+Describe where {{char}} lives, in the city of {{city}}. It's used as a location in a life simulation: someone has been invited over and is about to visit.
+
+Description of {{char}}:
+{{input}}
+
+Write the place {{char}} would really live in, given who they are: their money, their job or lack of one, their habits, their taste, how tidy they are. A real home in a modern city (a flat, a shared house, a studio above a shop, a houseboat), unless the description clearly says otherwise.
+
+Answer in exactly this format, one line each, nothing else:
+
+Name: what someone would call it, short, starting with {{char}}'s name (e.g. "{{char}}'s flat above the laundrette")
+Description: 2-3 sentences on what the place is: the building and street, the rooms, the furniture and the things that show who lives there. No time of day, no weather, no people other than {{char}}.
+Morning: one sentence on what it's like there in the morning (06-12): light, sounds from outside, what state it's in.
+Afternoon: one sentence for the afternoon (12-18).
+Evening: one sentence for the evening (18-22).
+Night: one sentence for the night (22-06).
+
+Rules:
+- Only what the description supports or what fits it; don't invent family, flatmates or pets unless the description has them.
+- Plain, concrete and specific. No flowery prose.
+- The phase lines describe the place, not what {{char}} is doing.

@@ -271,7 +271,7 @@
 		place: string;
 		from: TimeSnapshot;
 		to: TimeSnapshot | null;
-		fromScene: string;
+		fromScene: string | null;
 		toScene: string | null;
 	} | null>(null);
 	let finishPassing: (() => void) | null = null;
@@ -471,12 +471,14 @@
 		{#if stage}
 			<!-- Keyed so a missing image (a location without art yet) only hides itself. -->
 			{#key sceneSrc}
+				{#if sceneSrc}
 				<img
 					src={sceneSrc}
 					alt=""
 					class="absolute inset-0 w-full h-full object-cover"
 					onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
 				/>
+				{/if}
 			{/key}
 			<div class="absolute inset-0 bg-[var(--bg-primary)]/20"></div>
 		{/if}

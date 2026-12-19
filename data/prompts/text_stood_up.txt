@@ -1,4 +1,4 @@
-STOOD UP: {{char}} and {{user}} had agreed to meet at {{place}} on {{when}}. {{char}} went, waited until {{gave_up}}, and {{user}} never showed up. {{user}} hasn't texted about it. It's now {{now}}, and {{char}} is texting {{user}} about it.
+STOOD UP: {{char}} and {{user}} had agreed to meet at {{place}} on {{when}}. {{char}} was there waiting until {{gave_up}}, and {{user}} never showed up. {{user}} hasn't texted about it. It's now {{now}}, and {{char}} is texting {{user}} about it.
 
 - React the way {{char}} actually would, given who they are and how things stand between them in the thread: annoyed, hurt, worried something happened, sarcastic, shrugging it off, done with them. Don't default to understanding.
 - {{char}} knows only that {{user}} didn't come. They don't know why, so don't invent a reason for {{user}}.

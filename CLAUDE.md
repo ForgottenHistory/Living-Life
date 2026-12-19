@@ -632,6 +632,41 @@ records it**; the character doesn't get a say.
 - Rolls happen only on actions: texting or chatting past the hour doesn't
   bring them, and the meetup is judged at your next action.
 
+### Their place (`placeService.ts`, `character_places` table)
+
+Meeting someone at their own home: **Meet at their place** in the thread's
+📍 menu (`ChatInput`'s `onMeetAtTheirPlace`) opens `MeetupModal` with
+`theirPlace` (day and hour, no place grid). It's a meetup like any other
+(same plan columns, notice, one-hour window, stood-up text), at a place
+**generated for them in this life**.
+
+- **Generated on first plan**, text only (no art, by the user's choice):
+  `contentLlmService.generatePlace` on the Content LLM,
+  `content_character_place.txt` (`Name:`, `Description:`, one line per
+  phase; a missing line throws, a 502 naming it). One row per game and
+  character (cascades with both), reused for later plans.
+  `POST /api/phone/[characterId]/meetup` with `{ theirPlace: true, day,
+  hour }` makes it if needed and returns it as `place`.
+- **A location like the city's**, id `place:<row id>`, `kind: 'home'`,
+  `isPublic: false`, always "open", `ownerCharacterId` set. `getLocation()`
+  finds them through a registry in `city.ts` (`registerPlaces`): the server
+  loads every row in `hooks.server.ts` (once) and adds each new one; the
+  client gets the active life's from the root `+layout.server.ts`.
+  `sceneImage()` is **null** for them, and the stage, `TimePassing` and
+  `PlacePicker` (a blank card, "By invitation") cope with that.
+- **Only by plan:** the travel picker lists it only while a meetup's planned
+  there (`invited`), and `gameService.travel` (`assertInvited`) allows it
+  only arriving inside the meetup's window: earlier is a 409 ("You'd be
+  early…"). Never a destination for going somewhere together
+  (`assertCanTravel` refuses it without `invited`).
+- **Nobody turns up by chance** there: `encounterService.roll` only checks
+  the meetup. Arriving makes them the encounter (`'planned'`): card "Your
+  visit / Mara is at the door.", the scenario says they invited you over and
+  you're at the door, and the narrator uses `encounter_visit_intro.txt`
+  (them opening the door). Text scenarios say they've invited you over.
+- Once you've arrived the plan is done, so leaving takes it out of Go
+  somewhere again.
+
 ### Contacts: swapping numbers (`contactService.ts`, `contacts` table)
 
 First step of phone texting (inspired by the user's Cupid-AI,

@@ -38,7 +38,8 @@
 		place: string;
 		from: TimeSnapshot;
 		to: TimeSnapshot | null;
-		fromScene: string;
+		/** Null where there's no art (someone's own place) */
+		fromScene: string | null;
 		toScene: string | null;
 		onDone: () => void;
 	} = $props();
@@ -93,7 +94,9 @@
 	aria-live="polite"
 >
 	<!-- Scene art, decorative: the text says where you are going. -->
-	<img src={fromScene} alt="" class="absolute inset-0 w-full h-full object-cover" style="opacity: {1 - progress}" />
+	{#if fromScene}
+		<img src={fromScene} alt="" class="absolute inset-0 w-full h-full object-cover" style="opacity: {1 - progress}" />
+	{/if}
 	{#if toScene}
 		<img src={toScene} alt="" class="absolute inset-0 w-full h-full object-cover" style="opacity: {progress}" />
 	{/if}

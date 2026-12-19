@@ -7,7 +7,9 @@
 	/**
 	 * Plan a meetup you've agreed by text: a day, an hour, a place. They'll be
 	 * there from that hour for MEETUP_WAIT_HOURS. Same shell as SleepModal; the
-	 * places are PlacePicker's, as they'll be at that hour.
+	 * places are PlacePicker's, as they'll be at that hour. With `theirPlace`,
+	 * the place is their own (written by the server when it's first needed):
+	 * just a day and an hour.
 	 */
 	let {
 		show = $bindable(false),
@@ -17,6 +19,7 @@
 		characterName,
 		current,
 		saving = false,
+		theirPlace = false,
 		onPlan,
 		onCallOff
 	}: {
@@ -29,7 +32,10 @@
 		/** The plan with them already, if any: the picker starts on it */
 		current: Meetup | null;
 		saving?: boolean;
-		onPlan: (locationId: string, day: number, hour: number) => void;
+		/** Meet at their own place: no place to pick */
+		theirPlace?: boolean;
+		/** `locationId` is null for their own place */
+		onPlan: (locationId: string | null, day: number, hour: number) => void;
 		onCallOff: () => void;
 	} = $props();
 
@@ -48,7 +54,8 @@
 		if (current) {
 			pickDay = current.day;
 			pickHour = current.hour;
-			pickPlace = current.locationId;
+			// A plan at their place isn't one of the places to pick here
+			pickPlace = getLocation(current.locationId).ownerCharacterId === undefined ? current.locationId : null;
 		} else {
 			pickDay = hour + 1 < HOURS_PER_DAY ? day : day + 1;
 			pickHour = (hour + 1) % HOURS_PER_DAY;
@@ -61,7 +68,21 @@
 	function past(d: number, h: number): boolean {
 		return d === day && h <= hour;
 	}
-	let problem = $derived(pickPlace ? meetupProblem(getLocation(pickPlace), pickDay, pickHour, now) : null);
+	let problem = $derived(
+		theirPlace
+			? past(pickDay, pickHour)
+				? 'That time has already passed'
+				: null
+			: pickPlace
+				? meetupProblem(getLocation(pickPlace), pickDay, pickHour, now)
+				: null
+	);
+	// Their place once it's been written (a plan there names it)
+	let theirPlaceName = $derived(
+		current && getLocation(current.locationId).ownerCharacterId !== undefined
+			? getLocation(current.locationId).name
+			: 'their place'
+	);
 
 	function pickDayChip(d: number) {
 		pickDay = d;
@@ -90,10 +111,17 @@
 		<div
 			class="bg-[var(--bg-secondary)] rounded-2xl max-w-5xl w-full p-6 shadow-2xl border border-[var(--border-primary)] max-h-[90vh] flex flex-col"
 		>
-			<h3 id="meetup-title" class="text-xl font-bold text-[var(--text-primary)]">Plan a meetup</h3>
+			<h3 id="meetup-title" class="text-xl font-bold text-[var(--text-primary)]">
+				{theirPlace ? 'Meet at their place' : 'Plan a meetup'}
+			</h3>
 			<p class="text-sm text-[var(--text-secondary)] mt-1">
-				When and where you agreed to meet {characterName}. They'll wait {MEETUP_WAIT_HOURS}
-				{MEETUP_WAIT_HOURS === 1 ? 'hour' : 'hours'}.
+				{#if theirPlace}
+					When you agreed to come over to {characterName}'s. They'll expect you for {MEETUP_WAIT_HOURS}
+					{MEETUP_WAIT_HOURS === 1 ? 'hour' : 'hours'}.
+				{:else}
+					When and where you agreed to meet {characterName}. They'll wait {MEETUP_WAIT_HOURS}
+					{MEETUP_WAIT_HOURS === 1 ? 'hour' : 'hours'}.
+				{/if}
 			</p>
 
 			<div class="mt-5 overflow-y-auto pr-1 space-y-5">
@@ -131,17 +159,26 @@
 				</div>
 
 				<!-- Place, as it is at that hour -->
-				<PlacePicker
-					{places}
-					atHour={pickHour}
-					closedNote="Closed at {hourLabel(pickHour)}"
-					selectedId={pickPlace}
-					onPick={(id) => (pickPlace = id)}
-				/>
+				{#if !theirPlace}
+					<PlacePicker
+						{places}
+						atHour={pickHour}
+						closedNote="Closed at {hourLabel(pickHour)}"
+						selectedId={pickPlace}
+						onPick={(id) => (pickPlace = id)}
+					/>
+				{/if}
 			</div>
 
 			<p class="text-sm mt-5 tabular-nums {problem ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]'}">
-				{#if !pickPlace}
+				{#if theirPlace}
+					{#if problem}
+						{problem}.
+					{:else}
+						Meet {characterName} at {theirPlaceName}, {dayWord(pickDay, day)} at {hourLabel(pickHour)}
+						<span class="text-[var(--text-muted)]">· until {hourLabel((pickHour + MEETUP_WAIT_HOURS) % HOURS_PER_DAY)}</span>
+					{/if}
+				{:else if !pickPlace}
 					Pick a place.
 				{:else if problem}
 					{problem}.
@@ -173,8 +210,8 @@
 				</button>
 				<button
 					type="button"
-					onclick={() => pickPlace && onPlan(pickPlace, pickDay, pickHour)}
-					disabled={saving || !pickPlace || problem !== null}
+					onclick={() => (theirPlace ? onPlan(null, pickDay, pickHour) : pickPlace && onPlan(pickPlace, pickDay, pickHour))}
+					disabled={saving || (!theirPlace && !pickPlace) || problem !== null}
 					class="px-6 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] hover:opacity-90 disabled:opacity-50 text-[var(--on-accent)] rounded-xl font-medium transition"
 				>
 					{saving ? 'Planning…' : 'Plan'}

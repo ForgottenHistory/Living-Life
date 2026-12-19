@@ -69,11 +69,16 @@
 							? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]'
 							: 'border-[var(--border-primary)]'} {open ? '' : 'opacity-50'}"
 					>
-						<img src={sceneImage(place, atHour)} alt="" class="w-full aspect-video object-cover bg-[var(--bg-tertiary)]" />
+						{#if sceneImage(place, atHour)}
+							<img src={sceneImage(place, atHour)} alt="" class="w-full aspect-video object-cover bg-[var(--bg-tertiary)]" />
+						{:else}
+							<!-- Someone's own place: no art (yet) -->
+							<div class="w-full aspect-video bg-[var(--bg-tertiary)]"></div>
+						{/if}
 						<div class="p-3">
 							<p class="font-semibold text-[var(--text-primary)] truncate">{place.name}</p>
 							<p class="text-xs mt-1 tabular-nums {open ? 'text-[var(--text-muted)]' : 'text-[var(--warning)]'}">
-								{hoursLabel(place)}{open ? '' : ` · ${closedNote}`}
+								{place.ownerCharacterId !== undefined ? 'By invitation' : hoursLabel(place)}{open ? '' : ` · ${closedNote}`}
 							</p>
 						</div>
 					</button>

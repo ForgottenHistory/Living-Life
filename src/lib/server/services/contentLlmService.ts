@@ -1,6 +1,7 @@
 import { readPrompt } from '../prompts';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
+import type { PhaseId } from '$lib/game/clock';
 
 
 export type ContentType =
@@ -9,11 +10,73 @@ export type ContentType =
 	| 'personality_generate'
 	| 'scene_summary'
 	| 'text_summary'
+	| 'character_place'
 	| 'scenario'
 	| 'message_example'
 	| 'greeting';
 
+/** A character's own place as the Content LLM wrote it (`content_character_place.txt`). */
+export interface GeneratedPlace {
+	name: string;
+	description: string;
+	atPhase: Record<PhaseId, string>;
+}
+
 class ContentLlmService {
+	/**
+	 * Where a character lives, in this life's city: a name, what the place is,
+	 * and a line per phase of the day, from their card. Throws when the answer
+	 * is missing a line, rather than inventing one.
+	 */
+	async generatePlace({
+		userId,
+		characterName,
+		description,
+		cityName
+	}: {
+		userId: number;
+		characterName: string;
+		description: string;
+		cityName: string;
+	}): Promise<GeneratedPlace> {
+		console.log(`📝 Content LLM imagining ${characterName}'s place...`);
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const prompt = (await this.loadPrompt('character_place'))
+			.replace(/\{\{char\}\}/gi, () => characterName)
+			.replace(/\{\{city\}\}/gi, () => cityName)
+			// Last, and as a function: `$` in the card stays literal
+			.replace(/\{\{input\}\}/gi, () => description);
+		const response = await this.callContentLLM({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			contentType: 'character_place'
+		});
+
+		// `Key: value` lines, by prefix (as the decision engine's): asterisks and
+		// quotes around them are the model's decoration
+		const field = (key: string): string => {
+			const line = response
+				.split('\n')
+				.map((l) => l.replace(/[*`]/g, '').trim())
+				.find((l) => l.toLowerCase().startsWith(`${key.toLowerCase()}:`));
+			const value = line?.slice(key.length + 1).trim().replace(/^"(.*)"$/, '$1') ?? '';
+			if (!value) throw new Error(`The description of ${characterName}'s place had no ${key} line`);
+			return value;
+		};
+		const place: GeneratedPlace = {
+			name: field('Name'),
+			description: field('Description'),
+			atPhase: {
+				morning: field('Morning'),
+				afternoon: field('Afternoon'),
+				evening: field('Evening'),
+				night: field('Night')
+			}
+		};
+		console.log(`📝 ${characterName}'s place: ${place.name}`);
+		return place;
+	}
+
 	/**
 	 * A stretch of texts as one paragraph (`content_text_summary.txt`): the
 	 * texting counterpart of summariseScene. `when` is when the first text was sent.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LOCATIONS, TRAVEL_HOURS } from '$lib/game/city';
+	import { LOCATIONS, TRAVEL_HOURS, type Location } from '$lib/game/city';
 	import { addHours } from '$lib/game/clock';
 	import PlacePicker from './PlacePicker.svelte';
 
@@ -16,6 +16,7 @@
 		locationId,
 		title,
 		intro,
+		invited = [],
 		onGo
 	}: {
 		show: boolean;
@@ -26,11 +27,13 @@
 		title: string;
 		/** A line under the title; the travel time follows it */
 		intro?: string;
+		/** Someone's own places you're expected at (a meetup there), beside the city's */
+		invited?: Location[];
 		onGo: (locationId: string) => void;
 	} = $props();
 
 	let arrivalHour = $derived(addHours(day, hour, TRAVEL_HOURS).hour);
-	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== locationId));
+	let elsewhere = $derived([...LOCATIONS, ...invited].filter((l) => l.id !== locationId));
 
 	function close() {
 		show = false;

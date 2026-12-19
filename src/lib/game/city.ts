@@ -34,6 +34,11 @@ export interface Location {
 	isPublic: boolean;
 	/** What sort of place it is: how the travel picker groups and filters places. */
 	kind: LocationKindId;
+	/**
+	 * Set on a character's own place (generated, `place:<id>`, see
+	 * registerPlaces): whose home it is. Not on the city's authored places.
+	 */
+	ownerCharacterId?: number;
 }
 
 /**
@@ -179,12 +184,24 @@ export const LOCATIONS: readonly Location[] = [
 	}
 ];
 
+/**
+ * Characters' own places (generated per life, `character_places`), known by
+ * id beside the authored LOCATIONS. The server registers every one at start
+ * and each new one as it's made; the client registers the active life's from
+ * the root layout's data. Unknown ids still fall back to the apartment.
+ */
+const generatedPlaces = new Map<string, Location>();
+
+export function registerPlaces(places: readonly Location[]): void {
+	for (const place of places) generatedPlaces.set(place.id, place);
+}
+
 export function getLocation(id: string): Location {
-	return LOCATIONS.find((l) => l.id === id) ?? LOCATIONS[0];
+	return LOCATIONS.find((l) => l.id === id) ?? generatedPlaces.get(id) ?? LOCATIONS[0];
 }
 
 export function isKnownLocation(id: string): boolean {
-	return LOCATIONS.some((l) => l.id === id);
+	return LOCATIONS.some((l) => l.id === id) || generatedPlaces.has(id);
 }
 
 /** Whether a location is open at a given hour. Handles hours past midnight. */
@@ -216,9 +233,11 @@ export function placeAt(location: Location, hour: number): string {
 /**
  * The place's art at a given hour: one image per location and phase, made with
  * scripts/gen_scene.py and published by scripts/publish_scenes.py. A new
- * location needs its four images there too.
+ * location needs its four images there too. Null for a character's own place:
+ * those are text only, for now.
  */
-export function sceneImage(location: Location, hour: number): string {
+export function sceneImage(location: Location, hour: number): string | null {
+	if (location.ownerCharacterId !== undefined) return null;
 	return `/scenes/${location.id}_${phaseAt(hour).id}.webp`;
 }
 

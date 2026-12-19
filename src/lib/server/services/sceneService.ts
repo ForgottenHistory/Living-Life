@@ -28,6 +28,8 @@ const INTRO_PROMPT_KEY = 'encounter_intro';
 const APPROACH_INTRO_PROMPT_KEY = 'encounter_approach_intro';
 const CALLED_INTRO_PROMPT_KEY = 'encounter_called_intro';
 const PLANNED_INTRO_PROMPT_KEY = 'encounter_planned_intro';
+/** A meetup at their own place: you arriving at their door */
+const VISIT_INTRO_PROMPT_KEY = 'encounter_visit_intro';
 const STAYED_INTRO_PROMPT_KEY = 'encounter_stayed_intro';
 
 export interface Scene {
@@ -107,6 +109,8 @@ class SceneService {
 				? `${character.name} spent the night at ${userName}'s place, ${place.name}, in the city of ${game.cityName}, and they've just woken up.`
 				: game.encounterApproach === 'called'
 				? `${userName} asked ${character.name} to come and meet them at ${place.name}, in the city of ${game.cityName}, and ${character.name} has just arrived.`
+				: game.encounterApproach === 'planned' && place.ownerCharacterId === character.id
+				? `${character.name} invited ${userName} over by text, to ${character.name}'s own place, ${place.name}, in the city of ${game.cityName}. ${userName} has just arrived at the door.`
 				: game.encounterApproach === 'planned'
 				? `${userName} and ${character.name} arranged by text to meet at ${place.name}, in the city of ${game.cityName}. ` +
 					(game.encounterActivity === 'arrived'
@@ -306,7 +310,8 @@ class SceneService {
 		// came over to you, they do. If narration fails the scene still opens — it
 		// just starts without an introduction.
 		try {
-			const intro = await this.narrateIntro(userId, character, userInfo, scenario, approach);
+			const visit = approach === 'planned' && getLocation(game.locationId).ownerCharacterId === character.id;
+			const intro = await this.narrateIntro(userId, character, userInfo, scenario, visit ? 'visit' : approach);
 			if (intro) {
 				await db.insert(messages).values({
 					conversationId: conversation.id,
@@ -349,11 +354,14 @@ class SceneService {
 		character: Character,
 		userInfo: { name: string; description: string | null },
 		scenario: string,
-		approach: EncounterApproach
+		/** 'visit': a meetup at their own place */
+		approach: EncounterApproach | 'visit'
 	): Promise<string> {
 		const card = cardData(character);
 		const template = await readPrompt(
-			approach === 'stayed'
+			approach === 'visit'
+				? VISIT_INTRO_PROMPT_KEY
+				: approach === 'stayed'
 				? STAYED_INTRO_PROMPT_KEY
 				: approach === 'called'
 					? CALLED_INTRO_PROMPT_KEY

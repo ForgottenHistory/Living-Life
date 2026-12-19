@@ -49,7 +49,11 @@
 
 	let game = $derived(data.game);
 	let here = $derived(getLocation(game.locationId));
-	let elsewhere = $derived(LOCATIONS.filter((l) => l.id !== here.id));
+	// Someone's own place, while a meetup's planned there: only then can you go
+	let invitedTo = $derived(
+		data.meetups.map((plan) => getLocation(plan.meetup.locationId)).filter((l) => l.ownerCharacterId !== undefined)
+	);
+	let elsewhere = $derived([...LOCATIONS, ...invitedTo].filter((l) => l.id !== here.id));
 
 	let encounter = $derived(data.encounter);
 	// No name until you've engaged them once in this life (anonymous strangers)
@@ -68,7 +72,10 @@
 			case 'called':
 				return { label: 'You asked them over', title: `${encounterName} is here to meet you.` };
 			case 'planned':
-				return { label: 'Your meetup', title: `${encounterName} is here to meet you.` };
+				// At their own place: you're the one arriving
+				return here.ownerCharacterId !== undefined
+					? { label: 'Your visit', title: `${encounterName} is at the door.` }
+					: { label: 'Your meetup', title: `${encounterName} is here to meet you.` };
 			case 'character':
 				return { label: 'Someone comes over', title: `${encounterName} comes over to you.` };
 			default:
@@ -158,7 +165,7 @@
 		place: string;
 		from: TimeSnapshot;
 		to: TimeSnapshot | null;
-		fromScene: string;
+		fromScene: string | null;
 		toScene: string | null;
 	} | null>(null);
 	let finishPassing: (() => void) | null = null;
@@ -307,7 +314,9 @@
 				: encounter?.approach === 'called'
 				? `${encounterName} arrives…`
 				: encounter?.approach === 'planned'
-				? `Meeting ${encounterName}…`
+				? here.ownerCharacterId !== undefined
+					? `Knocking on ${encounterName}'s door…`
+					: `Meeting ${encounterName}…`
 				: encounter?.approach === 'character'
 				? `${encounterName} comes over to you…`
 				: `You go over to ${encounterName}…`;
@@ -368,12 +377,14 @@
 		<section class="relative min-h-[52vh] flex flex-col justify-between bg-[var(--bg-secondary)] overflow-hidden">
 			<!-- Keyed so a missing image (a location without art yet) only hides itself. -->
 			{#key hereScene}
+				{#if hereScene}
 				<img
 					src={hereScene}
 					alt="{here.name}, {phase.label.toLowerCase()}"
 					class="absolute inset-0 w-full h-full object-cover"
 					onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
 				/>
+				{/if}
 			{/key}
 			<!-- Scrim so the place text over the art stays readable (the HUD carries its own) -->
 			<div class="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-[var(--bg-primary)] via-[var(--bg-primary)]/70 to-transparent"></div>
@@ -821,6 +832,7 @@
 		hour={game.hour}
 		locationId={here.id}
 		title="Go somewhere"
+		invited={invitedTo}
 		onGo={travel}
 	/>
 	<CallOverModal bind:show={callOverOpen} placeName={here.name} contacts={data.contacts} onCall={callOver} />

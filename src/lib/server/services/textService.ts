@@ -352,13 +352,17 @@ class TextService {
 		// A meetup you've planned (Plan a meetup), while it's still on
 		const meetup = meetupOf(contact);
 		if (meetup && !meetupOver(meetup, game)) {
-			const place = getLocation(meetup.locationId).name;
+			const place = getLocation(meetup.locationId);
 			const started = minutesUntilMeetup(meetup, game) <= 0;
+			const when = `${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}`;
+			const until = hourLabel((meetup.hour + MEETUP_WAIT_HOURS) % 24);
+			// Their own place (Meet at their place): you're coming over
 			lines.push(
-				`${userName} and ${character.name} have agreed to meet at ${place} on ${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}.` +
-					(started
-						? ` That's now: ${character.name} is at ${place} waiting for ${userName} until ${hourLabel((meetup.hour + MEETUP_WAIT_HOURS) % 24)}.`
-						: '')
+				place.ownerCharacterId === character.id
+					? `${character.name} has invited ${userName} over to their place, ${place.name}, on ${when}.` +
+							(started ? ` That's now: ${character.name} is at home expecting ${userName} until ${until}.` : '')
+					: `${userName} and ${character.name} have agreed to meet at ${place.name} on ${when}.` +
+							(started ? ` That's now: ${character.name} is at ${place.name} waiting for ${userName} until ${until}.` : '')
 			);
 		}
 		// What they remember of meeting you in person is in the thread itself,

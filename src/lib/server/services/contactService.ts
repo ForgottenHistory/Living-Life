@@ -188,7 +188,12 @@ class ContactService {
 		if (!Number.isInteger(day) || !Number.isInteger(hour) || hour < 0 || hour > 23) {
 			throw new GameActionError('Pick a day and an hour', 400);
 		}
-		const problem = meetupProblem(getLocation(locationId), day, hour, game);
+		const place = getLocation(locationId);
+		// Someone's own place is only for meeting them
+		if (place.ownerCharacterId !== undefined && place.ownerCharacterId !== characterId) {
+			throw new GameActionError(`You can't meet them at ${place.name}`, 400);
+		}
+		const problem = meetupProblem(place, day, hour, game);
 		if (problem) throw new GameActionError(problem, 409);
 		const [updated] = await db
 			.update(contacts)

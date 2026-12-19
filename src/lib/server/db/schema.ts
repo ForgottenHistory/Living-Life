@@ -459,3 +459,29 @@ export const textSummaries = sqliteTable('text_summaries', {
 		.notNull()
 		.$defaultFn(() => new Date())
 });
+
+// A character's own place in a life (meet them there by plan): generated from
+// their card for this life's city, text only (placeService). Served as the
+// location `place:<id>` (city.ts' registry).
+export const characterPlaces = sqliteTable(
+	'character_places',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		description: text('description').notNull(),
+		// JSON: one line per phase (morning, afternoon, evening, night)
+		atPhase: text('at_phase').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('character_places_game_character').on(t.gameId, t.characterId)]
+);
+
+export type CharacterPlace = typeof characterPlaces.$inferSelect;

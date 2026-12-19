@@ -40,10 +40,10 @@ export function meetupOver(meetup: Meetup, now: Moment): boolean {
 
 /**
  * Why this can't be planned, or null if it can: a public place (meetups are
- * encounters), open at that hour, and later than now.
+ * encounters) or someone's own place, open at that hour, and later than now.
  */
 export function meetupProblem(place: Location, day: number, hour: number, now: Moment): string | null {
-	if (!place.isPublic) return `You can't meet at ${place.name}`;
+	if (!place.isPublic && place.ownerCharacterId === undefined) return `You can't meet at ${place.name}`;
 	if (minutesUntilMeetup({ locationId: place.id, day, hour }, now) <= 0) return 'That time has already passed';
 	if (!isOpenAt(place, hour)) return `${place.name} is closed at ${hourLabel(hour)}`;
 	return null;
