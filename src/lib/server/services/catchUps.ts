@@ -18,6 +18,7 @@ import './peopleService';
 // (end people)
 
 // ── city life ──
+import './cityLifeService';
 // (end city life)
 
 // ── money ──

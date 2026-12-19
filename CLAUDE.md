@@ -521,6 +521,59 @@ an empty library (nobody is assigned, nobody turns up).
 - **Known gap:** replacing an event favour's meetup with another plan leaves
   the favour to lapse as missed.
 
+### City life (`events.ts`, `news.ts`, `transport.ts`, `wardrobe.ts`, `cityLifeService.ts`)
+
+Things going on in the city, so walking around isn't only dice rolls.
+`CityLifePanel.svelte` in Do here, `WhatsOnPanel.svelte` in the side column.
+
+- **Weekly calendar** (`CITY_EVENTS`): club night (Fri/Sat 22-04, the club),
+  happy hour, quiz night (Wed), open mic (Sun) at The Low Light, run club
+  (Tue/Thu mornings), the Saturday farmers' market and a street festival every
+  fourth Sunday in the park. Each has weekdays, `start`/`end` (end up to 48:
+  past midnight is still the day it started, `occurrenceDay`), a `scene` line
+  and a `crowd` factor. `encounterChanceMultiplier(gameId, locationId, day,
+  hour)` (busiest event × today's weather there) is the one use in
+  `encounterService.roll`. `cityLifeLine()` puts what's on and the weather in
+  `sceneService.buildScenario`. An event's hours must fit its place's
+  (`eventFitsPlace`). **What's on** lists each event's next time, on-now first.
+- **Taking part** (`action`): perform at the open mic (tips by creativity),
+  play the quiz (entry fee, win chance by logic, `QUIZ_PRIZE`), join the run
+  (fitness). `POST /api/games/[gameId]/event` (`{ eventId }`): there, while
+  it's on, **once per occurrence** (`games.eventDone` = `eventId:day`); spends
+  its minutes, grants XP, rolls an encounter like waiting (`'waited'`).
+- **Daily news** (`news.ts`): one headline per day, **computed, never stored**,
+  seeded on game id + day (`seeded()`; flavour lines go round in a per-life
+  shuffled order). A few days change things: **heatwave** (fatigue builds
+  `HEATWAVE_FATIGUE_FACTOR` faster: `spendTime`/`spendTimeAwake` read
+  `needsRiseFactor` from the game's id and day), **transit strike**
+  (`STRIKE_EXTRA_MINUTES` on travel without your own wheels), **rainstorm**
+  (outdoor encounters × `RAIN_OUTDOOR_ENCOUNTER_FACTOR`). The `news`
+  catch-up logs each day's headline to the feed once at `NEWS_HOUR`
+  (`games.newsLoggedDay`); the side column shows today's paper.
+- **Transport** (`transport.ts`): bike, moped, car at **Wheels & Deals**
+  (`wheels`, services, 09-18), `BUY_VEHICLE_HOURS`, the old one traded in at
+  `TRADE_IN_SHARE`. **`travelMinutes(game)` is how long a trip takes** (your
+  wheels, else `TRAVEL_HOURS`, plus a strike): travelling alone, going
+  somewhere together, `assertCanTravel`/`assertInvited` (arrival from
+  `addMinutes`, judged on its hour), the city page and `TravelModal`
+  (`minute`, `travelMinutes` props). Calling someone over still takes them
+  `TRAVEL_HOURS`. A car's `weeklyCost` is taken by the `vehicle` catch-up
+  (`vehicleCostDueDay`); short, it's towed and sold (trade-in less the bill).
+- **Wardrobe** (`wardrobe.ts`): outfits in four tiers at **Thread & Needle**
+  (`boutique`, 10-20), `SHOPPING_HOURS`; bought ones are kept
+  (`games.wardrobe`) and the one on is `games.outfitId` (start: `basics`).
+  Changing is free, at home (or the bench). The profile says "dressed in …".
+  The club's bouncer refuses anyone below `CLUB_DRESS_TIER`
+  (`bouncerProblem`, in `assertCanTravel`, so going together too).
+- **Weekly recap**: on each new week the `weekly-recap` catch-up moves
+  `games.recapWeek` on and, in the background, the Content LLM writes "your
+  week" (`content_weekly_recap.txt`) from that week's feed and memories into
+  `weekly_recaps`. A failure is only logged and not retried; a week with
+  nothing in the feed is skipped. Shown folded under **Your week**.
+- Endpoints: `POST /api/games/[gameId]/vehicle/buy` (`{ vehicleId }`),
+  `/outfit/buy` (`{ outfitId }`), `/outfit/wear` (`{ outfitId }`), `/event`.
+- The two new places have no art yet.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no

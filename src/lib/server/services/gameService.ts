@@ -7,6 +7,7 @@ import {
 	DEFAULT_STARTING_MONEY,
 	MINUTES_PER_HOUR,
 	addHours,
+	addMinutes,
 	hourLabel,
 	minutesUntilWake
 } from '$lib/game/clock';
@@ -22,6 +23,8 @@ import {
 	isOpenAt
 } from '$lib/game/city';
 import { getHome, isHomeId, sleepPlaceId, sleepQualityOf } from '$lib/game/homes';
+import { travelMinutes } from '$lib/game/transport';
+import { bouncerProblem } from '$lib/game/wardrobe';
 import { GameActionError } from './gameActionError';
 import { lifeService } from './lifeService';
 import './catchUps';
@@ -46,7 +49,7 @@ export function assertCanTravel(game: Game, locationId: string, invited = false)
 	if (locationId === game.locationId) {
 		throw new GameActionError("You're already here", 400);
 	}
-	const arrival = addHours(game.day, game.hour, TRAVEL_HOURS);
+	const arrival = addMinutes(game.day, game.hour, game.minute, travelMinutes(game));
 	const destination = getLocation(locationId);
 	if (isHomeId(locationId) && locationId !== game.homeId) {
 		throw new GameActionError("You don't live there", 409);
@@ -58,6 +61,8 @@ export function assertCanTravel(game: Game, locationId: string, invited = false)
 		const opens = destination.hours ? ` It opens at ${hourLabel(destination.hours.open)}.` : '';
 		throw new GameActionError(`${destination.name} would be closed by the time you got there.${opens}`, 409);
 	}
+	const turnedAway = bouncerProblem(game, locationId);
+	if (turnedAway) throw new GameActionError(turnedAway, 409);
 }
 export { spendTime };
 
@@ -180,7 +185,7 @@ class GameService {
 		if (!meetup || meetup.locationId !== locationId) {
 			throw new GameActionError(`You haven't been invited to ${place.name}`, 409);
 		}
-		const arrival = { ...addHours(game.day, game.hour, TRAVEL_HOURS), minute: game.minute };
+		const arrival = addMinutes(game.day, game.hour, game.minute, travelMinutes(game));
 		if (minutesUntilMeetup(meetup, arrival) > 0) {
 			throw new GameActionError(
 				`You'd be early: you're expected at ${place.name} ${dayWord(meetup.day, game.day)} at ${hourLabel(meetup.hour)}`,
@@ -191,7 +196,7 @@ class GameService {
 	}
 
 	/**
-	 * Go somewhere else in the city. Costs TRAVEL_HOURS, and the destination
+	 * Go somewhere else in the city. Costs travelMinutes (transport.ts), and the destination
 	 * must be open when you arrive, not when you leave.
 	 */
 	async travel(gameId: number, userId: number, locationId: string): Promise<ActionResult | null> {
@@ -201,7 +206,7 @@ class GameService {
 		const invited = await this.assertInvited(game, locationId);
 		assertCanTravel(game, locationId, invited);
 
-		const spent = spendTime(game, TRAVEL_HOURS * MINUTES_PER_HOUR);
+		const spent = spendTime(game, travelMinutes(game));
 		const [updated] = await db
 			.update(games)
 			.set({

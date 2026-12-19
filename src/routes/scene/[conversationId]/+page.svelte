@@ -8,6 +8,7 @@
 	import ChatInput from '$lib/components/chat/ChatInput.svelte';
 	import ChatWorldPanel, { type WorldStateData } from '$lib/components/chat/ChatWorldPanel.svelte';
 	import TravelModal from '$lib/components/game/TravelModal.svelte';
+	import { travelMinutes } from '$lib/game/transport';
 	import PassTimeModal from '$lib/components/game/PassTimeModal.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
@@ -641,6 +642,8 @@
 		bind:show={showGoTogether}
 		day={clock.day}
 		hour={clock.hour}
+		minute={clock.minute}
+		travelMinutes={travelMinutes({ ...data.game, day: clock.day })}
 		{locationId}
 		homeId={data.game.homeId}
 		title="Go somewhere together"

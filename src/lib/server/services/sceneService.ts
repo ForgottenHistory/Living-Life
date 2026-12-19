@@ -19,8 +19,10 @@ import { generateChatCompletion, generateImpersonation, processConditionals } fr
 import type { ImpersonateStyle, ItemContext, SceneActionType } from '$lib/types/chat';
 import { emitMessage, emitTyping } from '../socket';
 import { CHAT_MINUTES, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
-import { TRAVEL_HOURS, getLocation, openThrough, placeAt } from '$lib/game/city';
-import { MINUTES_PER_DAY, MINUTES_PER_HOUR, durationLabel, minutesUntilWake } from '$lib/game/clock';
+import { getLocation, openThrough, placeAt } from '$lib/game/city';
+import { travelMinutes } from '$lib/game/transport';
+import { cityLifeLine } from '$lib/game/events';
+import { MINUTES_PER_DAY, durationLabel, minutesUntilWake } from '$lib/game/clock';
 import { assertCanTravel } from './gameService';
 import { spendTime, spendTimeAwake } from '$lib/game/needs';
 import { getHome, sleepQualityOf } from '$lib/game/homes';
@@ -130,6 +132,7 @@ class SceneService {
 				`It is ${weekdayLabel(game.day)} ${phaseAt(game.hour).label.toLowerCase()}, ${timeLabel(game.hour, game.minute)}.`,
 				place.description,
 				placeAt(place, game.hour),
+				cityLifeLine(game.id, game.locationId, game.day, game.hour),
 				// What you were doing when you met belongs to the first place
 				moved ? '' : activityLine(game.encounterActivity, userName)
 			]
@@ -574,7 +577,7 @@ class SceneService {
 	/**
 	 * Go somewhere else in the city together, from a live encounter: you agreed
 	 * on it in the chat, so they come along. Costs the same as travelling alone
-	 * (TRAVEL_HOURS, judged on arrival), the encounter goes on at the new place,
+	 * (travelMinutes, judged on arrival), the encounter goes on at the new place,
 	 * and the narrator describes the way over and the arrival. Needs move, but
 	 * as in the chat you don't pass out mid-conversation. Nobody new turns up:
 	 * you're with someone.
@@ -594,7 +597,7 @@ class SceneService {
 		const from = getLocation(game.locationId);
 
 		// Awake the whole way: not spendTime, whose pass-out would send you home
-		const minutes = TRAVEL_HOURS * MINUTES_PER_HOUR;
+		const minutes = travelMinutes(game);
 		const [updatedGame] = await db
 			.update(games)
 			.set({ locationId, ...spendTimeAwake(game, minutes), updatedAt: new Date() })
