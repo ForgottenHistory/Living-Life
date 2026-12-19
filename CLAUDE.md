@@ -254,16 +254,38 @@ integer 0-23.
 **Known gap:** nothing moves you out of a place when it closes around you —
 waiting in the café past 19:00 leaves you there. Undecided.
 
-Layout is a **scene stage** (made to fill a wide screen, everything on one
-screen): the place's art edge to edge at the top, with the HUD over it
-(back, city, Day / phase+time / Job with next shift / Money / needs; it carries
-its own shading so it stays readable when it wraps). Bottom-left of the stage:
-the place's name, its phase line, then its description; bottom-right: the
-encounter card. Below, notices, then two columns (`lg:grid-cols-2`, stacked
-on narrow screens): **Do here** (Go somewhere, Wait, Call over, Sleep at
-home, Eat, Work) and **Remembered**.
+Layout is a **scene stage on one screen** (`xl` and up the page never
+scrolls; below that the panel drops under the stage and the page scrolls):
+the place's art fills the page, with the HUD over it (back, city, Day /
+phase+time / Job with next shift / Home / Money / needs; it carries its own
+shading so it stays readable when it wraps). Left: notices at the top (a
+glass card, dismissable), and at the bottom the encounter card over the
+place's name, phase line and description. Right: the **Do here** panel
+(glass, scrolls inside itself): Go somewhere and the quick row (Wait, Call
+over, Sleep) pinned at its top, then **only what this place offers** (Work,
+Eat, the systems' panels). **Anything that isn't about the place you're
+standing in goes in the phone, not on the page.**
 
-**Go somewhere** is a row in Do here ("N of M open when you'd arrive") that
+**The phone** (`Phone.svelte`, on the city page only): its top edge peeks up
+from the bottom of the stage; clicking it slides it open over a dimmed page
+(Escape, the home bar or the backdrop put it away). Home screen: the clock,
+an **Up next** card (next shift, meetups, rent, soonest first), a grid of
+apps and a dock (Messages, Activity, Calendar, Wallet). Apps are the
+existing cards rendered inside the phone: **Messages** (contacts, linking to
+their threads), **Activity** (`LifeFeed`), **Calendar**, **Wallet** (cash,
+rent owed via `HousingPanel part="owed"`, `PortfolioCard`), **News**
+(`WhatsOnPanel`), **Career** (`CareerPanel part="mine"`), **Skills**,
+**People** (favours, coworkers, regulars), **Business**, **Reputation**,
+**Goals**, **Memories** (Remembered). **Markets, Spark and Lens** are icons
+that open their own pages. Badges: unread texts, feed lines since you last
+opened Activity (`localStorage phoneFeedSeen:<gameId>`), meetups, open
+favours, raise requests, rent owed; their sum shows on the closed phone.
+The phone gets the page's `data` and sits inside the page, so its panels use
+`getCityActions()` like the rest. **A new system's status card becomes an
+app (or joins one) in `Phone.svelte`; only its actions at a place go in Do
+here.** `CareerPanel` and `HousingPanel` take `part` to split the two.
+
+**Go somewhere** is the button at the top of Do here ("N of M open when you'd arrive") that
 opens `TravelModal.svelte`, since the city keeps growing: a grid of picture
 cards (the destination's art at the *arrival* phase, greyed when closed on
 arrival) in sections by **kind**, with chips (All, then each kind) to show

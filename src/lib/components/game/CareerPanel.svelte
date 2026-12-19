@@ -31,7 +31,14 @@
 	 * next promotion needs; the ladders of the careers where you are; and the
 	 * side hustles you can do here. Working a shift stays in the Work rows.
 	 */
-	let { game }: { game: Game } = $props();
+	let {
+		game,
+		part = 'all'
+	}: {
+		game: Game;
+		/** 'mine': only your own career (the phone's Career app). 'here': only what this place offers (Do here). */
+		part?: 'all' | 'mine' | 'here';
+	} = $props();
 
 	const city = getCityActions();
 
@@ -81,8 +88,8 @@
 	}
 </script>
 
-{#if career && job}
-	<h3 class={SECTION_HEADING}>Career</h3>
+{#if career && job && part !== 'here'}
+	{#if part === 'all'}<h3 class={SECTION_HEADING}>Career</h3>{/if}
 	<ActionRow
 		title="{job.title} · {career.field}"
 		detail="Rank {job.rank + 1} of {career.ranks.length} · {formatMoney(job.hourlyPay)}/hour · {formatMoney(weeklyPay(job))} a week · {workdaysLabel(job)} {shiftLabel(job)}"
@@ -148,6 +155,7 @@
 	</ActionRow>
 {/if}
 
+{#if part !== 'mine'}
 {#each laddersHere as c (c.id)}
 	{@const best = top(c)}
 	<ActionRow
@@ -187,4 +195,5 @@
 			{/snippet}
 		</ActionRow>
 	{/each}
+{/if}
 {/if}

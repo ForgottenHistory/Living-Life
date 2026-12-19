@@ -12,7 +12,14 @@
 	 * Where you live, in the city page's Do here: what you owe (payable from
 	 * anywhere), and at the estate agent the listings up and down the ladder.
 	 */
-	let { game }: { game: Game } = $props();
+	let {
+		game,
+		part = 'all'
+	}: {
+		game: Game;
+		/** 'owed': only the rent you owe (the phone's Wallet). 'listings': only the estate agent's homes (Do here). */
+		part?: 'all' | 'owed' | 'listings';
+	} = $props();
 
 	const city = getCityActions();
 
@@ -37,7 +44,7 @@
 	}
 </script>
 
-{#if game.rentOwed > 0}
+{#if game.rentOwed > 0 && part !== 'listings'}
 	<ActionRow title="Rent owed" detail="{formatMoney(game.rentOwed)} · {game.missedRent} missed {game.missedRent === 1 ? 'week' : 'weeks'} in a row">
 		{#if game.money < game.rentOwed}
 			<span class="text-xs text-[var(--text-muted)]">Not enough money</span>
@@ -49,7 +56,7 @@
 	</ActionRow>
 {/if}
 
-{#if atAgent}
+{#if atAgent && part !== 'owed'}
 	<h3 class={SECTION_HEADING}>Homes for rent</h3>
 	{#each HOMES as listing (listing.id)}
 		{@const mine = listing.id === home?.id}

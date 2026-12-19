@@ -7,8 +7,8 @@
 	import TravelModal from '$lib/components/game/TravelModal.svelte';
 	import NeedMeter from '$lib/components/game/NeedMeter.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
+	import Phone from '$lib/components/game/Phone.svelte';
 	import HousingPanel from '$lib/components/game/HousingPanel.svelte';
-	import LifeFeed from '$lib/components/game/LifeFeed.svelte';
 	import { setCityActions } from '$lib/components/game/cityContext';
 	import { getHome, sleepPlaceId } from '$lib/game/homes';
 	import { roommateShare } from '$lib/game/homeLife';
@@ -17,28 +17,19 @@
 	import { jobFor } from '$lib/game/jobs';
 
 	import TrainingPanel from '$lib/components/game/TrainingPanel.svelte';
-	import SkillsPanel from '$lib/components/game/SkillsPanel.svelte';
 
-	import PeoplePanel from '$lib/components/game/PeoplePanel.svelte';
-	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
 
 	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
-	import WhatsOnPanel from '$lib/components/game/WhatsOnPanel.svelte';
 	import { travelMinutes } from '$lib/game/transport';
 	import { addMinutes } from '$lib/game/clock';
 
 	import MoneyPanel from '$lib/components/game/MoneyPanel.svelte';
-	import PortfolioCard from '$lib/components/game/PortfolioCard.svelte';
 
 	import BusinessPanel from '$lib/components/game/BusinessPanel.svelte';
-	import BusinessCard from '$lib/components/game/BusinessCard.svelte';
 
 	import UnderworldPanel from '$lib/components/game/UnderworldPanel.svelte';
-	import UnderworldCard from '$lib/components/game/UnderworldCard.svelte';
 
-	import PhoneAppsCard from '$lib/components/game/PhoneAppsCard.svelte';
 
-	import GoalsPanel from '$lib/components/game/GoalsPanel.svelte';
 	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -74,7 +65,6 @@
 		workdaysLabel
 	} from '$lib/game/jobs';
 	import { formatMoney } from '$lib/game/money';
-	import { meetupLabel } from '$lib/game/meetups';
 	import { MEAL_MINUTES, mealsAt } from '$lib/game/meals';
 	import { STARVING_AT, fatigueLevel, hungerLevel } from '$lib/game/needs';
 
@@ -92,7 +82,6 @@
 	let encounter = $derived(data.encounter);
 	// No name until you've engaged them once in this life (anonymous strangers)
 	let encounterName = $derived(encounter?.name ?? 'Someone');
-	let memories = $derived(data.memories);
 	// What the card says: once you're talking it's simply who's with you (after
 	// going somewhere together, "here to meet you" no longer fits); before that,
 	// how they came to be here.
@@ -117,10 +106,6 @@
 		}
 	});
 
-	// Summaries are paragraphs, so they stay folded until asked for; clicking a
-	// row opens that one (as in Tenants' Remembered panel).
-	let openMemoryId = $state<string | null>(null);
-
 	let myJob = $derived(jobFor(game));
 	let jobsHere = $derived(jobsAt(here.id, game));
 	let openNow = $derived(isOpenAt(here, game.hour));
@@ -144,6 +129,7 @@
 	let callOverOpen = $state(false);
 	let travelOpen = $state(false);
 	let sleepTogetherOpen = $state(false);
+	let phoneOpen = $state(false);
 	// Someone over at your place: the scene with them is live here
 	let haveSomeoneOver = $derived(atHome && !!encounter && game.encounterConversationId !== null);
 
@@ -161,6 +147,19 @@
 	let tripMinutes = $derived(travelMinutes(game));
 	let tripArrivalHour = $derived(addMinutes(game.day, game.hour, game.minute, tripMinutes).hour);
 	let openOnArrival = $derived(elsewhere.filter((l) => isOpenAt(l, tripArrivalHour)).length);
+
+	// Why nobody can be called over right now, or null
+	let callOverBlocked = $derived(
+		data.contacts.length === 0
+			? 'Nobody in your phone yet'
+			: !isOpenAt(here, arrivalHour)
+				? "Closed before they'd get here"
+				: null
+	);
+
+	// The row of small buttons at the top of the Do here panel (SECONDARY_BUTTON's look)
+	const QUICK_ACTION =
+		'min-w-0 px-3 py-2.5 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl text-left hover:bg-[var(--border-primary)] disabled:opacity-50 disabled:cursor-not-allowed transition';
 
 	// One action at a time — both move the clock.
 	let busy = $state<string | null>(null);
@@ -421,11 +420,13 @@
 </svelte:head>
 
 <MainLayout user={data.user} currentPath="/city">
-	<div class="h-full overflow-y-auto">
-		<!-- The stage: the place itself, edge to edge, with the clock and needs
-		     over it like a HUD. Where you are sits bottom-left, whoever you've run
-		     into bottom-right. -->
-		<section class="relative min-h-[52vh] flex flex-col justify-between bg-[var(--bg-secondary)] overflow-hidden">
+	<!-- One screen: the place itself fills it, edge to edge. The clock and needs
+	     sit over it like a HUD; where you are is bottom-left with whoever you've
+	     run into; what you can do here is the panel on the right. Everything
+	     that isn't about this place is in your phone, which peeks up from the
+	     bottom. On a narrow screen the panel drops below and the page scrolls. -->
+	<div class="h-full overflow-y-auto xl:overflow-hidden">
+		<section class="relative min-h-full xl:h-full flex flex-col bg-[var(--bg-secondary)]">
 			<!-- Keyed so a missing image (a location without art yet) only hides itself. -->
 			{#key hereScene}
 				{#if hereScene}
@@ -438,12 +439,12 @@
 				{/if}
 			{/key}
 			<!-- Scrim so the place text over the art stays readable (the HUD carries its own) -->
-			<div class="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-[var(--bg-primary)] via-[var(--bg-primary)]/70 to-transparent"></div>
+			<div class="absolute inset-x-0 bottom-0 h-96 bg-gradient-to-t from-[var(--bg-primary)] via-[var(--bg-primary)]/70 to-transparent"></div>
 
 			<!-- HUD: where, then the state of the life. Its shading grows with it when
 			     the stats wrap on a narrow screen. -->
 			<div
-				class="relative flex items-start gap-10 flex-wrap px-6 pt-5 pb-14 lg:px-8 bg-gradient-to-b from-[var(--bg-primary)]/90 via-[var(--bg-primary)]/60 to-transparent"
+				class="relative flex items-start gap-x-10 gap-y-4 flex-wrap px-6 pt-5 pb-10 lg:px-8 bg-gradient-to-b from-[var(--bg-primary)]/90 via-[var(--bg-primary)]/60 to-transparent"
 			>
 				<div class="flex items-center gap-4 min-w-0">
 					<a
@@ -516,188 +517,163 @@
 				</div>
 			</div>
 
-			<div class="relative flex items-end justify-between gap-6 flex-wrap px-6 pb-6 pt-10 lg:px-8">
-				<!-- Where you are -->
-				<div class="min-w-0 flex-1 max-w-3xl">
-					<h2 class="text-3xl font-semibold text-[var(--text-primary)]">{here.name}</h2>
-					<p class="text-[var(--text-primary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
-					<p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-1">{here.description}</p>
-				</div>
-
-				<!-- Someone you've run into. Optional: it's shown, never forced (unless
-				     Pulled Into Conversation is on and they came over), and ignoring it
-				     costs no time. -->
-				{#if encounter}
-					<div
-						class="w-72 flex-shrink-0 p-4 rounded-2xl border border-[var(--accent-primary)] bg-[var(--bg-primary)]/80 backdrop-blur"
-					>
-						{#if encounter.image}
-							<img
-								src={encounter.image}
-								alt={encounter.name ?? 'A stranger'}
-								class="w-full h-52 rounded-lg object-cover object-top"
-							/>
-						{:else}
+			<div class="relative flex-1 min-h-0 flex flex-col xl:flex-row">
+				<!-- The place: what just happened at the top, where you are (and who's
+				     here) at the bottom. The bottom padding clears the phone's edge. -->
+				<div class="flex-1 min-w-0 min-h-[22rem] flex flex-col justify-between gap-6 px-6 pb-24 lg:px-8">
+					<div class="space-y-3 max-w-xl">
+						{#if notice || changes}
 							<div
-								class="w-full h-52 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center text-4xl text-[var(--text-muted)]"
+								class="flex items-start gap-3 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)]/80 backdrop-blur text-[var(--text-primary)] text-sm animate-slide-up"
+								role="status"
 							>
-								{encounter.name ? encounter.name.charAt(0) : '?'}
-							</div>
-						{/if}
-						<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mt-3">
-							{encounterCard.label}
-						</p>
-						<p class="text-lg font-semibold text-[var(--text-primary)] mt-1">
-							{encounterCard.title}
-						</p>
-						<div class="flex items-center gap-2 mt-3">
-							<button
-								onclick={engage}
-								disabled={busy !== null}
-								class="flex-1 px-4 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center justify-center gap-2"
-							>
-								{#if busy === 'engage'}
-									<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-								{/if}
-								{game.encounterConversationId ? 'Continue talking' : 'Engage'}
-							</button>
-							<button
-								onclick={ignoreEncounter}
-								disabled={busy !== null}
-								class="px-4 py-2 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl font-medium hover:bg-[var(--border-primary)] disabled:opacity-50 transition"
-							>
-								{busy === 'ignore' ? '…' : 'Ignore'}
-							</button>
-						</div>
-					</div>
-				{/if}
-			</div>
-		</section>
-
-		<div class="px-6 py-6 lg:px-8">
-			{#if notice || changes}
-				<div
-					class="mb-6 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm"
-				>
-					{#if notice}<p>{notice}</p>{/if}
-					{#if changes}
-						<p class="tabular-nums {notice ? 'mt-1 text-[var(--text-secondary)]' : ''}">{changes}</p>
-					{/if}
-				</div>
-			{/if}
-
-			{#if error}
-				<div
-					class="mb-6 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm"
-				>
-					{error}
-				</div>
-			{/if}
-
-			<!-- What you can do here (going somewhere included), what's remembered -->
-			<div class="grid gap-7 lg:grid-cols-2 items-start">
-				<section>
-					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Do here</h2>
-					<div class="space-y-3">
-						<!-- The rest of the city: a picker, since the city keeps growing -->
-						<div
-							class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
-						>
-							<div class="min-w-0">
-								<p class="font-semibold text-[var(--text-primary)]">Go somewhere</p>
-								<p class="text-xs text-[var(--text-muted)] mt-1">
-									{durationLabel(tripMinutes)} to get anywhere · {openOnArrival} of {elsewhere.length}
-									open when you'd arrive
-								</p>
-							</div>
-							<button
-								onclick={() => (travelOpen = true)}
-								disabled={busy !== null}
-								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-							>
-								{busy?.startsWith('travel:') ? 'Going…' : 'Go…'}
-							</button>
-						</div>
-
-						<div
-							class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
-						>
-							<div class="min-w-0">
-								<p class="font-semibold text-[var(--text-primary)]">Wait</p>
-								<p class="text-xs text-[var(--text-muted)] mt-1">
-									{WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}
-								</p>
-							</div>
-							<button
-								onclick={wait}
-								disabled={busy !== null}
-								class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-							>
-								{busy === 'wait' ? 'Waiting…' : 'Wait'}
-							</button>
-						</div>
-
-						<!-- Meeting someone you know: only out in the city, like every encounter -->
-						{#if here.isPublic}
-							<div
-								class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
-							>
-								<div class="min-w-0">
-									<p class="font-semibold text-[var(--text-primary)]">Call someone over</p>
-									<p class="text-xs text-[var(--text-muted)] mt-1">
-										{TRAVEL_HOURS} {TRAVEL_HOURS === 1 ? 'hour' : 'hours'} for them to get here
-									</p>
-								</div>
-								{#if data.contacts.length === 0}
-									<span class="text-xs text-[var(--text-muted)]">Nobody in your phone yet</span>
-								{:else if !isOpenAt(here, arrivalHour)}
-									<span class="text-xs text-[var(--text-muted)]">Closed before they'd get here</span>
-								{:else}
-									<button
-										onclick={() => (callOverOpen = true)}
-										disabled={busy !== null}
-										class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-									>
-										Call…
-									</button>
-								{/if}
-							</div>
-						{/if}
-
-						<HousingPanel {game} />
-
-						<CareerPanel {game} />
-
-						<TrainingPanel {game} enrollments={data.enrollments} />
-
-						<CityLifePanel {game} />
-
-						<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
-
-						<BusinessPanel {game} business={data.business} />
-
-						<UnderworldPanel {game} view={data.underworld} />
-
-						<HomeLifePanel {game} homeLife={data.homeLife} />
-
-						{#if sleepHere}
-							<div
-								class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
-							>
-								<div class="min-w-0">
-									<p class="font-semibold text-[var(--text-primary)]">{myHome ? 'Sleep' : 'Sleep on a bench'}</p>
-									<p class="text-xs text-[var(--text-muted)] mt-1">
-										{myHome ? 'Until an hour you choose' : "Until an hour you choose. You won't rest well."}
-									</p>
+								<div class="min-w-0 flex-1">
+									{#if notice}<p>{notice}</p>{/if}
+									{#if changes}
+										<p class="tabular-nums {notice ? 'mt-1 text-[var(--text-secondary)]' : ''}">{changes}</p>
+									{/if}
 								</div>
 								<button
-									onclick={() => (sleepOpen = true)}
-									disabled={busy !== null}
-									class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+									onclick={() => ((notice = null), (changes = null))}
+									class="p-1 -m-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition flex-shrink-0"
+									aria-label="Dismiss"
 								>
-									Sleep…
+									<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+									</svg>
 								</button>
 							</div>
+						{/if}
+
+						{#if error}
+							<div
+								class="p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--bg-primary)]/80 backdrop-blur text-[var(--error)] text-sm animate-slide-up"
+								role="alert"
+							>
+								{error}
+							</div>
+						{/if}
+					</div>
+
+					<div class="max-w-3xl">
+						<!-- Someone you've run into. Optional: it's shown, never forced (unless
+						     Pulled Into Conversation is on and they came over), and ignoring it
+						     costs no time. -->
+						{#if encounter}
+							<div
+								class="inline-flex items-stretch gap-4 max-w-full p-3 mb-6 rounded-2xl border border-[var(--accent-primary)] bg-[var(--bg-primary)]/80 backdrop-blur animate-slide-up"
+							>
+								{#if encounter.image}
+									<img
+										src={encounter.image}
+										alt={encounter.name ?? 'A stranger'}
+										class="w-24 h-32 rounded-xl object-cover object-top flex-shrink-0"
+									/>
+								{:else}
+									<div
+										class="w-24 h-32 rounded-xl bg-[var(--bg-tertiary)] flex items-center justify-center text-4xl text-[var(--text-muted)] flex-shrink-0"
+									>
+										{encounter.name ? encounter.name.charAt(0) : '?'}
+									</div>
+								{/if}
+								<div class="min-w-0 flex flex-col justify-between py-1 pr-1">
+									<div>
+										<p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">
+											{encounterCard.label}
+										</p>
+										<p class="text-lg font-semibold text-[var(--text-primary)] mt-1">
+											{encounterCard.title}
+										</p>
+									</div>
+									<div class="flex items-center gap-2 mt-3">
+										<button
+											onclick={engage}
+											disabled={busy !== null}
+											class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap inline-flex items-center justify-center gap-2"
+										>
+											{#if busy === 'engage'}
+												<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+											{/if}
+											{game.encounterConversationId ? 'Continue talking' : 'Engage'}
+										</button>
+										<button
+											onclick={ignoreEncounter}
+											disabled={busy !== null}
+											class="px-4 py-2 bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl font-medium hover:bg-[var(--border-primary)] disabled:opacity-50 transition"
+										>
+											{busy === 'ignore' ? '…' : 'Ignore'}
+										</button>
+									</div>
+								</div>
+							</div>
+						{/if}
+
+						<!-- Where you are -->
+						<h2 class="text-4xl font-semibold text-[var(--text-primary)]">{here.name}</h2>
+						<p class="text-[var(--text-primary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
+						<p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-1">{here.description}</p>
+					</div>
+				</div>
+
+				<!-- What you can do here: only what this place offers. It scrolls
+				     inside itself, so the page never does. -->
+				<aside
+					class="relative xl:w-[27rem] xl:flex-shrink-0 xl:min-h-0 flex flex-col m-4 mt-0 mb-24 xl:mb-4 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-primary)]/75 backdrop-blur-md overflow-hidden"
+					aria-label="Do here"
+				>
+					<!-- Always there: leaving, and letting time go by -->
+					<div class="p-3 border-b border-[var(--border-primary)] space-y-2">
+						<button
+							onclick={() => (travelOpen = true)}
+							disabled={busy !== null}
+							class="w-full flex items-center justify-between gap-4 px-4 py-3 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl text-left hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition"
+						>
+							<span class="min-w-0">
+								<span class="block font-semibold">{busy?.startsWith('travel:') ? 'Going…' : 'Go somewhere'}</span>
+								<span class="block text-xs opacity-70 mt-0.5 tabular-nums">
+									{durationLabel(tripMinutes)} away · {openOnArrival} of {elsewhere.length} open when you'd arrive
+								</span>
+							</span>
+							<svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+							</svg>
+						</button>
+
+						<div class="grid grid-flow-col auto-cols-fr gap-2">
+							<button onclick={wait} disabled={busy !== null} class={QUICK_ACTION}>
+								<span class="block font-medium">{busy === 'wait' ? 'Waiting…' : 'Wait'}</span>
+								<span class="block text-xs text-[var(--text-muted)] mt-0.5">{WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}</span>
+							</button>
+
+							<!-- Meeting someone you know: only out in the city, like every encounter -->
+							{#if here.isPublic}
+								<button
+									onclick={() => (callOverOpen = true)}
+									disabled={busy !== null || callOverBlocked !== null}
+									title={callOverBlocked ?? undefined}
+									class={QUICK_ACTION}
+								>
+									<span class="block font-medium">Call over</span>
+									<span class="block text-xs text-[var(--text-muted)] mt-0.5 truncate">
+										{callOverBlocked ?? `${TRAVEL_HOURS} ${TRAVEL_HOURS === 1 ? 'hour' : 'hours'} to get here`}
+									</span>
+								</button>
+							{/if}
+
+							{#if sleepHere}
+								<button onclick={() => (sleepOpen = true)} disabled={busy !== null} class={QUICK_ACTION}>
+									<span class="block font-medium">Sleep</span>
+									<span class="block text-xs text-[var(--text-muted)] mt-0.5 truncate">
+										{myHome ? 'Until you choose' : 'On a bench'}
+									</span>
+								</button>
+							{/if}
+						</div>
+					</div>
+
+					<div class="flex-1 min-h-0 xl:overflow-y-auto p-3">
+						<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] px-1 mb-3">Do here</h2>
+						<div class="do-here space-y-3">
 							{#if haveSomeoneOver}
 								<div
 									class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
@@ -715,198 +691,124 @@
 									</button>
 								</div>
 							{/if}
-						{/if}
 
-						<!-- Food: only out in the city, never at home, so hunger sends you out -->
-						{#if mealsHere.length > 0}
-							<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Eat</h3>
-							{#each mealsHere as meal (meal.id)}
-								<div
-									class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
-								>
-									<div class="min-w-0">
-										<p class="font-semibold text-[var(--text-primary)]">{meal.name}</p>
-										<p class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
-											{formatMoney(meal.price)} · {durationLabel(MEAL_MINUTES)}
-										</p>
-									</div>
-									{#if !openNow}
-										<span class="text-xs text-[var(--text-muted)]">Closed</span>
-									{:else if game.money < meal.price}
-										<span class="text-xs text-[var(--text-muted)]">You can't afford it</span>
-									{:else}
-										<button
-											onclick={() => eat(meal.id, meal.name)}
-											disabled={busy !== null}
-											class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-										>
-											{busy === `eat:${meal.id}` ? 'Eating…' : 'Eat'}
-										</button>
-									{/if}
-								</div>
-							{/each}
-						{/if}
-
-						{#if jobsHere.length > 0}
-							<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Work</h3>
-							{#each jobsHere as job (job.id)}
-								{@const mine = myJob?.id === job.id}
-								<div
-									class="p-4 rounded-xl border bg-[var(--bg-secondary)] {mine
-										? 'border-[var(--accent-primary)]'
-										: 'border-[var(--border-primary)]'}"
-								>
-									<div class="flex items-start justify-between gap-4 flex-wrap">
-										<div class="min-w-0">
-											<p class="font-semibold text-[var(--text-primary)]">
-												{job.title}
-												{#if mine}
-													<span class="ml-2 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Your job</span>
-												{/if}
-											</p>
-											<p class="text-sm text-[var(--text-secondary)] mt-1">{job.description}</p>
-											<p class="text-xs text-[var(--text-muted)] mt-2 tabular-nums">
-												${job.hourlyPay}/hour · {workdaysLabel(job)} · {shiftLabel(job)}
-											</p>
-										</div>
-
-										<div class="flex items-center gap-2 flex-shrink-0">
-											{#if mine}
-												<button
-													onclick={work}
-													disabled={busy !== null || !onShift || tooHungryToWork}
-													class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap tabular-nums"
-												>
-													{#if onShift && tooHungryToWork}
-														Too hungry to work
-													{:else if onShift}
-														{busy === 'work' ? 'Working…' : `Work until ${hourLabel(job.shift.end)} · +${formatMoney(payFor(job, minutesLeftInShift(job, game.hour, game.minute)))}`}
-													{:else}
-														Not on shift
-													{/if}
-												</button>
-												<button
-													onclick={quit}
-													disabled={busy !== null}
-													class="px-4 py-2 text-sm text-[var(--text-muted)] border border-transparent rounded-xl hover:border-[var(--error)] hover:text-[var(--error)] disabled:opacity-50 transition"
-												>
-													Quit
-												</button>
-											{:else if myJob}
-												<span class="text-xs text-[var(--text-muted)]">You already have a job</span>
-											{:else if !openNow}
-												<span class="text-xs text-[var(--text-muted)]">Closed — nobody to ask</span>
-											{:else}
-												<button
-													onclick={() => apply(job.id)}
-													disabled={busy !== null}
-													class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-												>
-													{busy === `apply:${job.id}` ? 'Asking…' : `Apply · ${APPLY_HOURS} ${APPLY_HOURS === 1 ? 'hour' : 'hours'}`}
-												</button>
-											{/if}
-										</div>
-									</div>
-								</div>
-							{/each}
-						{/if}
-					</div>
-				</section>
-
-				<div class="space-y-7">
-				<!-- What's happened in your life lately: rent, moves, level-ups, … -->
-				<LifeFeed events={data.lately} day={game.day} />
-
-				<SkillsPanel skills={game.skills} day={game.day} hour={game.hour} enrollments={data.enrollments} />
-
-				<FavoursPanel {game} favours={data.favours} />
-				<PeoplePanel view={data.peopleView} />
-
-				<WhatsOnPanel {game} headline={data.headline} recaps={data.recaps} />
-
-				<PortfolioCard portfolio={data.portfolio} tickets={data.lottery} day={game.day} />
-
-				<BusinessCard business={data.business} gameId={game.id} />
-
-				<UnderworldCard {game} view={data.underworld} />
-
-				<PhoneAppsCard followers={game.followers} matches={data.phoneApps.matches} postsToday={data.phoneApps.postsToday} />
-
-				<GoalsPanel {game} goals={data.goals} />
-
-				<!-- Meetups planned by text (the thread's Plan a meetup), soonest first -->
-				{#if data.meetups.length > 0}
-					<section>
-						<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Meetups</h2>
-						<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
-							{#each data.meetups as plan (plan.characterId)}
-								<a
-									href="/phone/{plan.characterId}"
-									class="block px-4 py-2.5 border-b border-[var(--border-primary)] last:border-b-0 hover:bg-[var(--bg-tertiary)] transition"
-								>
-									<p class="text-sm text-[var(--text-primary)] truncate">{plan.name}</p>
-									<p class="text-xs text-[var(--text-muted)] mt-0.5 truncate tabular-nums">
-										{meetupLabel(plan.meetup, game.day)}
-									</p>
-								</a>
-							{/each}
-						</div>
-					</section>
-				{/if}
-
-				<!-- What the characters remember: the same summaries their prompts recall -->
-				<section>
-					<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Remembered</h2>
-					{#if memories.length > 0}
-						<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
-							{#each memories as memory (memory.key)}
-								<div class="border-b border-[var(--border-primary)] last:border-b-0">
-									<button
-										type="button"
-										onclick={() =>
-											(openMemoryId = openMemoryId === memory.key ? null : memory.key)}
-										aria-expanded={openMemoryId === memory.key}
-										class="w-full text-left px-4 py-2.5 hover:bg-[var(--bg-tertiary)] transition"
+							{#if jobsHere.length > 0}
+								<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Work</h3>
+								{#each jobsHere as job (job.id)}
+									{@const mine = myJob?.id === job.id}
+									<div
+										class="p-4 rounded-xl border bg-[var(--bg-secondary)] {mine
+											? 'border-[var(--accent-primary)]'
+											: 'border-[var(--border-primary)]'}"
 									>
-										<div class="flex items-start justify-between gap-2">
-											<div class="min-w-0 flex-1">
-												<p class="text-sm text-[var(--text-primary)] truncate">{memory.characterName}</p>
-												<p class="text-xs text-[var(--text-muted)] mt-0.5 truncate">{memory.heading}</p>
+										<div class="flex items-start justify-between gap-4 flex-wrap">
+											<div class="min-w-0">
+												<p class="font-semibold text-[var(--text-primary)]">
+													{job.title}
+													{#if mine}
+														<span class="ml-2 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Your job</span>
+													{/if}
+												</p>
+												<p class="text-sm text-[var(--text-secondary)] mt-1">{job.description}</p>
+												<p class="text-xs text-[var(--text-muted)] mt-2 tabular-nums">
+													${job.hourlyPay}/hour · {workdaysLabel(job)} · {shiftLabel(job)}
+												</p>
 											</div>
-											<span
-												class="text-[var(--text-muted)] text-xs flex-shrink-0 mt-0.5 transition-transform {openMemoryId ===
-												memory.key
-													? 'rotate-90'
-													: ''}"
-											>
-												›
-											</span>
+
+											<div class="flex items-center gap-2 flex-shrink-0">
+												{#if mine}
+													<button
+														onclick={work}
+														disabled={busy !== null || !onShift || tooHungryToWork}
+														class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap tabular-nums"
+													>
+														{#if onShift && tooHungryToWork}
+															Too hungry to work
+														{:else if onShift}
+															{busy === 'work' ? 'Working…' : `Work until ${hourLabel(job.shift.end)} · +${formatMoney(payFor(job, minutesLeftInShift(job, game.hour, game.minute)))}`}
+														{:else}
+															Not on shift
+														{/if}
+													</button>
+													<button
+														onclick={quit}
+														disabled={busy !== null}
+														class="px-4 py-2 text-sm text-[var(--text-muted)] border border-transparent rounded-xl hover:border-[var(--error)] hover:text-[var(--error)] disabled:opacity-50 transition"
+													>
+														Quit
+													</button>
+												{:else if myJob}
+													<span class="text-xs text-[var(--text-muted)]">You already have a job</span>
+												{:else if !openNow}
+													<span class="text-xs text-[var(--text-muted)]">Closed — nobody to ask</span>
+												{:else}
+													<button
+														onclick={() => apply(job.id)}
+														disabled={busy !== null}
+														class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+													>
+														{busy === `apply:${job.id}` ? 'Asking…' : `Apply · ${APPLY_HOURS} ${APPLY_HOURS === 1 ? 'hour' : 'hours'}`}
+													</button>
+												{/if}
+											</div>
 										</div>
-									</button>
-									{#if openMemoryId === memory.key}
-										<div class="px-4 pb-3">
-											<p class="text-sm text-[var(--text-secondary)] leading-relaxed">{memory.summary}</p>
-											<a
-												href={memory.href}
-												class="inline-block mt-2 text-xs text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition"
-											>
-												Read the conversation →
-											</a>
+									</div>
+								{/each}
+							{/if}
+
+							<!-- Food: only out in the city, never at home, so hunger sends you out -->
+							{#if mealsHere.length > 0}
+								<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Eat</h3>
+								{#each mealsHere as meal (meal.id)}
+									<div
+										class="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
+									>
+										<div class="min-w-0">
+											<p class="font-semibold text-[var(--text-primary)]">{meal.name}</p>
+											<p class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
+												{formatMoney(meal.price)} · {durationLabel(MEAL_MINUTES)}
+											</p>
 										</div>
-									{/if}
-								</div>
-							{/each}
+										{#if !openNow}
+											<span class="text-xs text-[var(--text-muted)]">Closed</span>
+										{:else if game.money < meal.price}
+											<span class="text-xs text-[var(--text-muted)]">You can't afford it</span>
+										{:else}
+											<button
+												onclick={() => eat(meal.id, meal.name)}
+												disabled={busy !== null}
+												class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
+											>
+												{busy === `eat:${meal.id}` ? 'Eating…' : 'Eat'}
+											</button>
+										{/if}
+									</div>
+								{/each}
+							{/if}
+
+							<HousingPanel {game} part="listings" />
+
+							<CareerPanel {game} part="here" />
+
+							<TrainingPanel {game} enrollments={data.enrollments} />
+
+							<CityLifePanel {game} />
+
+							<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
+
+							<BusinessPanel {game} business={data.business} />
+
+							<UnderworldPanel {game} view={data.underworld} />
+
+							<HomeLifePanel {game} homeLife={data.homeLife} />
 						</div>
-					{:else}
-						<p class="text-sm text-[var(--text-muted)]">
-							Nothing yet. Conversations are remembered once they end.
-						</p>
-					{/if}
-				</section>
-				</div>
+					</div>
+				</aside>
 			</div>
-		</div>
+		</section>
 	</div>
+
+	<Phone {data} bind:open={phoneOpen} />
 
 	<SleepModal
 		bind:show={sleepOpen}
