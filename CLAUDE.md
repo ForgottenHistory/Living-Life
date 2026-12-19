@@ -642,6 +642,87 @@ here (the lottery kiosk anywhere public; at the casino, Play at the tables).
     (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
     (`{ bet }`), `…/blackjack/hit|stand|double`.
 
+### The darker side (`$lib/game/underworld.ts`, `underworldService.ts`, `reputationService.ts`, `rivalService.ts`)
+
+Shady money, police heat, a heist, reputation and a rival. Tunables and pure
+helpers in `underworld.ts`; `UnderworldPanel.svelte` in Do here,
+`UnderworldCard.svelte` (titled Reputation) in the side column,
+`HeistModal.svelte` for planning.
+
+- **The fixer** is at The Low Light and The Brass Monkey from
+  `FIXER_FROM_HOUR` (22) to `FIXER_UNTIL_HOUR` (04), while the place is open
+  (`fixerHere`); always available, no unlock. Not during a live encounter
+  (409, as the casino). Before your first job the panel shows "someone in the
+  corner booth" and their hours.
+- **Jobs** (`SHADY_JOBS`: deliver a package, collect a debt after 2 jobs,
+  drive a van after 4): pay, minutes (a delivery is a round trip, twice
+  `travelMinutes(game)` on top), risk, heat, fine. `catchChance` = risk +
+  heat × `RISK_PER_HEAT` − skill levels × `RISK_PER_SKILL_LEVEL`, clamped.
+  The fixer refuses you from `HEAT_TOO_HOT` (80). Clock-moving like waiting
+  (`spendTime`, roll `'waited'`); a little skill XP either way.
+  `games.shadyJobs` counts them. `POST …/underworld/job` (`{ jobId }`).
+- **Back-room cards** at the fixer: a `CARD_STAKES` stake, `CARD_MINUTES`,
+  even money at `cardWinChance` (charisma + logic), a small raid chance
+  (`cardRaidChance`, up with heat) that loses the stake and arrests you.
+  `POST …/underworld/cards` (`{ stake }`).
+- **Caught** (`arrest()`): no pay, `criminalRecord` +1, `ARREST_HEAT`, a
+  stored standing bump. A first offence you can pay for: fined, booked for
+  `BOOKING_MINUTES`, out. Otherwise the fine (what you have) and a night in
+  the cells until `CELL_RELEASE_HOUR`, at least `CELL_MIN_MINUTES`, asleep
+  at `CELL_SLEEP_QUALITY` (`spendTime(…, 'asleep')`, so no pass-out). You
+  walk out of **Central Precinct** (`station`, services, always open,
+  public; **no art yet**). The encounter is cleared, no text-first.
+- **Heat** (`games.heat` 0-100): the `heat` catch-up takes
+  `HEAT_DECAY_PER_DAY` each day (`games.heatDay` = done up to); each day at
+  `HEAT_WATCHED`+ a `POLICE_STOP_CHANCE` stop (feed, standing). Shown as a
+  bar in need tones (`heatLevel`).
+- **The heist** (`heists`, one per life): the fixer pitches it once
+  `shadyJobs` reaches `HEIST_PITCH_AFTER` (5) (feed line). Steps: **case**
+  the Gilded Ace at night (`canCaseAt`, `CASE_MINUTES`, logic XP; each time
+  half the last bonus, `caseBonus`), **gear** from the fixer (`HEIST_GEAR`,
+  no time), **plan** crew and night in the modal (contacts at
+  `CREW_MIN_RELATIONSHIP` (Friend) or better, up to `HEIST_MAX_CREW`; a night
+  in the coming week; no time; replanning replaces it), then **Go in** at the
+  casino in the window (`inHeistWindow`: `HEIST_START_HOUR` 23:00 to 04:00
+  next morning). `heistChance`: base + casing + gear + crew (closer friends
+  more) + logic/fitness − heat, clamped. Success: the take
+  (`HEIST_TAKE`) less `HEIST_CREW_SHARE` per crew member, heat, notoriety,
+  crew +`CREW_WIN_POINTS`. Busted: `HEIST_JAIL_DAYS` inside (asleep through
+  `spendTime`, needs then set to `JAIL_RELEASE_NEEDS`: you were fed),
+  released at the station, record +3, crew `CREW_BUST_POINTS` (they turn
+  Strained). Rent and the rest fall due meanwhile. A planned night missed:
+  the `heist` catch-up clears it and the crew lose a few points. A short
+  story of the night (`content_heist_story.txt`, Content LLM) goes to the
+  feed **in the background**; without an LLM it's only logged.
+  `POST …/underworld/gear` (`{ tier }`), `/case`, `/plan` (`{ crew, nightDay }`),
+  `/pull`.
+- **Reputation**, two axes (`standingOf`, `notorietyOf`): the stored bumps
+  (`games.standing`, `games.notoriety`) plus what shows by itself: home tier,
+  job rank, homeless, casino tally past ±`CASINO_TALK` (losses cost standing,
+  wins add notoriety), arrests × `NOTORIETY_PER_ARREST`. Tiers:
+  `STANDING_TIERS` (Looked down on, Nobody, Known, Respected, Admired, Pillar
+  of the city), `NOTORIETY_TIERS` (Clean, Dodgy, Connected, Notorious,
+  Underworld legend). `reputationService.bump(game, axis, amount, reason)`
+  is an increment on the row (db-only imports, so anything can call it).
+  Called from: arrests, police stops, the heist, **the rent catch-up on
+  eviction** (`EVICTION_STANDING`) and **the open mic** (`PERFORM_STANDING`,
+  `cityLifeService.joinEvent`). The `reputation` catch-up logs tier changes
+  (`games.repTiers`; the first look records silently). `profile.ts` says
+  the tiers, a record and being watched.
+- **The rival** (`rivals`, one per life): the `rival` catch-up picks them
+  from `RIVAL_AFTER_DAY`: a current coworker if you have a job (kind
+  `'promotion'`), else someone you've met in an encounter who isn't a friend
+  (`'standing'`); nobody yet → waits. Feed line. Each day a
+  `RIVAL_JAB_CHANCE` one-up (`RIVAL_JABS`; at work, −`RIVAL_JAB_PERFORMANCE`).
+  Beaten: promoted at that job, or standing Respected / notoriety Notorious
+  (`resolvedHow`, feed). Leaving the job makes a work rival a town one.
+  `rivalService` (db-only, so peopleService can use it): **`peopleService.tiedHere`
+  checks `rivalService.here` (`RIVAL_SHOW_CHANCE`) after the coworker and
+  before the regular**, and **`scenarioLines` appends `rivalService.lines`**
+  ("X and Y can't stand each other: …"). Names follow anonymous strangers.
+- **Known gaps:** police stops can be logged for days you spent inside;
+  the heist is once per life.
+
 ### Encounters (`encounterService.ts`)
 
 **How you meet characters: by running into them in public places.** There is no

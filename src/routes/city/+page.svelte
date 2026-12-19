@@ -43,6 +43,8 @@
 	// (end business imports)
 
 	// ── underworld imports ──
+	import UnderworldPanel from '$lib/components/game/UnderworldPanel.svelte';
+	import UnderworldCard from '$lib/components/game/UnderworldCard.svelte';
 	// (end underworld imports)
 
 	// ── apps imports ──
@@ -700,6 +702,7 @@
 						<!-- (end business) -->
 
 						<!-- ── underworld ── -->
+						<UnderworldPanel {game} view={data.underworld} />
 						<!-- (end underworld) -->
 
 						<!-- ── apps ── -->
@@ -871,6 +874,7 @@
 				<!-- (end business side) -->
 
 				<!-- ── underworld (side) ── -->
+				<UnderworldCard {game} view={data.underworld} />
 				<!-- (end underworld side) -->
 
 				<!-- ── apps (side) ── -->

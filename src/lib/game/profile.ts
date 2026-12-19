@@ -13,6 +13,7 @@ import { jobFor } from './jobs';
 import { SKILLS, skillLevels, levelWord } from './skills';
 import { getOutfit } from './wardrobe';
 import { getVehicle } from './transport';
+import { HEAT_WATCHED, notorietyTier, standingTier } from './underworld';
 
 /** Lines about `userName` worth a character knowing, as of now. */
 export function profileLines(game: Game, userName: string): string[] {
@@ -61,6 +62,18 @@ export function profileLines(game: Game, userName: string): string[] {
 	// (end business)
 
 	// ── underworld ──
+	// Reputation: what respectable people think, and what the other kind know
+	const standing = standingTier(game).id;
+	if (standing === 'scorned') lines.push(`People around town look down on ${userName}.`);
+	else if (standing === 'known') lines.push(`People around town know ${userName} by name.`);
+	else if (standing === 'respected') lines.push(`${userName} is respected around town.`);
+	else if (standing === 'admired' || standing === 'pillar') lines.push(`${userName} is admired around town, someone people want to be seen with.`);
+	const notoriety = notorietyTier(game).id;
+	if (notoriety === 'dodgy') lines.push(`People around town know ${userName} as someone with dodgy friends.`);
+	else if (notoriety === 'connected') lines.push(`People around town say ${userName} is connected: they know the wrong people, and the wrong people know them.`);
+	else if (notoriety === 'notorious' || notoriety === 'legend') lines.push(`People talk about ${userName} in whispers: they say ${userName} is mixed up in serious crime.`);
+	if (game.criminalRecord > 0) lines.push(`${userName} has a criminal record${game.criminalRecord > 1 ? ` (${game.criminalRecord} arrests)` : ''}.`);
+	if (game.heat >= HEAT_WATCHED) lines.push(`The police have been asking questions about ${userName} lately.`);
 	// (end underworld)
 
 	// ── apps ──

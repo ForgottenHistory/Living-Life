@@ -428,6 +428,18 @@ export const games = sqliteTable('games', {
 	// (end business)
 
 	// ── underworld ──
+	// The darker side ($lib/game/underworld.ts): police heat 0-100 (decays
+	// daily; heatDay is the day the decay has been applied up to), arrests on
+	// record, shady jobs done, and reputation bumps on top of what's derived
+	// from home, rank and record (standing, notoriety; repTiers = the tiers
+	// last announced, "standingId|notorietyId").
+	heat: real('heat').notNull().default(0),
+	heatDay: integer('heat_day').notNull().default(1),
+	criminalRecord: integer('criminal_record').notNull().default(0),
+	shadyJobs: integer('shady_jobs').notNull().default(0),
+	standing: real('standing').notNull().default(0),
+	notoriety: real('notoriety').notNull().default(0),
+	repTiers: text('rep_tiers').notNull().default(''),
 	// (end underworld)
 
 	// ── apps ──
@@ -756,6 +768,54 @@ export type BlackjackHand = typeof blackjackHands.$inferSelect;
 // (end business)
 
 // ── underworld ──
+/**
+ * The heist ($lib/game/underworld.ts), one per life once the fixer pitches
+ * it: how often you've cased the casino, the gear tier bought, the crew
+ * (JSON character ids, contacts at Friend or better), the night planned
+ * (day; the window runs from HEIST_START_HOUR that day into the next
+ * morning), and how it ended.
+ */
+export const heists = sqliteTable('heists', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	state: text('state').$type<'planning' | 'done' | 'busted'>().notNull().default('planning'),
+	pitchedDay: integer('pitched_day').notNull(),
+	casedTimes: integer('cased_times').notNull().default(0),
+	gear: integer('gear').notNull().default(0),
+	crew: text('crew').notNull().default('[]'),
+	nightDay: integer('night_day'),
+	endedDay: integer('ended_day'),
+	take: real('take')
+});
+
+export type Heist = typeof heists.$inferSelect;
+
+/**
+ * Your rival, one per life: a library character who can't stand you.
+ * 'promotion' = a coworker going for the same promotion (jobId and the rank
+ * you held when it started); 'standing' = someone badmouthing you around
+ * town. `jabDay` is the day the one-upping catch-up has looked up to;
+ * `resolvedDay` set = you beat them.
+ */
+export const rivals = sqliteTable('rivals', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	characterId: integer('character_id')
+		.notNull()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	kind: text('kind').$type<'promotion' | 'standing'>().notNull(),
+	jobId: text('job_id'),
+	rankAtStart: integer('rank_at_start').notNull().default(0),
+	sinceDay: integer('since_day').notNull(),
+	jabDay: integer('jab_day').notNull(),
+	resolvedDay: integer('resolved_day'),
+	// How it ended: what you did to beat them, as a phrase for the scenario
+	resolvedHow: text('resolved_how')
+});
+
+export type Rival = typeof rivals.$inferSelect;
 // (end underworld)
 
 // ── apps ──

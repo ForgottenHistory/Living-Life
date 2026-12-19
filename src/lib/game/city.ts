@@ -355,6 +355,21 @@ export const LOCATIONS: readonly Location[] = [
 	// (end business)
 
 	// ── underworld ──
+	{
+		id: 'station',
+		name: 'Central Precinct',
+		description:
+			'The city police station: a squat concrete block with a blue lamp over the steps, a front desk behind scratched plexiglass, plastic chairs bolted in a row, wanted posters on a corkboard, and the holding cells somewhere down the corridor behind a buzzing door.',
+		hours: null,
+		isPublic: true,
+		kind: 'services',
+		atPhase: {
+			morning: 'The night shift hands over to the day: tired officers with coffee, last night\'s arrests being released one by one through the buzzing door, blinking at the daylight.',
+			afternoon: 'Steady and dull: people reporting stolen bikes at the desk, a phone that never stops ringing, an officer typing with two fingers.',
+			evening: 'Getting busier: a pair of officers bringing someone in, raised voices at the desk, the strip lights already harsh against the dark windows.',
+			night: 'The loud hours: drunks sleeping it off in the cells, a sergeant filling in paperwork, the radio crackling with calls from the club district.'
+		}
+	},
 	// (end underworld)
 
 	// ── apps ──

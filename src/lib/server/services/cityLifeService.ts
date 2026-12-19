@@ -9,6 +9,8 @@ import { memoryService } from './memoryService';
 import { textService } from './textService';
 import { lifeService, registerCatchUp } from './lifeService';
 import { personaService } from './personaService';
+import { reputationService } from './reputationService';
+import { PERFORM_STANDING } from '$lib/game/underworld';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { readPrompt } from '../prompts';
@@ -174,6 +176,8 @@ class CityLifeService {
 		if (action.payout === 'tips') {
 			earned = round2((TIPS_BASE + TIPS_PER_LEVEL * level) * (0.5 + Math.random()));
 			outcome = `You played a set at ${event.name}. The tip jar came back with ${formatMoney(earned)}.`;
+			// Performing gets you known a little (underworld: reputation)
+			await reputationService.bump(game, 'standing', PERFORM_STANDING, `performed at ${event.name}`);
 		} else if (action.payout === 'prize') {
 			const won = Math.random() < Math.min(1, QUIZ_WIN_BASE + QUIZ_WIN_PER_LEVEL * level);
 			earned = won ? QUIZ_PRIZE : 0;
