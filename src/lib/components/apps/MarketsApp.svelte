@@ -1,239 +1,180 @@
 <script lang="ts">
-	import type { PageData } from '../../../routes/markets/$types';
 	import { invalidateAll } from '$app/navigation';
 	import MoneyHeader from '$lib/components/game/MoneyHeader.svelte';
-	import Sparkline from '$lib/components/game/Sparkline.svelte';
-	import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '$lib/components/game/buttons';
+	import HomeTab from './markets/HomeTab.svelte';
+	import TradeTab from './markets/TradeTab.svelte';
+	import StockDetail from './markets/StockDetail.svelte';
+	import BankTab from './markets/BankTab.svelte';
+	import CreditTab from './markets/CreditTab.svelte';
 	import { formatMoney } from '$lib/game/money';
-	import { hourLabel, weekdayLabel } from '$lib/game/clock';
-	import {
-		MARKET_CLOSE,
-		MARKET_OPEN,
-		SPARK_POINTS,
-		STOCKS,
-		TRADE_FEE,
-		TRADE_FEE_RATE,
-		nextOpen,
-		percentLabel,
-		priceLabel,
-		tradeFee
-	} from '$lib/game/stocks';
+	import { priceLabel, getStock } from '$lib/game/stocks';
+	import type { MarketsData } from './markets/shared';
 
 	/**
-	 * The stock market: every ticker with its price, today's change, a
-	 * sparkline, what you hold and buy/sell. Trading takes no time, only while
-	 * the market's open, with a fee per trade.
+	 * The money app: Home (net worth, where it is, what's coming, your shares,
+	 * the statement), Trade (every ticker, orders; a ticker opens its chart,
+	 * news and ticket), Bank (savings) and Credit (score and credit line).
+	 * Nothing in it takes time.
 	 */
 	let {
 		data,
 		embedded = false
 	}: {
 		/** What the page's load returns (the phone fetches the same from /api/phone-app). */
-		data: Omit<PageData, 'user'>;
-		/** Inside the phone: no page header, just the figure and the content. */
+		data: MarketsData;
+		/** Inside the phone: no page header. */
 		embedded?: boolean;
 	} = $props();
 
-	let game = $derived(data.game);
+	const TABS = [
+		{ id: 'home', label: 'Home' },
+		{ id: 'trade', label: 'Trade' },
+		{ id: 'bank', label: 'Bank' },
+		{ id: 'credit', label: 'Credit' }
+	] as const;
+	type Tab = (typeof TABS)[number]['id'];
+
+	let tab = $state<Tab>('home');
+	let ticker = $state<string | null>(null);
+	let stock = $derived(ticker ? getStock(ticker) : null);
+
 	let busy = $state<string | null>(null);
 	let error = $state<string | null>(null);
 	let notice = $state<string | null>(null);
-	// Quantity typed per ticker
-	let qty = $state<Record<string, number>>({});
+	let top = $state<HTMLDivElement | null>(null);
 
-	let rows = $derived(
-		STOCKS.map((stock) => {
-			const quote = data.quotes.find((q) => q.ticker === stock.ticker)!;
-			const held = data.portfolio.holdings.find((h) => h.ticker === stock.ticker) ?? null;
-			return { stock, quote, held, change: quote.open > 0 ? quote.price / quote.open - 1 : 0 };
-		})
-	);
-
-	function gainClass(n: number): string {
-		return n > 0 ? 'text-[var(--success)]' : n < 0 ? 'text-[var(--error)]' : 'text-[var(--text-muted)]';
+	function go(next: Tab) {
+		tab = next;
+		ticker = null;
+		error = null;
+		notice = null;
+		top?.scrollIntoView({ block: 'nearest' });
 	}
 
-	function signed(n: number): string {
-		return `${n >= 0 ? '+' : '−'}${formatMoney(Math.abs(n))}`;
+	function open(next: string) {
+		tab = 'trade';
+		ticker = next;
+		error = null;
+		notice = null;
+		top?.scrollIntoView({ block: 'nearest' });
 	}
 
-	function amount(ticker: string): number {
-		const n = Math.floor(qty[ticker] ?? 1);
-		return Number.isFinite(n) && n > 0 ? n : 0;
+	/** What the server did, in words. */
+	function describe(url: string, body: Record<string, unknown>, result: Record<string, unknown>): string {
+		const what = url.split('/').slice(-2).join('/');
+		const n = body.shares as number;
+		const money = (v: unknown) => formatMoney(v as number);
+		switch (what) {
+			case 'market/buy':
+				return `Bought ${n} ${body.ticker} at ${priceLabel(result.price as number)}: ${money(result.total)} with the fee.`;
+			case 'market/sell': {
+				const gain = result.gain as number;
+				return `Sold ${n} ${body.ticker} at ${priceLabel(result.price as number)}: ${money(result.proceeds)} after the fee (${gain >= 0 ? '+' : '−'}${formatMoney(Math.abs(gain))}).`;
+			}
+			case 'market/order':
+				return `Order placed: it fills when ${body.ticker} reaches ${priceLabel(body.price as number)}.`;
+			case 'market/cancel-order':
+				return 'Order cancelled.';
+			case 'bank/deposit':
+				return `Saved ${money(body.amount)}.`;
+			case 'bank/withdraw':
+				return `Took ${money(body.amount)} out of savings.`;
+			case 'credit/borrow':
+				return `Borrowed ${money(body.amount)}. It's in your cash.`;
+			case 'credit/repay':
+				return `Paid ${money(body.amount)} off your credit line.`;
+			default:
+				return 'Done.';
+		}
 	}
 
-	/** Most whole shares your cash covers, fee included. */
-	function maxBuy(price: number): number {
-		let n = Math.floor(game.money / price);
-		while (n > 0 && n * price + tradeFee(n * price) > game.money) n--;
-		return n;
-	}
-
-	async function trade(side: 'buy' | 'sell', ticker: string, shares: number) {
-		busy = `${side}:${ticker}`;
+	async function run(key: string, url: string, body: object) {
+		if (busy) return null;
+		busy = key;
 		error = null;
 		notice = null;
 		try {
-			const res = await fetch(`/api/games/${game.id}/market/${side}`, {
+			const res = await fetch(url, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ticker, shares })
+				body: JSON.stringify(body)
 			});
-			const result = await res.json();
+			const result = await res.json().catch(() => ({}));
 			if (!res.ok) {
 				error = result.error ?? 'Something went wrong';
-				return;
+				return null;
 			}
-			notice =
-				side === 'buy'
-					? `Bought ${shares} ${ticker} at ${priceLabel(result.price)}: ${formatMoney(result.total)} with the fee.`
-					: `Sold ${shares} ${ticker} at ${priceLabel(result.price)}: ${formatMoney(result.proceeds)} after the fee (${signed(result.gain)}).`;
+			notice = describe(url, body as Record<string, unknown>, result);
 			await invalidateAll();
+			return result as Record<string, unknown>;
 		} catch {
 			error = 'Could not reach the server';
+			return null;
 		} finally {
 			busy = null;
 		}
 	}
-
-	function opensLabel(ticker: string): string {
-		const stock = STOCKS.find((s) => s.ticker === ticker)!;
-		const at = nextOpen(stock, game.day, game.hour);
-		return `Opens ${at.day === game.day ? 'today' : at.day === game.day + 1 ? 'tomorrow' : weekdayLabel(at.day)} at ${hourLabel(at.hour)}`;
-	}
 </script>
 
-{#snippet figure()}
-			<div>
-				<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Portfolio</p>
-				<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
-					{formatMoney(data.portfolio.value)}
-					{#if data.portfolio.holdings.length > 0}
-						<span class="text-sm font-normal {gainClass(data.portfolio.gain)}">{signed(data.portfolio.gain)}</span>
-					{/if}
-				</p>
-			</div>
+{#snippet figures()}
+	<div>
+		<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Net worth</p>
+		<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">
+			{data.netWorth.total < 0 ? '−' : ''}{formatMoney(Math.abs(data.netWorth.total))}
+		</p>
+	</div>
 {/snippet}
 
 {#snippet content()}
-	<div class="@container">
-			<div class="max-w-6xl mx-auto">
-				{#if notice}
-					<div class="mb-6 p-4 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm">
-						{notice}
-					</div>
-				{/if}
-				{#if error}
-					<div class="mb-6 p-4 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm">{error}</div>
-				{/if}
-
-				<div class="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
-					{#each rows as { stock, quote, held, change } (stock.ticker)}
-						{@const n = amount(stock.ticker)}
-						{@const value = n * quote.price}
-						<div
-							class="p-5 rounded-xl border bg-[var(--bg-secondary)] flex flex-col gap-3 {held
-								? 'border-[var(--accent-primary)]'
-								: 'border-[var(--border-primary)]'}"
-						>
-							<div class="flex items-start justify-between gap-3">
-								<div class="min-w-0">
-									<p class="font-semibold text-[var(--text-primary)]">
-										{stock.ticker}
-										<span class="ml-1 text-xs font-normal uppercase tracking-wider text-[var(--text-muted)]">{stock.sector}</span>
-									</p>
-									<p class="text-sm text-[var(--text-secondary)] truncate">{stock.name}</p>
-								</div>
-								<div class="text-right flex-shrink-0">
-									<p class="text-xl font-semibold text-[var(--text-primary)] tabular-nums">{priceLabel(quote.price)}</p>
-									<p class="text-xs tabular-nums {gainClass(change)}">{percentLabel(change)} today</p>
-								</div>
-							</div>
-
-							<div class="flex items-end justify-between gap-3">
-								<Sparkline points={quote.spark} width={200} height={44} />
-								<p class="text-[0.65rem] text-[var(--text-muted)] text-right leading-tight">
-									last {SPARK_POINTS}<br />trading hours
-								</p>
-							</div>
-
-							<p class="text-xs text-[var(--text-muted)]">{stock.blurb}</p>
-
-							{#if held}
-								<div class="flex items-center justify-between text-xs tabular-nums border-t border-[var(--border-primary)] pt-3">
-									<span class="text-[var(--text-secondary)]">{held.shares} shares · paid {priceLabel(held.avgCost)}</span>
-									<span>
-										<span class="text-[var(--text-primary)]">{formatMoney(held.value)}</span>
-										<span class="ml-2 {gainClass(held.gain)}">{signed(held.gain)}</span>
-									</span>
-								</div>
-							{/if}
-
-							<div class="mt-auto pt-1">
-								{#if quote.isOpen}
-									<div class="flex items-center gap-2 flex-wrap">
-										<input
-											type="number"
-											min="1"
-											step="1"
-											value={qty[stock.ticker] ?? 1}
-											oninput={(e) => (qty[stock.ticker] = Number((e.currentTarget as HTMLInputElement).value))}
-											aria-label="Shares of {stock.ticker}"
-											class="w-24 px-2 py-2 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-sm tabular-nums"
-										/>
-										<button
-											onclick={() => trade('buy', stock.ticker, n)}
-											disabled={busy !== null || n === 0 || value + tradeFee(value) > game.money}
-											class={PRIMARY_BUTTON}
-										>
-											{busy === `buy:${stock.ticker}` ? 'Buying…' : 'Buy'}
-										</button>
-										<button
-											onclick={() => trade('sell', stock.ticker, n)}
-											disabled={busy !== null || n === 0 || !held || held.shares < n}
-											class={SECONDARY_BUTTON}
-										>
-											{busy === `sell:${stock.ticker}` ? 'Selling…' : 'Sell'}
-										</button>
-									</div>
-									<div class="flex items-center justify-between gap-2 mt-2 text-xs text-[var(--text-muted)] tabular-nums">
-										<span>{n > 0 ? `${formatMoney(Math.round(value * 100) / 100)} + ${formatMoney(tradeFee(value))} fee` : ''}</span>
-										<span class="flex gap-2">
-											<button class="hover:text-[var(--text-primary)] underline-offset-2 hover:underline" onclick={() => (qty[stock.ticker] = maxBuy(quote.price))}>
-												Max {maxBuy(quote.price)}
-											</button>
-											{#if held}
-												<button class="hover:text-[var(--text-primary)] underline-offset-2 hover:underline" onclick={() => (qty[stock.ticker] = held.shares)}>
-													All {held.shares}
-												</button>
-											{/if}
-										</span>
-									</div>
-								{:else}
-									<p class="text-xs text-[var(--text-muted)]">Market closed · {opensLabel(stock.ticker)}</p>
-								{/if}
-							</div>
-						</div>
-					{/each}
-				</div>
+	<div class="@container" bind:this={top}>
+		<div class="max-w-2xl mx-auto">
+			<div class="grid grid-cols-4 gap-1 p-1 mb-6 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]" role="tablist">
+				{#each TABS as t (t.id)}
+					<button
+						role="tab"
+						aria-selected={tab === t.id}
+						class="py-2 rounded-lg text-sm font-medium transition {tab === t.id
+							? 'bg-[var(--accent-primary)] text-[var(--on-accent)]'
+							: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+						onclick={() => go(t.id)}
+					>
+						{t.label}
+					</button>
+				{/each}
 			</div>
+
+			{#if notice}
+				<div class="mb-6 p-3 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm" role="status">
+					{notice}
+				</div>
+			{/if}
+			{#if error}
+				<div class="mb-6 p-3 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm" role="alert">{error}</div>
+			{/if}
+
+			{#if tab === 'home'}
+				<HomeTab {data} onOpen={open} onTab={go} />
+			{:else if tab === 'trade'}
+				{#if stock}
+					<StockDetail {stock} {data} {run} {busy} onBack={() => (ticker = null)} />
+				{:else}
+					<TradeTab {data} {run} {busy} onOpen={open} />
+				{/if}
+			{:else if tab === 'bank'}
+				<BankTab {data} {run} {busy} />
+			{:else}
+				<CreditTab {data} {run} {busy} />
+			{/if}
+		</div>
 	</div>
 {/snippet}
 
 {#if embedded}
-	<div class="mb-5 text-center">{@render figure()}</div>
 	{@render content()}
 {:else}
 	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
-		<MoneyHeader
-			title="Markets"
-			subtitle="Weekdays {hourLabel(MARKET_OPEN)}–{hourLabel(MARKET_CLOSE)}, crypto around the clock · {formatMoney(TRADE_FEE)} + {(
-				TRADE_FEE_RATE * 100
-			).toFixed(1)}% a trade"
-			clock={game}
-			money={game.money}
-		>
-			{@render figure()}
+		<MoneyHeader title="Markets" subtitle="Trading, savings and credit · nothing here takes time" clock={data.game} money={data.game.money}>
+			{@render figures()}
 		</MoneyHeader>
 
 		<div class="flex-1 min-h-0 overflow-y-auto p-6">

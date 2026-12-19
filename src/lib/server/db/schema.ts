@@ -463,6 +463,19 @@ export const games = sqliteTable('games', {
 	sparkBoosts: integer('spark_boosts').notNull().default(0),
 	sparkBoostUntil: integer('spark_boost_until').notNull().default(0),
 	sparkCheckedTo: integer('spark_checked_to').notNull().default(0),
+	// Banking and credit ($lib/game/finance.ts, financeService): money in the
+	// savings account, what you owe on the credit line, minimum payments
+	// missed in a row (COLLECTIONS_AFTER sends it to collections), payments
+	// made on time and missed (rent and the credit line, for the score), the
+	// last week settled (interest, dividends, payments; week 1 = days 1-7) and
+	// the last day a net worth snapshot was kept.
+	savings: real('savings').notNull().default(0),
+	loanBalance: real('loan_balance').notNull().default(0),
+	loanMissed: integer('loan_missed').notNull().default(0),
+	creditOnTime: integer('credit_on_time').notNull().default(0),
+	creditMissed: integer('credit_missed').notNull().default(0),
+	financeWeek: integer('finance_week').notNull().default(0),
+	netWorthDay: integer('net_worth_day').notNull().default(0),
 
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
@@ -747,6 +760,58 @@ export const lotteryTickets = sqliteTable('lottery_tickets', {
 });
 
 export type LotteryTicket = typeof lotteryTickets.$inferSelect;
+
+/**
+ * Orders waiting on a price ($lib/game/stocks.ts, financeService): a limit
+ * buy fills once the price is at or under `price`, a limit sell at or over
+ * it, a stop sell (stop-loss) at or under it, a stop buy at or over it.
+ * Judged hour by hour by the `market-orders` catch-up from `checkedTo` (an
+ * hour index). Kept once closed, as history: `status` filled or cancelled.
+ */
+export const marketOrders = sqliteTable('market_orders', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	ticker: text('ticker').notNull(),
+	side: text('side').$type<'buy' | 'sell'>().notNull(),
+	kind: text('kind').$type<'limit' | 'stop'>().notNull(),
+	shares: integer('shares').notNull(),
+	// The trigger price
+	price: real('price').notNull(),
+	// Hour index it was placed at, and how far it's been checked
+	placedAt: integer('placed_at').notNull(),
+	checkedTo: integer('checked_to').notNull(),
+	status: text('status').$type<'open' | 'filled' | 'cancelled'>().notNull().default('open'),
+	// When it closed (hour index), at what price, and why if cancelled
+	closedAt: integer('closed_at'),
+	fillPrice: real('fill_price'),
+	note: text('note')
+});
+
+export type MarketOrder = typeof marketOrders.$inferSelect;
+
+/**
+ * What you were worth, one row a day you were around for (the `finance`
+ * catch-up, `games.netWorthDay`): the money app's net worth chart.
+ */
+export const netWorthSnapshots = sqliteTable(
+	'net_worth_snapshots',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		day: integer('day').notNull(),
+		cash: real('cash').notNull(),
+		savings: real('savings').notNull(),
+		investments: real('investments').notNull(),
+		debt: real('debt').notNull()
+	},
+	(table) => [uniqueIndex('net_worth_game_day').on(table.gameId, table.day)]
+);
+
+export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
 
 /**
  * The blackjack hand on the table, one per life, kept on the server so it

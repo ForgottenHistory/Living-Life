@@ -12,6 +12,7 @@
  * every hour of every day.
  */
 import { DAYS_PER_WEEK, HOURS_PER_DAY } from './clock';
+import { SEASON_DAYS } from './seasons';
 
 export interface Stock {
 	ticker: string;
@@ -33,6 +34,11 @@ export interface Stock {
 	jumpUpChance: number;
 	/** Trades and moves around the clock. */
 	allHours: boolean;
+	/**
+	 * Yearly dividend as a share of the price, paid out weekly to holders
+	 * (`weeklyDividend`); 0 for none. A game year is four seasons.
+	 */
+	dividendYield: number;
 	/** What the papers say when it jumps. */
 	headlines: { up: string[]; down: string[] };
 }
@@ -67,6 +73,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.05,
 		jumpUpChance: 0.55,
 		allHours: false,
+		dividendYield: 0.03,
 		headlines: {
 			up: [
 				'Daily Grind posts record quarter as the city drinks more coffee than ever',
@@ -92,6 +99,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.09,
 		jumpUpChance: 0.55,
 		allHours: false,
+		dividendYield: 0,
 		headlines: {
 			up: [
 				'Spire Systems unveils an AI assistant that actually works; analysts scramble',
@@ -117,6 +125,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.07,
 		jumpUpChance: 0.5,
 		allHours: false,
+		dividendYield: 0.02,
 		headlines: {
 			up: [
 				'Lantern Noodle\'s instant ramen line sells out nationwide',
@@ -142,6 +151,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.06,
 		jumpUpChance: 0.55,
 		allHours: false,
+		dividendYield: 0.045,
 		headlines: {
 			up: [
 				'City rents hit a new high; Keystone Realty cashes in',
@@ -167,6 +177,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.08,
 		jumpUpChance: 0.5,
 		allHours: false,
+		dividendYield: 0.025,
 		headlines: {
 			up: [
 				'Gilded Ace reports its best month ever at the tables',
@@ -192,6 +203,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.25,
 		jumpUpChance: 0.45,
 		allHours: false,
+		dividendYield: 0,
 		headlines: {
 			up: [
 				'Miracle Labs\' trial results stun researchers',
@@ -206,6 +218,50 @@ export const STOCKS: readonly Stock[] = [
 		}
 	},
 	{
+		ticker: 'CITY',
+		name: 'City 500 Index Fund',
+		sector: 'Fund',
+		blurb: 'A slice of every big company in the region in one share. Boring on purpose; the slow way to get rich.',
+		startPrice: 250,
+		drift: 0.00035,
+		volatility: 0.0025,
+		jumpChance: 0.002,
+		jumpSize: 0.025,
+		jumpUpChance: 0.55,
+		allHours: false,
+		dividendYield: 0.018,
+		headlines: {
+			up: [
+				'Strong jobs numbers lift the whole market',
+				'Central bank holds rates; stocks rally across the board',
+				'Consumer spending surges; the City 500 hits a record'
+			],
+			down: [
+				'Recession fears drag the market lower',
+				'Inflation comes in hot; the City 500 slides',
+				'A bad day everywhere: every sector ends in the red'
+			]
+		}
+	},
+	{
+		ticker: 'BOND',
+		name: 'Harbour Treasury Bond Fund',
+		sector: 'Bonds',
+		blurb: 'Government bonds: barely moves, pays a steady income. Where money goes to sleep.',
+		startPrice: 100,
+		drift: 0.00005,
+		volatility: 0.0007,
+		jumpChance: 0.001,
+		jumpSize: 0.01,
+		jumpUpChance: 0.5,
+		allHours: false,
+		dividendYield: 0.05,
+		headlines: {
+			up: ['Rates cut unexpectedly; bond prices rise', 'Investors flee stocks for the safety of bonds'],
+			down: ['Rates up again; bond prices dip', 'The city sells a pile of new bonds; prices soften']
+		}
+	},
+	{
 		ticker: 'HYPE',
 		name: 'HypeCoin',
 		sector: 'Crypto',
@@ -217,6 +273,7 @@ export const STOCKS: readonly Stock[] = [
 		jumpSize: 0.25,
 		jumpUpChance: 0.5,
 		allHours: true,
+		dividendYield: 0,
 		headlines: {
 			up: [
 				'A billionaire posts a dog emoji; HypeCoin to the moon',
@@ -231,6 +288,24 @@ export const STOCKS: readonly Stock[] = [
 		}
 	}
 ];
+
+/** Weeks in a game year: four seasons of SEASON_DAYS. */
+export const WEEKS_PER_YEAR = (SEASON_DAYS * 4) / DAYS_PER_WEEK;
+
+/** One week's dividend per share at `price`. */
+export function weeklyDividend(stock: Stock, price: number): number {
+	return (price * stock.dividendYield) / WEEKS_PER_YEAR;
+}
+
+/** How wild a stock is, from its hourly volatility and news jumps. */
+export function riskLabel(stock: Stock): 'Very low' | 'Low' | 'Medium' | 'High' | 'Extreme' {
+	const v = stock.volatility + stock.jumpChance * stock.jumpSize;
+	if (v < 0.002) return 'Very low';
+	if (v < 0.005) return 'Low';
+	if (v < 0.01) return 'Medium';
+	if (v < 0.025) return 'High';
+	return 'Extreme';
+}
 
 export function getStock(ticker: string): Stock | null {
 	return STOCKS.find((s) => s.ticker === ticker) ?? null;
