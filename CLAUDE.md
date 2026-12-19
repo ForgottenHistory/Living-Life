@@ -331,8 +331,10 @@ more pressing**). Rates are per in-game minute; the tuning is Housemates'.
   **end** of an action, so a shift that exhausts you is still paid. **Not
   mid-chat**: chat moves needs but fatigue stops at 100, and the next action
   outside it passes you out.
-- **Meals** (`MEALS`) belong to a location like jobs: café, bar and ramen shop. **No food at
-  home**, on purpose, so hunger sends you out. Eating needs the place open and
+- **Meals** (`MEALS`) belong to a location like jobs: café, bar and ramen shop. **No
+  bought meals at home**, so hunger sends you out; homes with a kitchen can **cook**
+  from groceries bought at the supermarket (see Skills and training), which still
+  means a trip out. Eating needs the place open and
   the money, takes `MEAL_MINUTES` (30), and rolls an encounter like waiting.
 - Clock-moving actions return `{ game, passedOut }` (work adds `minutes`,
   `earned`; sleep returns `{ game, minutes }`).
@@ -387,6 +389,48 @@ host, gym, study, party) in `HOMES`.
   (`ROUGH_SLEEP_QUALITY`). Owed rent can be paid from anywhere (no time).
 - **Sleep quality** scales fatigue relief (`advanceNeeds(…, sleepQuality)`).
   Passing out wakes you at home, or on the park bench.
+
+### Skills and training (`training.ts`, `courses.ts`, `trainingService.ts`)
+
+The ways to grant skill experience (`lifeService.gainSkill`). Every training
+action moves the clock through `spendTime` and rolls the encounter (activity
+`waited`) like waiting; panels: `TrainingPanel.svelte` in Do here (only what's
+available where you are) and `SkillsPanel.svelte` in the right column (level
+and a bar per skill, and your classes). A level-up shows in the notice and the
+Lately feed.
+
+- **Training** (`TRAININGS`, `POST …/train` `{ trainingId, minutes }`, minutes one
+  of its `durations`): **Work out** at City Gym (`GYM_DAY_FEE` per visit, or a
+  `GYM_MEMBERSHIP_PRICE` membership for `GYM_MEMBERSHIP_DAYS`, `games.gymMemberUntilDay`,
+  `POST …/gym/membership`, no time), **Go for a run** in City Park (free), **Home
+  gym** (the `gym` perk), **Study** (logic) and **Practise creativity** at home
+  (the `study` perk gives `STUDY_PERK_FACTOR`). Exercise works needs harder:
+  `extraFatigue` / `extraHunger` are added before `spendTime`, so passing out is
+  still judged at the end and the experience is still granted.
+- **Selling work**: from creativity `SELL_MIN_LEVEL`, practice fills
+  `games.artProgress`; each `PIECE_MINUTES` finishes a piece (`artPieces`).
+  **Sell one** from anywhere (online, no time, `POST …/art/sell`) for a random
+  price around `PIECE_VALUE_PER_LEVEL` × level.
+- **Cooking**: **FreshWay Supermarket** (`market`, kind `food`, 07-23, under the
+  gym) sells groceries (`GROCERY_PRICE` a meal, `games.groceries`, `POST
+  …/groceries` `{ count }`, `GROCERY_SHOP_MINUTES`). **Cook** at home with a
+  `kitchen` (`POST …/cook`): `cookMinutes` awake (shorter with cooking level),
+  then `MEAL_MINUTES` of `'eating'`, one grocery, `COOK_XP`. Pass out while
+  cooking and you keep the grocery.
+- **Night classes** at **Riverside Community College** (`college`, kind
+  `learning`, 12-22): `COURSES`, one per logic / creativity / charisma /
+  cooking, each on fixed weekdays and hours. **Enrol** (`POST …/course/enroll`
+  `{ courseId }`, fee up front, no time, once per course) signs you up for the
+  next `weeks × weekdays` sessions (`course_enrollments`, `endDay` = the last).
+  **Attend** (`POST …/course/attend`) at the college during a session, once a
+  day, runs to its end like a shift, experience by the minute. The `courses`
+  catch-up ends a course once its last session is over: a bonus of
+  `completionXp` × the share attended and a feed line. Missing a session just
+  loses it.
+- **Charisma from talking**: `CHAT_CHARISMA_XP` per line you say in an
+  encounter (`sceneService.send`), `TEXT_CHARISMA_XP` per text you send
+  (`textService.send`); empty sends (Generate) give none.
+- New locations `market` and `college` have **no art yet**.
 
 ### Encounters (`encounterService.ts`)
 

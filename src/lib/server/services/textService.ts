@@ -15,6 +15,8 @@ import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './text
 import { getLocation } from '$lib/game/city';
 import { MEETUP_WAIT_HOURS, meetupOf, meetupOver, minutesUntilMeetup, type Meetup } from '$lib/game/meetups';
 import { spendTimeAwake } from '$lib/game/needs';
+import { TEXT_CHARISMA_XP } from '$lib/game/training';
+import { lifeService } from './lifeService';
 import { readPrompt } from '../prompts';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
@@ -542,6 +544,8 @@ class TextService {
 				minute: next.minute,
 				hunger: next.hunger,
 				fatigue: next.fatigue,
+				// Texting builds a little charisma (only texts you actually send)
+				...(lines.length > 0 ? { skills: (await lifeService.gainSkill(game, 'charisma', TEXT_CHARISMA_XP)).skills } : {}),
 				updatedAt: new Date()
 			})
 			.where(eq(games.id, game.id))

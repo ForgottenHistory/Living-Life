@@ -52,7 +52,8 @@ export const LOCATION_KINDS = [
 	{ id: 'outdoors', label: 'Outdoors' },
 	{ id: 'fitness', label: 'Fitness' },
 	{ id: 'work', label: 'Work' },
-	{ id: 'services', label: 'Services' }
+	{ id: 'services', label: 'Services' },
+	{ id: 'learning', label: 'Learning' }
 ] as const;
 
 export type LocationKindId = (typeof LOCATION_KINDS)[number]['id'];
@@ -258,12 +259,42 @@ export const LOCATIONS: readonly Location[] = [
 			evening: 'Closed. The listings in the window still lit, the desks empty behind the glass.',
 			night: 'Closed. The street dark, only the window display glowing.'
 		}
-	}
+	},
 
 	// ── careers ──
 	// (end careers)
 
 	// ── skills ──
+	{
+		id: 'market',
+		name: 'FreshWay Supermarket',
+		description:
+			'The supermarket on the ground floor under City Gym: bright aisles of fresh produce, a bakery counter, chiller cabinets humming along the back wall, and self-checkouts by the doors.',
+		hours: { open: 7, close: 23 },
+		isPublic: true,
+		kind: 'food',
+		atPhase: {
+			morning: 'Staff restocking the shelves, the smell of fresh bread from the bakery, a few early shoppers with baskets.',
+			afternoon: 'Steady trade: parents with trolleys, someone hunting for the right avocado, a queue at the self-checkouts.',
+			evening: 'The after-work rush: people grabbing dinner on the way home, yellow reduced stickers going on in the chiller aisle.',
+			night: 'Closed until morning. The aisles half-lit behind the glass doors, a cleaner pushing a floor polisher.'
+		}
+	},
+	{
+		id: 'college',
+		name: 'Riverside Community College',
+		description:
+			'A red-brick college by the river: corridors of classrooms, an art studio with easels, a computer lab, a teaching kitchen, and a noticeboard crowded with flyers for night classes.',
+		hours: { open: 12, close: 22 },
+		isPublic: true,
+		kind: 'learning',
+		atPhase: {
+			morning: 'Closed to the public until noon. Day students cut across the lawn; the night-class office is still locked.',
+			afternoon: 'Students drifting between buildings, the café in the foyer busy, a weekend class setting up in the teaching kitchen.',
+			evening: 'Night classes in session: lit windows down every corridor, adults with folders and coffee, the hum of a lecture through a door.',
+			night: 'Closed. The car park empty, the buildings dark but for a security light over the doors.'
+		}
+	},
 	// (end skills)
 
 	// ── people ──
