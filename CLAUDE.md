@@ -2096,6 +2096,10 @@ transcript via `{{history}}`, not as separate chat messages.
   are inserted with function replacements, so `$&` in a card stays literal.
 - `writing_style.txt` is Tenants' guide, reworded for meeting people around a
   city, edited on the Prompts page (Chat tab).
+  Its "Sound like a person, not a script" section (and a line each in
+  `chat_system.txt`'s checklist and `text_system.txt`) is against the
+  sitcom register Kimi fell into: a zinger every line, clever metaphors, the
+  same nickname and running gag every reply, ending on deals, speeches.
 - **Default prompts carry no NSFW content** — the user's call. Tenants' NSFW
   writing-style section and the description prompt's KINKS section were left out
   of the defaults, and live in the user's **personal prompts** instead.
