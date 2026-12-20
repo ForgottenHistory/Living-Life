@@ -58,6 +58,7 @@ import {
 	areMutuals,
 	pickPostKind,
 	RECENT_POSTS_SHOWN,
+	WRITE_TRIES,
 	growthShare,
 	handleFor,
 	postPhoto,
@@ -194,12 +195,94 @@ const followsYouBy = (f: Pick<SocialFollow, 'followsYou' | 'followedDay' | 'foll
  */
 class SocialService {
 	private loggedLlmFailure = false;
+	/** Posts and comments being written right now (`post:<id>`, `comment:<id>`). */
+	private writing = new Set<string>();
 
 	/** Log the first Content LLM failure of a run; later ones stay quiet. */
 	private llmFailed(what: string, error: unknown): void {
 		if (this.loggedLlmFailure) return;
 		this.loggedLlmFailure = true;
 		console.error(`📸 Lens ${what}: the Content LLM failed, using templated lines:`, error instanceof Error ? error.message : error);
+	}
+
+	/**
+	 * Have the Content LLM write something that's hidden until it's done
+	 * (`pending`): up to WRITE_TRIES tries, then the templated line it was
+	 * saved with shows instead. Once at a time per item.
+	 */
+	private write(key: string, what: string, run: () => Promise<void>, giveUp: () => Promise<unknown>): void {
+		if (this.writing.has(key)) return;
+		this.writing.add(key);
+		(async () => {
+			let lastError: unknown;
+			for (let i = 0; i < WRITE_TRIES; i++) {
+				try {
+					await run();
+					return;
+				} catch (error) {
+					lastError = error;
+				}
+			}
+			this.llmFailed(what, lastError);
+			await giveUp();
+		})()
+			.catch((error) => console.error(`📸 Lens ${what}:`, error))
+			.finally(() => this.writing.delete(key));
+	}
+
+	private writePostLater(game: Game, userId: number, character: Poster, post: SocialPost, tag: string, kind: PostKind, other: string): void {
+		this.write(
+			`post:${post.id}`,
+			'post',
+			() => this.writePost(game, userId, character, post, tag, kind, other),
+			() => db.update(socialPosts).set({ pending: false }).where(eq(socialPosts.id, post.id))
+		);
+	}
+
+	private writeCommentLater(userId: number, posterName: string, character: Character, post: SocialPost, commentId: number): void {
+		this.write(
+			`comment:${commentId}`,
+			'comment',
+			() => this.writeComment(userId, posterName, character, post, commentId),
+			() => db.update(socialComments).set({ pending: false }).where(eq(socialComments.id, commentId))
+		);
+	}
+
+	/**
+	 * Start again on anything still `pending` that nothing is writing (the
+	 * server stopped mid-write): posts get a fresh kind, comments their poster.
+	 */
+	private async retryPending(game: Game, userId: number): Promise<void> {
+		const posts = await db
+			.select()
+			.from(socialPosts)
+			.where(and(eq(socialPosts.gameId, game.id), eq(socialPosts.pending, true)));
+		const comments = await db
+			.select({ comment: socialComments, post: socialPosts })
+			.from(socialComments)
+			.innerJoin(socialPosts, eq(socialComments.postId, socialPosts.id))
+			.where(and(eq(socialPosts.gameId, game.id), eq(socialComments.pending, true)));
+		const stale = posts.filter((p) => !this.writing.has(`post:${p.id}`) && p.characterId !== null);
+		const staleComments = comments.filter((c) => !this.writing.has(`comment:${c.comment.id}`) && c.comment.characterId !== null);
+		if (stale.length === 0 && staleComments.length === 0) return;
+		const library = await db.select().from(characters).where(eq(characters.userId, userId));
+		const byId = new Map(library.map((c) => [c.id, c]));
+		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		for (const post of stale) {
+			const character = byId.get(post.characterId!);
+			if (!character) continue;
+			const tag = post.content.match(/(#\w+)$/)?.[1] ?? '';
+			const others = library.filter((c) => c.id !== character.id);
+			const other = others.length > 0 ? pick(others).name : '';
+			const kind = pickPostKind(post.photo, other !== '');
+			this.writePostLater(game, userId, character, post, tag, kind, kind.other ? other : '');
+		}
+		for (const { comment, post } of staleComments) {
+			const character = byId.get(comment.characterId!);
+			if (!character) continue;
+			const posterName = post.characterId === null ? userName : (byId.get(post.characterId)?.name ?? '');
+			this.writeCommentLater(userId, posterName, character, post, comment.id);
+		}
 	}
 
 	/** The contacts in this life, with how close you are. */
@@ -236,14 +319,20 @@ class SocialService {
 		const postRows = await db
 			.select()
 			.from(socialPosts)
-			.where(eq(socialPosts.gameId, game.id))
+			.where(and(eq(socialPosts.gameId, game.id), eq(socialPosts.pending, false)))
 			.orderBy(desc(socialPosts.day), desc(socialPosts.hour), desc(socialPosts.minute), desc(socialPosts.id));
 		// Your feed, plus everyone else's recent posts for their profiles, Explore and tags
 		const feedOf = (p: SocialPost) => p.characterId === null || inFeed.has(p.characterId);
 		const visible = postRows.filter((p) => feedOf(p) || p.day > game.day - PUBLIC_POST_DAYS);
 		const postIds = visible.map((p) => p.id);
 		const commentRows = postIds.length
-			? (await db.select().from(socialComments).where(inArray(socialComments.postId, postIds)).orderBy(socialComments.id)).filter((c) => due(c, now))
+			? (
+					await db
+						.select()
+						.from(socialComments)
+						.where(and(inArray(socialComments.postId, postIds), eq(socialComments.pending, false)))
+						.orderBy(socialComments.id)
+				).filter((c) => due(c, now))
 			: [];
 		// Likes and comments still on their way (stamped later than now) don't show yet
 		const likeRows = postIds.length
@@ -409,10 +498,11 @@ class SocialService {
 				content: tag ? `${line} ${tag}` : line,
 				...at,
 				likesTarget: Math.floor(Math.random() * (NPC_POST_LIKES + 1)),
-				photo
+				photo,
+				pending: true
 			})
 			.returning();
-		this.writePost(game, userId, character, post, tag, kind, kind.other ? other : '').catch((error) => this.llmFailed('post', error));
+		this.writePostLater(game, userId, character, post, tag, kind, kind.other ? other : '');
 		await this.mutualsReact(game, userId, character, post);
 	}
 
@@ -437,9 +527,9 @@ class SocialService {
 		for (const person of people) {
 			const [comment] = await db
 				.insert(socialComments)
-				.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(post) })
+				.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(post), pending: true })
 				.returning();
-			this.writeComment(userId, poster.name, person, post, comment.id).catch((error) => this.llmFailed('comment', error));
+			this.writeCommentLater(userId, poster.name, person, post, comment.id);
 		}
 	}
 
@@ -458,7 +548,9 @@ class SocialService {
 		const recent = await db
 			.select({ content: socialPosts.content })
 			.from(socialPosts)
-			.where(and(eq(socialPosts.gameId, game.id), eq(socialPosts.characterId, character.id), ne(socialPosts.id, post.id)))
+			.where(
+				and(eq(socialPosts.gameId, game.id), eq(socialPosts.characterId, character.id), ne(socialPosts.id, post.id), eq(socialPosts.pending, false))
+			)
 			.orderBy(desc(socialPosts.id))
 			.limit(RECENT_POSTS_SHOWN);
 		// What's going on in the city today, for posts that react to it
@@ -497,7 +589,7 @@ class SocialService {
 		});
 		const text = result.content.trim().replace(/^["']|["']$/g, '');
 		if (!text) throw new Error('empty post');
-		await db.update(socialPosts).set({ content: text }).where(eq(socialPosts.id, post.id));
+		await db.update(socialPosts).set({ content: text, pending: false }).where(eq(socialPosts.id, post.id));
 	}
 
 	/**
@@ -532,6 +624,8 @@ class SocialService {
 			}
 			set.feedCheckedTo = now;
 		}
+
+		await this.retryPending(game, userId);
 
 		// Your posts' likes and followers come in over the hours after them
 		const followers = await this.grow(game, now);
@@ -669,9 +763,9 @@ class SocialService {
 			for (const person of people) {
 				const [comment] = await db
 					.insert(socialComments)
-					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(nowOf(game)) })
+					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(nowOf(game)), pending: true })
 					.returning();
-				this.writeComment(userId, userName, person, post, comment.id).catch((error) => this.llmFailed('comment', error));
+				this.writeCommentLater(userId, userName, person, post, comment.id);
 			}
 		}
 
@@ -706,7 +800,7 @@ class SocialService {
 		});
 		const text = result.content.trim().replace(/^["']|["']$/g, '');
 		if (!text) throw new Error('empty comment');
-		await db.update(socialComments).set({ content: text }).where(eq(socialComments.id, commentId));
+		await db.update(socialComments).set({ content: text, pending: false }).where(eq(socialComments.id, commentId));
 	}
 
 	/** A post in this life, or a 404. */

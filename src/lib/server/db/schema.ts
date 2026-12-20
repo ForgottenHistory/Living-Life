@@ -1133,7 +1133,10 @@ export const socialPosts = sqliteTable('social_posts', {
 	likesTarget: integer('likes_target').notNull().default(0),
 	followersTarget: integer('followers_target').notNull().default(0),
 	// Comes with a photo: the place's art at that hour (postPhoto in lens.ts)
-	photo: integer('photo', { mode: 'boolean' }).notNull().default(false)
+	photo: integer('photo', { mode: 'boolean' }).notNull().default(false),
+	// A character's post the Content LLM is still writing (hidden until then;
+	// a templated line shows if it can't)
+	pending: integer('pending', { mode: 'boolean' }).notNull().default(false)
 });
 
 export type SocialPost = typeof socialPosts.$inferSelect;
@@ -1148,7 +1151,9 @@ export const socialComments = sqliteTable('social_comments', {
 	content: text('content').notNull(),
 	day: integer('day').notNull(),
 	hour: integer('hour').notNull(),
-	minute: integer('minute').notNull()
+	minute: integer('minute').notNull(),
+	// Still being written by the Content LLM, as for posts
+	pending: integer('pending', { mode: 'boolean' }).notNull().default(false)
 });
 
 export type SocialComment = typeof socialComments.$inferSelect;

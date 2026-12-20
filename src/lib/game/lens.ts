@@ -308,3 +308,9 @@ export interface LensNotice {
 export function stamp(day: number, hour: number, minute: number): number {
 	return ((day - 1) * 24 + hour) * 60 + minute;
 }
+
+/**
+ * Tries the Content LLM gets at writing a character's post or comment before
+ * its templated line is shown instead (they stay hidden while it writes).
+ */
+export const WRITE_TRIES = 2;
