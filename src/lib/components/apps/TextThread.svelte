@@ -38,6 +38,12 @@
 	let messages = $state<Message[]>(data.messages as Message[]);
 	let clock = $state(data.game);
 	let sending = $state(false);
+	// After you send, they don't start typing at once: the dots wait PICK_UP_MS
+	// (as if they hadn't picked up their phone yet), and once they show, the
+	// reply stays behind them for at least MIN_TYPING_MS, even if it came sooner.
+	const PICK_UP_MS = { min: 1200, max: 3500 };
+	const MIN_TYPING_MS = 900;
+	let pickedUp = $state(false);
 	let error = $state<string | null>(null);
 	// A meetup you've agreed in the thread and recorded (Plan a meetup)
 	let meetup = $state<Meetup | null>(data.meetup);
@@ -424,6 +430,15 @@
 			}
 		];
 		scrollToBottom();
+		pickedUp = false;
+		let pickedUpAt = 0;
+		const pickUp = new Promise<void>((resolve) =>
+			setTimeout(() => {
+				pickedUp = true;
+				pickedUpAt = performance.now();
+				resolve();
+			}, PICK_UP_MS.min + Math.random() * (PICK_UP_MS.max - PICK_UP_MS.min))
+		);
 		try {
 			const response = await fetch(`/api/phone/${character.id}/send`, {
 				method: 'POST',
@@ -442,6 +457,10 @@
 			// The text took time: the page behind the phone shows the clock too
 			if (embedded) invalidateAll();
 			if (result.problems?.length) error = result.problems.join(' ');
+			// The reply waits for them to pick up and type it
+			await pickUp;
+			const typed = performance.now() - pickedUpAt;
+			if (typed < MIN_TYPING_MS) await new Promise((resolve) => setTimeout(resolve, MIN_TYPING_MS - typed));
 			await showThread(result.messages);
 		} catch (err) {
 			console.error('Failed to send text:', err);
@@ -645,7 +664,7 @@
 								</div>
 							{/if}
 						{/each}
-						{#if sending || regenerating || revealing}
+						{#if (sending && pickedUp) || regenerating || revealing}
 							<!-- Typing dots, as a bubble of theirs -->
 							<div class="mt-3 self-start flex items-center gap-1 rounded-[1.15rem] rounded-bl-md bg-[var(--bg-tertiary)] px-3.5 py-3" role="status" aria-label="{character.name} is typing">
 								<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
