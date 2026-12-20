@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { llmSettingsService } from './llmSettingsService';
 import { queueService } from './queueService';
+import { requestTimeoutMs } from './llmCallService';
 import { OPENROUTER_API_KEY, FEATHERLESS_API_KEY } from '$env/static/private';
 // Dynamic, not static: static imports fail the build when the variable is
 // missing from .env, and NanoGPT is optional.
@@ -181,7 +182,7 @@ class LlmService {
 								'HTTP-Referer': 'https://localhost:5173',
 								'X-Title': 'Living-Life'
 							},
-							timeout: 120000 // 120 second timeout
+							timeout: requestTimeoutMs(userSettings.requestTimeout)
 						}
 					);
 				});

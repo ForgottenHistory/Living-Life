@@ -19,7 +19,8 @@ const DEFAULT_SETTINGS = {
 	// Featherless-specific parameters
 	topK: -1,
 	minP: 0.0,
-	repetitionPenalty: 1.0
+	repetitionPenalty: 1.0,
+	requestTimeout: 120
 };
 
 class DecisionEngineSettingsService {

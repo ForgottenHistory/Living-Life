@@ -18,6 +18,8 @@ interface LlmCallParams {
 		topK?: number;
 		minP?: number;
 		repetitionPenalty?: number;
+		/** Seconds before the request is given up on (each attempt) */
+		requestTimeout?: number;
 	};
 	logType: string;
 	logCharacterName?: string;
@@ -77,6 +79,11 @@ function isRetryableError(error: any): boolean {
 		code === 'ECONNRESET' || code === 'ETIMEDOUT' || code === 'ECONNREFUSED';
 }
 
+/** The settings' request timeout in ms; 120 s when unset or not a positive number */
+export function requestTimeoutMs(seconds: number | null | undefined): number {
+	return seconds && seconds > 0 ? seconds * 1000 : 120000;
+}
+
 /**
  * Sleep helper
  */
@@ -95,10 +102,11 @@ export async function callLlm({
 	logType,
 	logCharacterName = 'LLM',
 	logUserName = 'System',
-	timeout = 120000
+	timeout
 }: LlmCallParams): Promise<LlmCallResult> {
 	const provider = settings.provider || 'openrouter';
 	const providerConfig = getProviderConfig(provider);
+	const timeoutMs = timeout ?? requestTimeoutMs(settings.requestTimeout);
 
 	if (!providerConfig.apiKey) {
 		throw new Error(`${providerConfig.name} API key not configured`);
@@ -154,7 +162,7 @@ export async function callLlm({
 							'HTTP-Referer': 'https://localhost:5173',
 							'X-Title': 'Living-Life'
 						},
-						timeout
+						timeout: timeoutMs
 					}
 				);
 			});

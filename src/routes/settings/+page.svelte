@@ -23,7 +23,8 @@
 		frequencyPenalty: 0.0,
 		presencePenalty: 0.0,
 		contextWindow: 8000,
-		reasoningEnabled: false
+		reasoningEnabled: false,
+		requestTimeout: 120
 	};
 
 	// Chat LLM settings
@@ -216,19 +217,20 @@
 			reasoningEnabled: preset.reasoningEnabled ?? false
 		};
 
-		// Apply preset to the currently active tab's settings
+		// Apply preset to the currently active tab's settings (keeping what presets
+		// don't store, such as the request timeout)
 		switch (activeTab) {
 			case 'chat':
-				chatSettings = settings;
+				chatSettings = { ...chatSettings, ...settings };
 				break;
 			case 'decision':
-				decisionSettings = settings;
+				decisionSettings = { ...decisionSettings, ...settings };
 				break;
 			case 'content':
-				contentSettings = settings;
+				contentSettings = { ...contentSettings, ...settings };
 				break;
 			case 'image':
-				imageSettings = settings;
+				imageSettings = { ...imageSettings, ...settings };
 				break;
 		}
 

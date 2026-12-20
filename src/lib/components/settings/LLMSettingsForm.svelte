@@ -15,6 +15,7 @@
 		topK?: number;
 		minP?: number;
 		repetitionPenalty?: number;
+		requestTimeout?: number;
 	}
 
 	let {
@@ -105,6 +106,22 @@
 			class="w-full px-4 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 		/>
 		<p class="text-xs text-[var(--text-muted)] mt-1">Total tokens available for context</p>
+	</div>
+
+	<!-- Request Timeout -->
+	<div>
+		<label class="block text-sm font-medium text-[var(--text-secondary)] mb-2">Request Timeout (seconds)</label>
+		<input
+			type="number"
+			bind:value={settings.requestTimeout}
+			min="10"
+			step="10"
+			placeholder="120"
+			class="w-full px-4 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+		/>
+		<p class="text-xs text-[var(--text-muted)] mt-1">
+			How long to wait for the provider before giving up on a request. Raise it for slow or reasoning models
+		</p>
 	</div>
 
 	<!-- Reasoning (OpenRouter only) -->

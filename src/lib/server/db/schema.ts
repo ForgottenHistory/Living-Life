@@ -63,7 +63,9 @@ export const llmSettings = sqliteTable('llm_settings', {
 	// Featherless-specific parameters
 	topK: integer('top_k').notNull().default(-1), // -1 means disabled
 	minP: real('min_p').notNull().default(0.0),
-	repetitionPenalty: real('repetition_penalty').notNull().default(1.0)
+	repetitionPenalty: real('repetition_penalty').notNull().default(1.0),
+	// Seconds before a request to the provider is given up on (Cupid-AI's setting)
+	requestTimeout: integer('request_timeout').notNull().default(120)
 });
 
 export const decisionEngineSettings = sqliteTable('decision_engine_settings', {
@@ -83,7 +85,9 @@ export const decisionEngineSettings = sqliteTable('decision_engine_settings', {
 	// Featherless-specific parameters
 	topK: integer('top_k').notNull().default(-1),
 	minP: real('min_p').notNull().default(0.0),
-	repetitionPenalty: real('repetition_penalty').notNull().default(1.0)
+	repetitionPenalty: real('repetition_penalty').notNull().default(1.0),
+	// Seconds before a request to the provider is given up on (Cupid-AI's setting)
+	requestTimeout: integer('request_timeout').notNull().default(120)
 });
 
 export const contentLlmSettings = sqliteTable('content_llm_settings', {
@@ -103,7 +107,9 @@ export const contentLlmSettings = sqliteTable('content_llm_settings', {
 	// Featherless-specific parameters
 	topK: integer('top_k').notNull().default(-1),
 	minP: real('min_p').notNull().default(0.0),
-	repetitionPenalty: real('repetition_penalty').notNull().default(1.0)
+	repetitionPenalty: real('repetition_penalty').notNull().default(1.0),
+	// Seconds before a request to the provider is given up on (Cupid-AI's setting)
+	requestTimeout: integer('request_timeout').notNull().default(120)
 });
 
 export const imageLlmSettings = sqliteTable('image_llm_settings', {
@@ -123,7 +129,9 @@ export const imageLlmSettings = sqliteTable('image_llm_settings', {
 	// Featherless-specific parameters
 	topK: integer('top_k').notNull().default(-1),
 	minP: real('min_p').notNull().default(0.0),
-	repetitionPenalty: real('repetition_penalty').notNull().default(1.0)
+	repetitionPenalty: real('repetition_penalty').notNull().default(1.0),
+	// Seconds before a request to the provider is given up on (Cupid-AI's setting)
+	requestTimeout: integer('request_timeout').notNull().default(120)
 });
 
 export const sdSettings = sqliteTable('sd_settings', {
