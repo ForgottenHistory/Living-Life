@@ -31,3 +31,8 @@ export const WHEEL_MS = 1400;
 
 export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A gain or loss in neon: green up, red down, dim when flat. */
+export function neonGain(n: number): string {
+	return n > 0 ? 'casino-neon-green' : n < 0 ? 'casino-neon-red' : 'text-[var(--casino-text-dim)]';
+}

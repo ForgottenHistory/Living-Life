@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import MoneyHeader from '$lib/components/game/MoneyHeader.svelte';
-	import { PRIMARY_BUTTON } from '$lib/components/game/buttons';
 	import { durationLabel } from '$lib/game/clock';
 	import { formatMoney } from '$lib/game/money';
 	import { getLocation, hoursLabel, isOpenAt } from '$lib/game/city';
@@ -11,7 +10,7 @@
 	import RouletteTab from './casino/RouletteTab.svelte';
 	import BlackjackTab from './casino/BlackjackTab.svelte';
 	import HistoryTab from './casino/HistoryTab.svelte';
-	import { gainClass, signed, type CasinoData, type Hand, type Round, type Tally } from './casino/shared';
+	import { neonGain, signed, type CasinoData, type Hand, type Round, type Tally } from './casino/shared';
 
 	/**
 	 * The casino app: the Gilded Ace's slots, roulette and blackjack, at its
@@ -141,39 +140,65 @@
 	}
 </script>
 
+{#snippet sign()}
+	<!-- The lit sign over the door -->
+	<div class="casino-panel px-4 pt-3 pb-2 mb-4 text-center overflow-hidden">
+		<div class="casino-bulbs rounded-full"></div>
+		<p class="casino-marquee text-3xl @md:text-4xl my-2">♠ {embedded && !atTables ? 'Gilded Ace' : casino.name} ♠</p>
+		{#if embedded && !atTables}
+			<p class="-mt-1 mb-1 text-[0.65rem] font-black uppercase tracking-[0.4em] casino-neon-pink">· Online ·</p>
+		{/if}
+		<div class="casino-bulbs rounded-full"></div>
+		<div class="casino-ticker mt-2 text-xs font-bold uppercase tracking-widest text-[var(--casino-gold-light)]" aria-hidden="true">
+			<span>★ Hot slots ★ Blackjack pays 3 to 2 ★ Red or black? ★ Every spin could be the one ★ Lucky 7s pay big ★ The night is young ★</span>
+		</div>
+		<div class="grid grid-cols-2 gap-2 mt-3">
+			<div class="rounded-lg bg-[var(--casino-ink)] border border-[var(--casino-gold-deep)] py-1.5">
+				<p class="text-[0.6rem] font-black uppercase tracking-widest text-[var(--casino-text-dim)]">Cash</p>
+				<p class="font-mono text-lg font-black tabular-nums casino-neon-gold">{formatMoney(game.money)}</p>
+			</div>
+			<div class="rounded-lg bg-[var(--casino-ink)] border border-[var(--casino-gold-deep)] py-1.5">
+				<p class="text-[0.6rem] font-black uppercase tracking-widest text-[var(--casino-text-dim)]">{embedded ? 'Session' : 'Tonight'}</p>
+				<p class="font-mono text-lg font-black tabular-nums {neonGain(session)}">{signed(session)}</p>
+			</div>
+		</div>
+	</div>
+{/snippet}
+
 {#snippet content()}
 	<div class="@container">
 		<div class="max-w-3xl mx-auto">
+			{@render sign()}
 			{#if passedOut}
-				<div class="p-5 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-sm text-[var(--text-primary)] space-y-3" role="alert">
+				<div class="casino-panel p-5 text-sm space-y-3" role="alert">
 					<p>
 						{atTables || !embedded ? 'You passed out at the table.' : 'You passed out over your phone.'} You woke up {durationLabel(passedOut)} later.
 					</p>
 					{#if !embedded}
-						<button type="button" onclick={() => goto('/city')} class={PRIMARY_BUTTON}>Back to the city</button>
+						<button type="button" onclick={() => goto('/city')} class="casino-btn">Back to the city</button>
 					{:else}
-						<button type="button" onclick={() => (passedOut = null)} class={PRIMARY_BUTTON}>Back to the casino</button>
+						<button type="button" onclick={() => (passedOut = null)} class="casino-btn">Back to the casino</button>
 					{/if}
 				</div>
 			{:else if closed}
-				<div class="p-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-sm text-[var(--text-primary)] space-y-3">
+				<div class="casino-panel p-5 text-sm space-y-3">
 					<p>
 						The tables are closing. Security walks you to the door: {casino.name} is open {hoursLabel(casino)}. You can still play on
 						{ONLINE_CASINO_NAME} from your phone.
 					</p>
-					<a href="/city" class="{PRIMARY_BUTTON} inline-block">Back to the city</a>
+					<a href="/city" class="casino-btn inline-block">Back to the city</a>
 				</div>
 			{:else}
-				<div class="grid grid-cols-5 gap-1 p-1 mb-5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]" role="tablist">
+				<div class="grid grid-cols-5 gap-1 p-1 mb-5 rounded-full bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] shadow-[0_0_14px_var(--casino-gold-deep)]" role="tablist">
 					{#each TABS as t (t.id)}
 						<button
 							type="button"
 							role="tab"
 							aria-selected={tab === t.id}
 							disabled={busy || (handInPlay && (t.id === 'slots' || t.id === 'roulette'))}
-							class="py-2 rounded-lg text-xs @md:text-sm font-medium transition disabled:opacity-40 {tab === t.id
-								? 'bg-[var(--accent-primary)] text-[var(--on-accent)]'
-								: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+							class="py-2 px-0.5 rounded-full text-[0.6rem] @md:text-xs font-black uppercase tracking-tight truncate transition disabled:opacity-40 {tab === t.id
+								? 'bg-gradient-to-b from-[var(--casino-gold-light)] via-[var(--casino-gold)] to-[var(--casino-gold-deep)] text-[var(--casino-ink)] shadow-[0_0_12px_var(--casino-gold)]'
+								: 'text-[var(--casino-gold-light)] hover:text-[var(--casino-pink)]'}"
 							onclick={() => go(t.id)}
 						>
 							{t.label}
@@ -182,7 +207,7 @@
 				</div>
 
 				{#if error}
-					<div class="mb-5 p-3 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm" role="alert">{error}</div>
+					<div class="mb-5 p-3 rounded-xl border-2 border-[var(--casino-red)] bg-[var(--casino-red-deep)]/70 text-[var(--casino-text)] font-semibold text-sm" role="alert">{error}</div>
 				{/if}
 
 				{#if tab === 'lobby'}
@@ -202,25 +227,13 @@
 {/snippet}
 
 {#if embedded}
-	<div class="mb-4 flex items-baseline justify-between gap-3 text-sm tabular-nums">
-		<span class="text-[var(--text-muted)]">Cash <span class="text-[var(--text-primary)] font-semibold">{formatMoney(game.money)}</span></span>
-		<span class="text-[var(--text-muted)]">Session <span class="font-semibold {gainClass(session)}">{signed(session)}</span></span>
+	<!-- Fills the phone's screen edge to edge, over its padding -->
+	<div class="casino -mx-4 -my-5 px-3 py-4 min-h-[calc(100%+2.5rem)]">
+		{@render content()}
 	</div>
-	{@render content()}
 {:else}
-	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
-		<MoneyHeader
-			title={casino.name}
-			subtitle="Open {hoursLabel(casino)} · the house always wins, eventually"
-			clock={game}
-			money={game.money}
-		>
-			<div>
-				<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Tonight</p>
-				<p class="text-xl font-semibold tabular-nums {gainClass(session)}">{signed(session)}</p>
-			</div>
-		</MoneyHeader>
-
+	<div class="casino h-full flex flex-col">
+		<MoneyHeader title={casino.name} subtitle="Open {hoursLabel(casino)} · the house always wins, eventually" clock={game} money={game.money} />
 		<div class="flex-1 min-h-0 overflow-y-auto p-6">
 			{@render content()}
 		</div>

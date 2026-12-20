@@ -2,20 +2,32 @@
 	import { formatMoney } from '$lib/game/money';
 	import { REEL, SLOT_ONE_STAR, SLOT_TRIPLES, SLOT_TWO_STARS, betProblem, glyphOf, type SlotSymbol } from '$lib/game/casino';
 	import BetPicker from './BetPicker.svelte';
-	import { CARD, HEADING, FRAME_MS, SPIN_MS, gainClass, reducedMotion, signed, sleep, type Play } from './shared';
-	import { PRIMARY_BUTTON } from '$lib/components/game/buttons';
+	import WinBanner from './WinBanner.svelte';
+	import { FRAME_MS, SPIN_MS, reducedMotion, sleep, type Play } from './shared';
 
-	/** Three reels, one line. */
+	/** Three reels, one line, in a red cabinet with lights on top. */
 	let { money, bet = $bindable(), busy, play }: { money: number; bet: number; busy: boolean; play: Play } = $props();
 
 	let reels = $state<SlotSymbol[]>(['seven', 'seven', 'seven']);
 	let spinning = $state(false);
-	let result = $state<{ payout: number; net: number } | null>(null);
+	let result = $state<{ payout: number; net: number; stake: number } | null>(null);
+	let rounds = $state(0);
 	let issue = $derived(betProblem('slots', bet, money));
+
+	/** Each symbol's colour on the cream reel. */
+	const SYMBOL_CLASS: Record<SlotSymbol, string> = {
+		club: 'text-[var(--casino-ink)]',
+		spade: 'text-[var(--casino-ink)]',
+		heart: 'text-[var(--casino-red)]',
+		diamond: 'text-[var(--casino-red)]',
+		star: 'text-[var(--casino-gold-deep)]',
+		seven: 'text-[var(--casino-red)] italic'
+	};
 
 	async function spin() {
 		spinning = true;
 		result = null;
+		const stake = bet;
 		const request = play('slots', { bet });
 		if (!reducedMotion()) {
 			const until = performance.now() + SPIN_MS;
@@ -27,7 +39,8 @@
 		const done = await request;
 		if (done) {
 			reels = done.line;
-			result = { payout: done.payout, net: done.net };
+			result = { payout: done.payout, net: done.net, stake };
+			rounds++;
 		}
 		spinning = false;
 	}
@@ -36,40 +49,45 @@
 <div class="space-y-4">
 	<BetPicker kind="slots" bind:bet {money} disabled={busy || spinning} />
 
-	<div class="{CARD} p-5 space-y-5">
-		<div class="flex justify-center gap-2 @md:gap-3">
+	<div class="relative casino-cabinet p-4 space-y-4 overflow-hidden">
+		<div class="casino-bulbs rounded-full"></div>
+		<p class="text-center casino-marquee text-2xl">★ Lucky 7s ★</p>
+		<div class="flex justify-center gap-2 p-3 rounded-xl bg-[var(--casino-ink)] border-2 border-[var(--casino-gold-deep)]">
 			{#each reels as symbol, i (i)}
 				<div
-					class="w-20 h-24 @md:w-24 @md:h-28 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] flex items-center justify-center text-4xl @md:text-5xl font-bold text-[var(--text-primary)] {spinning
-						? 'opacity-60'
+					class="casino-reel w-20 h-24 @md:w-24 @md:h-28 flex items-center justify-center text-5xl @md:text-6xl font-black {SYMBOL_CLASS[symbol]} {spinning
+						? 'casino-reel-blur'
 						: ''}"
 				>
 					{glyphOf(symbol)}
 				</div>
 			{/each}
 		</div>
-		<div class="text-center min-h-7">
+		<div class="min-h-16 flex items-center justify-center">
 			{#if result}
-				<p class="text-lg font-semibold tabular-nums {gainClass(result.net)}">
-					{result.payout > 0 ? `Pays ${formatMoney(result.payout)}` : 'Nothing'} · {signed(result.net)}
-				</p>
+				{#key rounds}
+					<WinBanner net={result.net} stake={result.stake} label={result.payout > 0 ? `Pays ${formatMoney(result.payout)}` : 'Nothing'} />
+				{/key}
+			{:else}
+				<p class="text-sm font-bold uppercase tracking-widest casino-neon-gold">{spinning ? 'Round and round…' : 'Feeling lucky?'}</p>
 			{/if}
 		</div>
 		<div class="flex justify-center">
-			<button type="button" onclick={spin} disabled={busy || spinning || issue !== null} class={PRIMARY_BUTTON}>
+			<button type="button" onclick={spin} disabled={busy || spinning || issue !== null} class="casino-btn casino-btn-pulse text-lg">
 				{spinning ? 'Spinning…' : `Spin · ${formatMoney(bet)}`}
 			</button>
 		</div>
+		<div class="casino-bulbs rounded-full"></div>
 	</div>
 
-	<div class="{CARD} p-4">
-		<h3 class={HEADING}>Pays (times the bet)</h3>
-		<div class="grid grid-cols-2 @lg:grid-cols-4 gap-x-6 gap-y-1 text-sm tabular-nums text-[var(--text-secondary)]">
+	<div class="casino-panel p-4">
+		<h3 class="text-xs font-black uppercase tracking-[0.2em] casino-neon-pink mb-3">Paytable · times the bet</h3>
+		<div class="grid grid-cols-2 @lg:grid-cols-4 gap-x-6 gap-y-1.5 text-sm font-bold tabular-nums">
 			{#each REEL.slice().reverse() as r (r.symbol)}
-				<span>{r.glyph} {r.glyph} {r.glyph} · {SLOT_TRIPLES[r.symbol]}×</span>
+				<span><span class="tracking-widest">{r.glyph}{r.glyph}{r.glyph}</span> <span class="casino-neon-gold">{SLOT_TRIPLES[r.symbol]}×</span></span>
 			{/each}
-			<span>Two ★ · {SLOT_TWO_STARS}×</span>
-			<span>One ★ · {SLOT_ONE_STAR}×</span>
+			<span>Two ★ <span class="casino-neon-gold">{SLOT_TWO_STARS}×</span></span>
+			<span>One ★ <span class="casino-neon-gold">{SLOT_ONE_STAR}×</span></span>
 		</div>
 	</div>
 </div>

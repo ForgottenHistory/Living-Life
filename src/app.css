@@ -59,6 +59,35 @@
 	/* A like on Lens: the one heart that's red, as on every social app */
 	--like: #f43f5e;
 
+	/* The casino app: the one place that's loud on purpose (the user asked for
+	   "flashy colors, tons of bullshit everywhere"). Only .casino-* use these. */
+	--casino-bg-from: #2a0838;
+	--casino-bg-to: #4a0b22;
+	--casino-panel: rgba(24, 4, 34, 0.88);
+	--casino-gold: #fbbf24;
+	--casino-gold-light: #fde68a;
+	--casino-gold-deep: #b45309;
+	--casino-ink: #1c0a00;
+	--casino-text: #fff7ed;
+	--casino-text-dim: #e9d5ff;
+	--casino-red: #e11d48;
+	--casino-red-deep: #7f1d1d;
+	--casino-pink: #f472b6;
+	--casino-cyan: #22d3ee;
+	--casino-green: #4ade80;
+	--casino-purple: #a855f7;
+	--casino-felt: #047857;
+	--casino-felt-deep: #022c22;
+	--casino-pocket-black: #111827;
+	--casino-cream: #fffbeb;
+	--casino-chip-white: #f8fafc;
+	--casino-chip-red: #dc2626;
+	--casino-chip-blue: #2563eb;
+	--casino-chip-green: #16a34a;
+	--casino-chip-black: #18181b;
+	--casino-chip-purple: #9333ea;
+	--casino-chip-orange: #ea580c;
+
 	/* Sidebar */
 	--sidebar-bg: #000000;
 	--sidebar-hover: #141414;
@@ -152,4 +181,229 @@ body {
 	.animate-heart-pop {
 		animation: none;
 	}
+}
+
+/* ── The casino app (CasinoApp.svelte and apps/casino/) ── */
+
+.casino {
+	color: var(--casino-text);
+	background:
+		radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--casino-pink) 35%, transparent), transparent 45%),
+		radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--casino-cyan) 25%, transparent), transparent 40%),
+		radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--casino-gold) 22%, transparent), transparent 55%),
+		repeating-linear-gradient(45deg, transparent 0 22px, color-mix(in srgb, var(--casino-gold) 6%, transparent) 22px 24px),
+		linear-gradient(160deg, var(--casino-bg-from), var(--casino-bg-to));
+}
+
+/* The lit sign: gold letters that glow and flicker now and then */
+.casino-marquee {
+	font-weight: 900;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	background: linear-gradient(180deg, var(--casino-gold-light), var(--casino-gold) 55%, var(--casino-gold-deep));
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	filter: drop-shadow(0 0 6px color-mix(in srgb, var(--casino-gold) 80%, transparent))
+		drop-shadow(0 0 18px color-mix(in srgb, var(--casino-pink) 60%, transparent));
+	animation: casino-flicker 5s infinite;
+}
+
+@keyframes casino-flicker {
+	0%, 92%, 96%, 100% { opacity: 1; }
+	94% { opacity: 0.55; }
+	95% { opacity: 0.9; }
+	97% { opacity: 0.6; }
+}
+
+/* A row of bulbs chasing round the sign */
+.casino-bulbs {
+	height: 10px;
+	background-image:
+		radial-gradient(circle, var(--casino-gold-light) 0 3px, transparent 4px),
+		radial-gradient(circle, var(--casino-pink) 0 3px, transparent 4px);
+	background-size: 20px 10px;
+	background-position: 0 0, 10px 0;
+	background-repeat: repeat-x;
+	filter: drop-shadow(0 0 4px var(--casino-gold));
+	animation: casino-chase 0.5s steps(1) infinite;
+}
+
+@keyframes casino-chase {
+	0% { background-position: 0 0, 10px 0; }
+	50% { background-position: 10px 0, 0 0; }
+}
+
+/* A panel with a gold rim and a warm glow inside */
+.casino-panel {
+	background: var(--casino-panel);
+	border: 2px solid var(--casino-gold);
+	border-radius: 1rem;
+	box-shadow:
+		0 0 0 1px var(--casino-gold-deep),
+		0 0 18px color-mix(in srgb, var(--casino-gold) 35%, transparent),
+		inset 0 0 24px color-mix(in srgb, var(--casino-purple) 30%, transparent);
+}
+
+.casino-neon-pink { color: var(--casino-pink); text-shadow: 0 0 6px var(--casino-pink), 0 0 16px var(--casino-pink); }
+.casino-neon-cyan { color: var(--casino-cyan); text-shadow: 0 0 6px var(--casino-cyan), 0 0 16px var(--casino-cyan); }
+.casino-neon-green { color: var(--casino-green); text-shadow: 0 0 6px var(--casino-green), 0 0 16px var(--casino-green); }
+.casino-neon-red { color: var(--casino-red); text-shadow: 0 0 6px var(--casino-red), 0 0 14px var(--casino-red); }
+.casino-neon-gold { color: var(--casino-gold); text-shadow: 0 0 6px var(--casino-gold), 0 0 16px var(--casino-gold-deep); }
+
+/* The big gold button */
+.casino-btn {
+	padding: 0.7rem 1.6rem;
+	border-radius: 999px;
+	font-weight: 900;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--casino-ink);
+	background: linear-gradient(180deg, var(--casino-gold-light), var(--casino-gold) 50%, var(--casino-gold-deep));
+	border: 2px solid var(--casino-gold-light);
+	box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 22px color-mix(in srgb, var(--casino-gold) 70%, transparent);
+	transition: transform 0.1s, box-shadow 0.1s, filter 0.2s;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.casino-btn:hover:not(:disabled) { filter: brightness(1.12); }
+.casino-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--casino-gold-deep), 0 0 12px var(--casino-gold); }
+.casino-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.casino-btn.casino-btn-pulse:not(:disabled) { animation: casino-pulse 1.4s ease-in-out infinite; }
+
+/* A second choice: neon outline */
+.casino-btn-alt {
+	padding: 0.7rem 1.4rem;
+	border-radius: 999px;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--casino-cyan);
+	border: 2px solid var(--casino-cyan);
+	background: color-mix(in srgb, var(--casino-cyan) 10%, transparent);
+	box-shadow: 0 0 12px color-mix(in srgb, var(--casino-cyan) 50%, transparent), inset 0 0 10px color-mix(in srgb, var(--casino-cyan) 30%, transparent);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.casino-btn-alt:hover:not(:disabled) { background: color-mix(in srgb, var(--casino-cyan) 22%, transparent); }
+.casino-btn-alt:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@keyframes casino-pulse {
+	0%, 100% { box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 16px color-mix(in srgb, var(--casino-gold) 50%, transparent); }
+	50% { box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 34px var(--casino-gold), 0 0 60px color-mix(in srgb, var(--casino-pink) 50%, transparent); }
+}
+
+/* A poker chip; its colour comes in as --chip */
+.casino-chip {
+	--chip: var(--casino-chip-red);
+	width: 2.9rem;
+	height: 2.9rem;
+	border-radius: 999px;
+	font-weight: 900;
+	font-size: 0.8rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--casino-chip-white);
+	text-shadow: 0 1px 2px var(--casino-chip-black);
+	background:
+		radial-gradient(circle, var(--chip) 0 48%, var(--casino-chip-white) 49% 53%, var(--chip) 54% 100%);
+	border: 4px dashed var(--casino-chip-white);
+	box-shadow: 0 0 0 2px var(--chip), 0 3px 6px rgba(0, 0, 0, 0.5);
+	transition: transform 0.15s, box-shadow 0.15s;
+}
+.casino-chip:hover:not(:disabled) { transform: translateY(-3px) rotate(-8deg); }
+.casino-chip[aria-pressed='true'] {
+	transform: translateY(-4px) scale(1.08);
+	box-shadow: 0 0 0 2px var(--chip), 0 0 0 4px var(--casino-gold), 0 0 18px var(--casino-gold);
+}
+.casino-chip:disabled { opacity: 0.5; }
+
+/* Green baize with a gold rim */
+.casino-felt {
+	background:
+		radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--casino-felt) 100%, white 8%), var(--casino-felt) 45%, var(--casino-felt-deep));
+	border: 3px solid var(--casino-gold);
+	border-radius: 1.25rem;
+	box-shadow: 0 0 0 4px var(--casino-red-deep), 0 0 0 6px var(--casino-gold-deep), 0 0 24px color-mix(in srgb, var(--casino-gold) 30%, transparent),
+		inset 0 0 40px rgba(0, 0, 0, 0.55);
+}
+
+/* The slot machine: a red cabinet in a gold frame, cream reels behind glass */
+.casino-cabinet {
+	background: linear-gradient(180deg, var(--casino-red), var(--casino-red-deep));
+	border: 4px solid var(--casino-gold);
+	border-radius: 1.5rem;
+	box-shadow: 0 0 0 3px var(--casino-gold-deep), 0 0 30px color-mix(in srgb, var(--casino-red) 60%, transparent),
+		inset 0 2px 0 color-mix(in srgb, white 30%, transparent);
+}
+.casino-reel {
+	background: linear-gradient(180deg, var(--casino-gold-light), var(--casino-cream) 25%, var(--casino-cream) 75%, var(--casino-gold-light));
+	border: 3px solid var(--casino-gold-deep);
+	border-radius: 0.75rem;
+	box-shadow: inset 0 8px 10px rgba(0, 0, 0, 0.35), inset 0 -8px 10px rgba(0, 0, 0, 0.35);
+}
+.casino-reel-blur { filter: blur(1.5px); }
+
+/* The roulette wheel: red and black pockets, one green, spinning while it's in the air */
+.casino-wheel {
+	border-radius: 999px;
+	background:
+		radial-gradient(circle, var(--casino-gold-deep) 0 22%, var(--casino-gold) 23% 25%, transparent 26%),
+		repeating-conic-gradient(var(--casino-red) 0deg 9.73deg, var(--casino-pocket-black) 9.73deg 19.46deg);
+	border: 6px solid var(--casino-gold);
+	box-shadow: 0 0 0 4px var(--casino-gold-deep), 0 0 28px color-mix(in srgb, var(--casino-gold) 50%, transparent), inset 0 0 18px rgba(0, 0, 0, 0.6);
+}
+.casino-wheel-spin { animation: casino-spin 0.6s linear infinite; }
+@keyframes casino-spin { to { transform: rotate(360deg); } }
+
+.casino-pocket-red { background: var(--casino-red); color: var(--casino-text); }
+.casino-pocket-black { background: var(--casino-pocket-black); color: var(--casino-text); }
+.casino-pocket-green { background: var(--casino-felt); color: var(--casino-text); }
+
+/* A win: the banner bounces in and flashes */
+.casino-win {
+	font-weight: 900;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	animation: casino-win-in 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both, casino-win-flash 0.4s steps(1) 0.5s 6;
+}
+@keyframes casino-win-in { from { transform: scale(0.2) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes casino-win-flash {
+	0% { color: var(--casino-gold); text-shadow: 0 0 10px var(--casino-gold), 0 0 24px var(--casino-pink); }
+	50% { color: var(--casino-pink); text-shadow: 0 0 10px var(--casino-pink), 0 0 24px var(--casino-gold); }
+}
+
+/* Coins raining down after a win (CoinShower.svelte) */
+.casino-coin {
+	position: absolute;
+	top: -2rem;
+	width: 1.4rem;
+	height: 1.4rem;
+	border-radius: 999px;
+	background: radial-gradient(circle at 35% 35%, var(--casino-gold-light), var(--casino-gold) 45%, var(--casino-gold-deep));
+	border: 2px solid var(--casino-gold-deep);
+	box-shadow: 0 0 8px var(--casino-gold);
+	animation: casino-coin-fall 1.6s ease-in forwards;
+}
+@keyframes casino-coin-fall {
+	0% { transform: translateY(0) rotateY(0deg); opacity: 1; }
+	100% { transform: translateY(var(--fall, 30rem)) rotateY(720deg); opacity: 0; }
+}
+
+/* The ticker under the sign */
+.casino-ticker { overflow: hidden; white-space: nowrap; }
+.casino-ticker > span { display: inline-block; padding-left: 100%; animation: casino-ticker 18s linear infinite; }
+@keyframes casino-ticker { to { transform: translateX(-100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+	.casino-marquee,
+	.casino-bulbs,
+	.casino-btn.casino-btn-pulse,
+	.casino-wheel-spin,
+	.casino-win,
+	.casino-coin,
+	.casino-ticker > span {
+		animation: none;
+	}
+	.casino-coin { display: none; }
+	.casino-ticker > span { padding-left: 0; }
 }

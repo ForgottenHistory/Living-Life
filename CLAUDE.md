@@ -133,6 +133,16 @@ time-passing screen) and **need levels** (`--need-<tone>`, fine → critical,
 bubbles are the main thing to look at there, and the user chose colour over
 white (too bright) and grey (blended in). Theirs stay dark grey.
 
+**The casino app is the one loud exception** (the user asked for "flashy
+colors, tons of bullshit everywhere"): purple/wine background, gold rims,
+neon text, chasing marquee bulbs, poker chips, green felt, a red slot
+cabinet, a flashing WINNER banner and a coin shower on wins. It still goes
+through custom properties (`--casino-*`) and classes (`.casino-*`) in
+`app.css`, used only under `.casino`; animations stop with reduced motion.
+Those classes are unlayered CSS, so they beat Tailwind utilities on the same
+property: don't set a colour in a `.casino-*` class that a component
+overrides with a utility.
+
 `src/routes/hero/` is the template's standalone GitHub banner and doesn't use
 `app.css` — ignore it for theming.
 
@@ -758,6 +768,9 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
     `settle`; each result carries its `round` so the app adds it at once.
     Rounds before the table existed aren't in it (the all-time figure is
     `games.casinoNet`, which they are in).
+  - **Look:** see Theme (the casino exception). `WinBanner` (Winner! /
+    Big win!! at 4× the stake / Jackpot!!! at 20×) and `CoinShower` show each
+    round's result; `BetPicker` is poker chips coloured by value.
   - Built to drop into another host (the home computer): it only needs
     `data` and `embedded`, and lays out by container queries.
 
