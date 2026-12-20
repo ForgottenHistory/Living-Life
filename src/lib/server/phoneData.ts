@@ -73,8 +73,7 @@ export async function phoneView(game: Game, user: Viewer) {
 		// Heat, reputation, your rival and the heist
 		underworld: await underworldService.view(game, user.id),
 		phoneApps: {
-			matches: (await datingService.matches(game.id)).length,
-			postsToday: await socialService.postsToday(game.id, game.day)
+			matches: (await datingService.matches(game.id)).length
 		},
 		// Your life goal's milestones
 		goals: await goalsService.view(game)

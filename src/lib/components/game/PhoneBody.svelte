@@ -235,7 +235,7 @@
 		{ id: 'goals', label: 'Goals', icon: [...ICONS.goals] },
 		{ id: 'memories', label: 'Memories', icon: [...ICONS.memories] },
 		{ id: 'spark', label: 'Spark', icon: [...ICONS.spark] },
-		{ id: 'lens', label: 'Lens', icon: [...ICONS.lens], badge: data.phoneApps.postsToday },
+		{ id: 'lens', label: 'Lens', icon: [...ICONS.lens] },
 		{ id: 'casino', label: 'Casino', icon: [...ICONS.casino] }
 	]);
 	let dock = $derived<App[]>([

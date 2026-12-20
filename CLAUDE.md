@@ -1167,8 +1167,9 @@ pure helpers are in `apps.ts`.
   `PUBLIC_POST_DAYS`): yours, your contacts' and people you follow
   (`FeedPost.inFeed`) as usual, everyone else's marked **Suggested** with a
   Follow button in the header. (Home used to filter to `inFeed`, so a new
-  life with no contacts never saw a character post.) The phone badge counts
-  every character post today.
+  life with no contacts never saw a character post.) **No phone badge for
+  Lens** (the user found it annoying); its Activity tab still counts what's
+  new inside the app.
 - **Characters among themselves**: two characters follow each other at
   `NPC_MUTUAL_CHANCE` (`areMutuals`, seeded per life and pair, never
   stored). When one posts (`mutualsReact`), each mutual likes it at

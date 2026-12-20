@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
 import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
-import { and, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import { gameService } from './gameService';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
@@ -373,15 +373,6 @@ class SocialService {
 			trends: trendingTags(game.id, game.day, game.cityName),
 			notices
 		};
-	}
-
-	/** Characters' posts so far today (Home shows everyone's), for the phone's badge. */
-	async postsToday(gameId: number, day: number): Promise<number> {
-		const rows = await db
-			.select({ id: socialPosts.id })
-			.from(socialPosts)
-			.where(and(eq(socialPosts.gameId, gameId), eq(socialPosts.day, day), isNotNull(socialPosts.characterId)));
-		return rows.length;
 	}
 
 	/**
