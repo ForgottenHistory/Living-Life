@@ -1160,7 +1160,7 @@ pure helpers are in `apps.ts`.
   starts the clock), from a random public place open then. A **templated
   line** (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by
   the Content LLM (`content_social_post.txt`, told whether it's a photo and
-  which tag to use), so the feed works offline. `PHOTO_POST_CHANCE` of posts
+  which tag to use), so the feed works offline. `PHOTO_POST_CHANCE` (0.2) of posts
   have a **photo: the place's art at that hour** (`postPhoto`, stored as
   `social_posts.photo`, so no image generation); `TAG_IN_POST_CHANCE` pick up
   a trending tag. **Home shows everyone's recent posts** (the last

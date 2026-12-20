@@ -13,8 +13,8 @@ import { getLocation, sceneImage } from './city';
 
 // ── Photos ──
 
-/** Chance a contact's post comes with a photo of where they are. */
-export const PHOTO_POST_CHANCE = 0.65;
+/** Chance a character's post comes with a photo of where they are; most are text. */
+export const PHOTO_POST_CHANCE = 0.2;
 /** Reach (followers before luck) a photo adds to a post of yours. */
 export const PHOTO_REACH = 4;
 
