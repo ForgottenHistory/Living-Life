@@ -375,14 +375,13 @@ class SocialService {
 		};
 	}
 
-	/** Your contacts' posts so far today, for the phone's badge. */
+	/** Characters' posts so far today (Home shows everyone's), for the phone's badge. */
 	async postsToday(gameId: number, day: number): Promise<number> {
-		const people = await this.feedPeople(gameId);
 		const rows = await db
-			.select({ characterId: socialPosts.characterId })
+			.select({ id: socialPosts.id })
 			.from(socialPosts)
 			.where(and(eq(socialPosts.gameId, gameId), eq(socialPosts.day, day), isNotNull(socialPosts.characterId)));
-		return rows.filter((r) => people.has(r.characterId as number)).length;
+		return rows.length;
 	}
 
 	/**

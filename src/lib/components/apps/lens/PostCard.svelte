@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Avatar from './Avatar.svelte';
+	import FollowButton from './FollowButton.svelte';
 	import { CAPTION_MAX } from '$lib/game/apps';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { phaseAt, timeLabel } from '$lib/game/clock';
@@ -10,7 +11,7 @@
 	 * big like a tweet, the caption with its hashtags as links, likes and who
 	 * you know liked it, comments (the last two until you open them all) and a
 	 * box to add yours. Your own posts show the followers they brought and can
-	 * be deleted.
+	 * be deleted. Someone you don't follow yet is marked Suggested, with Follow.
 	 */
 	let { post, data, open = false }: { post: LensPost; data: LensData; open?: boolean } = $props();
 
@@ -84,9 +85,12 @@
 				<span class="text-[var(--text-muted)]">{handle}</span>
 			</p>
 			<p class="text-xs text-[var(--text-muted)] truncate" title={whenLabel(post.day, post.hour, post.minute, game.day)}>
-				<span class={PHASE_TEXT[phaseAt(post.hour).id]}>{agoLabel(post.day, post.hour, post.minute, game)}</span> · {post.place}
+				{#if !post.inFeed}<span class="text-[var(--text-secondary)]">Suggested</span>&nbsp;·&#32;{/if}<span class={PHASE_TEXT[phaseAt(post.hour).id]}>{agoLabel(post.day, post.hour, post.minute, game)}</span> · {post.place}
 			</p>
 		</div>
+		{#if !post.inFeed && account}
+			<FollowButton {account} />
+		{/if}
 		{#if mine}
 			{#if confirmDelete}
 				<div class="flex items-center gap-2 text-xs">

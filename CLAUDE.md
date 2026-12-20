@@ -1155,16 +1155,19 @@ pure helpers are in `apps.ts`.
   `socialService.view()` builds all of it in one go (`lensData`).
 - **Who posts**: the `social` catch-up posts for **every character in the
   library** in each hour passed since `games.feedCheckedTo` (inside
-  `POSTING_HOURS`, each at `POSTS_PER_CONTACT_PER_DAY`; the first run only
+  `POSTING_HOURS`, each at `POSTS_PER_CONTACT_PER_DAY` (2); the first run only
   starts the clock), from a random public place open then. A **templated
   line** (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by
   the Content LLM (`content_social_post.txt`, told whether it's a photo and
   which tag to use), so the feed works offline. `PHOTO_POST_CHANCE` of posts
   have a **photo: the place's art at that hour** (`postPhoto`, stored as
   `social_posts.photo`, so no image generation); `TAG_IN_POST_CHANCE` pick up
-  a trending tag. **Home shows only yours, your contacts' and people you
-  follow** (`FeedPost.inFeed`); everyone else's last `PUBLIC_POST_DAYS` are
-  sent too, for their profiles, Explore's photos and tag pages.
+  a trending tag. **Home shows everyone's recent posts** (the last
+  `PUBLIC_POST_DAYS`): yours, your contacts' and people you follow
+  (`FeedPost.inFeed`) as usual, everyone else's marked **Suggested** with a
+  Follow button in the header. (Home used to filter to `inFeed`, so a new
+  life with no contacts never saw a character post.) The phone badge counts
+  every character post today.
 - **Characters among themselves**: two characters follow each other at
   `NPC_MUTUAL_CHANCE` (`areMutuals`, seeded per life and pair, never
   stored). When one posts (`mutualsReact`), each mutual likes it at

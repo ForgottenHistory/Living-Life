@@ -85,7 +85,7 @@
 
 	let now = $derived(stamp(game.day, game.hour, game.minute));
 	let storyGroups = $derived.by<StoryGroup[]>(() => {
-		const recent = data.posts.filter((p) => p.inFeed && now - stamp(p.day, p.hour, p.minute) <= STORY_HOURS * 60);
+		const recent = data.posts.filter((p) => now - stamp(p.day, p.hour, p.minute) <= STORY_HOURS * 60);
 		const byPerson = new Map<number | null, StoryGroup>();
 		for (const p of [...recent].reverse()) {
 			let group = byPerson.get(p.characterId);
@@ -214,7 +214,8 @@
 		account: (id) => accountsById.get(id)
 	});
 
-	let homeFeed = $derived(data.posts.filter((p) => p.inFeed));
+	// Home is everyone's recent posts; people you don't follow yet show as Suggested
+	let homeFeed = $derived(data.posts);
 	let viewPost = $derived(view?.kind === 'post' ? data.posts.find((p) => p.id === view.id) : undefined);
 	let tagPosts = $derived(view?.kind === 'tag' ? data.posts.filter((p) => tagsIn(p.content).includes(view.tag.toLowerCase())) : []);
 	let viewTitle = $derived(
@@ -337,7 +338,7 @@
 				<div class="mt-5">
 					{#if homeFeed.length === 0}
 						<p class="text-sm text-[var(--text-muted)]">
-							Nothing yet. The people in your phone post as the day goes on; follow people on Explore, or post something yourself.
+							Nothing yet. People post as the day goes on (from 08:00), or post something yourself.
 						</p>
 					{:else}
 						{@render feed(homeFeed)}
