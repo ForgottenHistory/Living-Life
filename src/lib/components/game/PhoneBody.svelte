@@ -7,6 +7,7 @@
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
+	import CasinoApp from '$lib/components/apps/CasinoApp.svelte';
 	import TextThread from '$lib/components/apps/TextThread.svelte';
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
@@ -63,7 +64,7 @@
 	let wallpaper = $derived(sceneImage(getLocation(game.locationId), game.hour));
 
 	// The bigger apps fetch their own data when opened (what their pages load)
-	const BIG_APPS = ['markets', 'spark', 'lens'] as const;
+	const BIG_APPS = ['markets', 'spark', 'lens', 'casino'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let appData = $state<Partial<Record<BigApp, any>>>({});
@@ -195,6 +196,7 @@
 		goals: ['M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9'],
 		memories: ['M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
 		spark: ['M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
+		casino: ['M7 3h10a4 4 0 014 4v10a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4z', 'M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01'],
 		lens: ['M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z', 'M15 13a3 3 0 11-6 0 3 3 0 016 0z']
 	} as const;
 
@@ -214,7 +216,8 @@
 		{ id: 'goals', label: 'Goals', icon: [...ICONS.goals] },
 		{ id: 'memories', label: 'Memories', icon: [...ICONS.memories] },
 		{ id: 'spark', label: 'Spark', icon: [...ICONS.spark] },
-		{ id: 'lens', label: 'Lens', icon: [...ICONS.lens], badge: data.phoneApps.postsToday }
+		{ id: 'lens', label: 'Lens', icon: [...ICONS.lens], badge: data.phoneApps.postsToday },
+		{ id: 'casino', label: 'Casino', icon: [...ICONS.casino] }
 	]);
 	let dock = $derived<App[]>([
 		{ id: 'messages', label: 'Messages', icon: [...ICONS.messages], badge: unread },
@@ -587,6 +590,8 @@
 									<MarketsApp data={appData.markets} embedded />
 								{:else if app === 'spark'}
 									<SparkApp data={appData.spark} embedded />
+								{:else if app === 'casino'}
+									<CasinoApp data={appData.casino} embedded />
 								{:else}
 									<LensApp data={appData.lens} embedded />
 								{/if}

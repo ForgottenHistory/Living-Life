@@ -18,6 +18,7 @@ import { financeService } from './services/financeService';
 import { personaService } from './services/personaService';
 import { textService } from './services/textService';
 import { peopleService } from './services/peopleService';
+import { casinoService, blackjackView, atTables } from './services/casinoService';
 import { loadCharacterStates } from './characterStates';
 import './services/catchUps';
 
@@ -100,6 +101,20 @@ export async function marketsData(game: Game) {
 			total: Math.round((cash + savings + investments - debt) * 100) / 100
 		})),
 		statement: await financeService.statement(game.id)
+	};
+}
+
+/**
+ * The casino app: the hand on the table, where you're playing (the Gilded
+ * Ace's tables or online), your latest rounds and the life's totals.
+ */
+export async function casinoData(game: Game) {
+	return {
+		game,
+		atTables: atTables(game),
+		hand: blackjackView(await casinoService.currentHand(game.id)),
+		history: await casinoService.history(game.id),
+		stats: await casinoService.stats(game.id)
 	};
 }
 

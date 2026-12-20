@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { db } from '../db';
-import { games, blackjackHands } from '../db/schema';
-import { eq } from 'drizzle-orm';
-import type { BlackjackHand, Game } from '../db/schema';
+import { games, blackjackHands, casinoRounds } from '../db/schema';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import type { BlackjackHand, CasinoRound, Game } from '../db/schema';
 import { gameService, GameActionError, type ActionResult } from './gameService';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
@@ -10,13 +10,16 @@ import { textService } from './textService';
 import { lifeService } from './lifeService';
 import { spendTime } from '$lib/game/needs';
 import { formatMoney } from '$lib/game/money';
-import { getLocation, isOpenAt, hoursLabel } from '$lib/game/city';
+import { getLocation, isOpenAt } from '$lib/game/city';
 import {
 	BLACKJACK_DECKS,
 	BLACKJACK_HAND_MINUTES,
 	CASINO_FEED_THRESHOLD,
 	CASINO_LOCATION_ID,
 	DEALER_STANDS_ON,
+	HISTORY_PAGE,
+	ONLINE_CASINO_NAME,
+	OUTCOME_LABEL,
 	RANKS,
 	REEL_STOPS,
 	ROULETTE_NUMBERS,
@@ -31,6 +34,7 @@ import {
 	isBlackjack,
 	parseRouletteBet,
 	rouletteBetLabel,
+	rouletteColour,
 	roulettePayout,
 	rouletteWins,
 	slotMultiplier,
@@ -78,24 +82,125 @@ function shuffledShoe(): Card[] {
 	return shoe;
 }
 
+/** At the Gilded Ace while it's open: at the tables. Anywhere else you're playing online. */
+export function atTables(game: Pick<Game, 'locationId' | 'hour'>): boolean {
+	return game.locationId === CASINO_LOCATION_ID && isOpenAt(getLocation(CASINO_LOCATION_ID), game.hour);
+}
+
+/** Totals for one game (or all of them) over the life's rounds. */
+export interface CasinoTally {
+	rounds: number;
+	staked: number;
+	net: number;
+	/** The biggest single win (net), 0 if none. */
+	best: number;
+}
+
 /**
- * The casino: slots, roulette and blackjack, played only at the casino while
- * it's open. All randomness is here, on the server. Each round costs a few
- * minutes through spendTime (you can pass out at the table); the encounter is
- * rolled once per hour at the tables, not per spin.
+ * The casino: slots, roulette and blackjack, at the Gilded Ace's tables or
+ * from anywhere in its phone app (online). All randomness is here, on the
+ * server. Each round costs a few minutes through spendTime (you can pass out
+ * at the table, or over your phone); the encounter is rolled once per hour of
+ * play, not per spin.
  */
 class CasinoService {
-	/** The game, if you can play: at the casino, open, not with someone. */
+	/** The game, if you can play: not while you're with someone. */
 	private async atTable(gameId: number, userId: number): Promise<Game | null> {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
-		const casino = getLocation(CASINO_LOCATION_ID);
-		if (game.locationId !== CASINO_LOCATION_ID) throw new GameActionError(`You need to be at ${casino.name}`, 400);
-		if (!isOpenAt(casino, game.hour)) throw new GameActionError(`${casino.name} is closed (open ${hoursLabel(casino)})`, 409);
 		if (game.encounterConversationId !== null) {
 			throw new GameActionError("You're with someone: finish talking first", 409);
 		}
 		return game;
+	}
+
+	/** "at The Gilded Ace" / "on Gilded Ace Online", for the feed. */
+	private where(game: Game): string {
+		return atTables(game) ? `at ${getLocation(CASINO_LOCATION_ID).name}` : `on ${ONLINE_CASINO_NAME}`;
+	}
+
+	/** Keep a finished round for the app's history, stamped at the game's time now. */
+	private async record(game: Game, online: boolean, kind: CasinoGame, stake: number, returned: number, detail: string): Promise<CasinoRound> {
+		const [round] = await db
+			.insert(casinoRounds)
+			.values({
+				gameId: game.id,
+				kind,
+				stake,
+				returned: cents(returned),
+				detail,
+				online,
+				day: game.day,
+				hour: game.hour,
+				minute: game.minute
+			})
+			.returning();
+		return round;
+	}
+
+	/** The latest rounds, newest first; `before` (a round id) for the page after. */
+	async history(gameId: number, before?: number): Promise<{ rounds: CasinoRound[]; more: boolean }> {
+		const rows = await db
+			.select()
+			.from(casinoRounds)
+			.where(before ? and(eq(casinoRounds.gameId, gameId), lt(casinoRounds.id, before)) : eq(casinoRounds.gameId, gameId))
+			.orderBy(desc(casinoRounds.id))
+			.limit(HISTORY_PAGE + 1);
+		return {
+			rounds: rows.slice(0, HISTORY_PAGE),
+			more: rows.length > HISTORY_PAGE
+		};
+	}
+
+	/** The page of history before round `before`, for the app's "Show more" (null: no such game). */
+	async olderRounds(gameId: number, userId: number, before: unknown) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		if (typeof before !== 'number' || !Number.isInteger(before)) throw new GameActionError('Which rounds?', 400);
+		return this.history(gameId, before);
+	}
+
+	/** Rounds, money staked, net and best win, per game and overall. */
+	async stats(gameId: number): Promise<Record<CasinoGame | 'all', CasinoTally>> {
+		const rows = await db
+			.select({
+				kind: casinoRounds.kind,
+				rounds: sql<number>`count(*)`,
+				staked: sql<number>`coalesce(sum(${casinoRounds.stake}), 0)`,
+				net: sql<number>`coalesce(sum(${casinoRounds.returned} - ${casinoRounds.stake}), 0)`,
+				best: sql<number>`coalesce(max(${casinoRounds.returned} - ${casinoRounds.stake}), 0)`
+			})
+			.from(casinoRounds)
+			.where(eq(casinoRounds.gameId, gameId))
+			.groupBy(casinoRounds.kind);
+		const empty = (): CasinoTally => ({
+			rounds: 0,
+			staked: 0,
+			net: 0,
+			best: 0
+		});
+		const out: Record<CasinoGame | 'all', CasinoTally> = {
+			slots: empty(),
+			roulette: empty(),
+			blackjack: empty(),
+			all: empty()
+		};
+		for (const row of rows) {
+			const tally = {
+				rounds: row.rounds,
+				staked: cents(row.staked),
+				net: cents(row.net),
+				best: cents(Math.max(0, row.best))
+			};
+			out[row.kind] = tally;
+			out.all = {
+				rounds: out.all.rounds + tally.rounds,
+				staked: cents(out.all.staked + tally.staked),
+				net: cents(out.all.net + tally.net),
+				best: Math.max(out.all.best, tally.best)
+			};
+		}
+		return out;
 	}
 
 	/**
@@ -111,7 +216,7 @@ class CasinoService {
 			spent.passedOut !== null
 				? NO_ENCOUNTER
 				: newHour
-					? await encounterService.roll(userId, game.id, game.locationId, 'gambled', spent.set)
+					? await encounterService.roll(userId, game.id, game.locationId, atTables(game) ? 'gambled' : 'gambled:online', spent.set)
 					: {};
 		const [updated] = await db
 			.update(games)
@@ -127,7 +232,10 @@ class CasinoService {
 		memoryService.summariseEnded(game.id, userId);
 		textService.missedMeetups(game.id, userId);
 		if (newHour) gameService.maybeTextFirst(updated, userId, spent.passedOut);
-		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
+		return {
+			game: await lifeService.catchUp(updated, userId),
+			passedOut: spent.passedOut
+		};
 	}
 
 	private checkBet(game: Game, kind: CasinoGame, bet: unknown): number {
@@ -152,15 +260,17 @@ class CasinoService {
 		const multiplier = slotMultiplier(line);
 		const payout = stake * multiplier;
 		const net = payout - stake;
+		const online = !atTables(game);
 		const result = await this.round(game, userId, SLOT_SPIN_MINUTES, net, net);
+		const round = await this.record(result.game, online, 'slots', stake, payout, line.map(glyphOf).join(' '));
 		const top = line[0] === line[1] && line[1] === line[2] && SLOT_TRIPLES[line[0]] >= SLOT_TRIPLES.star;
 		await this.maybeLog(
 			result.game,
 			net,
-			`Hit ${line.map(glyphOf).join(' ')} on the slots at ${getLocation(CASINO_LOCATION_ID).name}: ${formatMoney(payout)} on a ${formatMoney(stake)} spin.`,
+			`Hit ${line.map(glyphOf).join(' ')} on the slots ${this.where(game)}: ${formatMoney(payout)} on a ${formatMoney(stake)} spin.`,
 			top
 		);
-		return { ...result, line, multiplier, payout, net };
+		return { ...result, line, multiplier, payout, net, round };
 	}
 
 	/** One spin of the wheel, one bet on it. */
@@ -174,15 +284,24 @@ class CasinoService {
 		const won = rouletteWins(pick, number);
 		const payout = won ? stake * (roulettePayout(pick) + 1) : 0;
 		const net = payout - stake;
+		const online = !atTables(game);
 		const result = await this.round(game, userId, ROULETTE_SPIN_MINUTES, net, net);
+		const round = await this.record(
+			result.game,
+			online,
+			'roulette',
+			stake,
+			payout,
+			`${number} ${rouletteColour(number)} · on ${rouletteBetLabel(pick)}`
+		);
 		await this.maybeLog(
 			result.game,
 			net,
 			won
-				? `${number} came up at the roulette wheel: ${formatMoney(payout)} back on ${formatMoney(stake)} on ${rouletteBetLabel(pick)}.`
-				: `${number} came up at the roulette wheel: lost ${formatMoney(stake)} on ${rouletteBetLabel(pick)}.`
+				? `${number} came up on the roulette wheel ${this.where(game)}: ${formatMoney(payout)} back on ${formatMoney(stake)} on ${rouletteBetLabel(pick)}.`
+				: `${number} came up on the roulette wheel ${this.where(game)}: lost ${formatMoney(stake)} on ${rouletteBetLabel(pick)}.`
 		);
-		return { ...result, number, won, payout, net };
+		return { ...result, number, won, payout, net, round };
 	}
 
 	async currentHand(gameId: number): Promise<BlackjackHand | null> {
@@ -204,7 +323,16 @@ class CasinoService {
 		const shoe = shuffledShoe();
 		const player = [shoe.pop()!, shoe.pop()!];
 		const dealer = [shoe.pop()!, shoe.pop()!];
-		const hand = { gameId, stake, shoe: JSON.stringify(shoe), player: JSON.stringify(player), dealer: JSON.stringify(dealer), doubled: false, outcome: null, returned: null };
+		const hand = {
+			gameId,
+			stake,
+			shoe: JSON.stringify(shoe),
+			player: JSON.stringify(player),
+			dealer: JSON.stringify(dealer),
+			doubled: false,
+			outcome: null,
+			returned: null
+		};
 		await db.delete(blackjackHands).where(eq(blackjackHands.gameId, gameId));
 		await db.insert(blackjackHands).values(hand);
 
@@ -228,7 +356,13 @@ class CasinoService {
 		if (!game) return null;
 		const hand = await this.currentHand(gameId);
 		if (!hand || hand.outcome) throw new GameActionError('No hand in play: deal first', 409);
-		return { game, hand, player: JSON.parse(hand.player) as Card[], dealer: JSON.parse(hand.dealer) as Card[], shoe: JSON.parse(hand.shoe) as Card[] };
+		return {
+			game,
+			hand,
+			player: JSON.parse(hand.player) as Card[],
+			dealer: JSON.parse(hand.dealer) as Card[],
+			shoe: JSON.parse(hand.shoe) as Card[]
+		};
 	}
 
 	async hit(gameId: number, userId: number) {
@@ -242,7 +376,11 @@ class CasinoService {
 			.update(blackjackHands)
 			.set({ player: JSON.stringify(player), shoe: JSON.stringify(shoe) })
 			.where(eq(blackjackHands.gameId, gameId));
-		return { game, passedOut: null, hand: blackjackView(await this.currentHand(gameId)) };
+		return {
+			game,
+			passedOut: null,
+			hand: blackjackView(await this.currentHand(gameId))
+		};
 	}
 
 	async stand(gameId: number, userId: number) {
@@ -260,7 +398,11 @@ class CasinoService {
 		if (game.money < hand.stake) throw new GameActionError(`Doubling needs another ${formatMoney(hand.stake)}`, 409);
 		const [paid] = await db
 			.update(games)
-			.set({ money: cents(game.money - hand.stake), casinoNet: cents(game.casinoNet - hand.stake), updatedAt: new Date() })
+			.set({
+				money: cents(game.money - hand.stake),
+				casinoNet: cents(game.casinoNet - hand.stake),
+				updatedAt: new Date()
+			})
 			.where(eq(games.id, gameId))
 			.returning();
 		const doubled = { ...hand, stake: hand.stake * 2, doubled: true };
@@ -292,25 +434,48 @@ class CasinoService {
 		const returned = cents(blackjackReturn(outcome, hand.stake));
 		await db
 			.update(blackjackHands)
-			.set({ player: JSON.stringify(player), dealer: JSON.stringify(dealer), shoe: JSON.stringify(shoe), outcome, returned })
+			.set({
+				player: JSON.stringify(player),
+				dealer: JSON.stringify(dealer),
+				shoe: JSON.stringify(shoe),
+				outcome,
+				returned
+			})
 			.where(eq(blackjackHands.gameId, game.id));
 		let updated = game;
 		if (returned > 0) {
 			[updated] = await db
 				.update(games)
-				.set({ money: cents(game.money + returned), casinoNet: cents(game.casinoNet + returned), updatedAt: new Date() })
+				.set({
+					money: cents(game.money + returned),
+					casinoNet: cents(game.casinoNet + returned),
+					updatedAt: new Date()
+				})
 				.where(eq(games.id, game.id))
 				.returning();
 		}
 		const net = returned - hand.stake;
+		const round = await this.record(
+			updated,
+			!atTables(updated),
+			'blackjack',
+			hand.stake,
+			returned,
+			`${OUTCOME_LABEL[outcome]} · ${handValue(player).total} v ${handValue(dealer).total}${hand.doubled ? ' · doubled' : ''}`
+		);
 		await this.maybeLog(
 			updated,
 			net,
 			net > 0
-				? `Won ${formatMoney(net)} on a hand of blackjack (${formatMoney(hand.stake)} staked${outcome === 'blackjack' ? ', a natural' : ''}).`
-				: `Lost ${formatMoney(hand.stake)} on a hand of blackjack.`
+				? `Won ${formatMoney(net)} on a hand of blackjack ${this.where(updated)} (${formatMoney(hand.stake)} staked${outcome === 'blackjack' ? ', a natural' : ''}).`
+				: `Lost ${formatMoney(hand.stake)} on a hand of blackjack ${this.where(updated)}.`
 		);
-		return { game: updated, passedOut, hand: blackjackView(await this.currentHand(game.id)) };
+		return {
+			game: updated,
+			passedOut,
+			hand: blackjackView(await this.currentHand(game.id)),
+			round
+		};
 	}
 }
 
