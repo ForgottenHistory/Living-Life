@@ -10,6 +10,7 @@ import { getOutfit } from './wardrobe';
 import { eventsAt } from './events';
 import { getLocation, isOpenAt, LOCATIONS, type Location } from './city';
 import type { PhaseId } from './clock';
+import { PHOTO_REACH, TREND_REACH } from './lens';
 
 export const DATING_APP_NAME = 'Spark';
 export const SOCIAL_APP_NAME = 'Lens';
@@ -27,9 +28,28 @@ export function isAppMatch(locationId: string): boolean {
 	return locationId === APP_LOCATION_ID;
 }
 
+/**
+ * `contacts.locationId` of someone you got talking to on Lens (following each
+ * other, then a message) rather than met in person or matched with.
+ */
+export const LENS_LOCATION_ID = 'app:lens';
+
+export function isLensContact(locationId: string): boolean {
+	return locationId === LENS_LOCATION_ID;
+}
+
 /** Where you got someone's number, for lists: a place's name, or the app's. */
 export function metPlaceLabel(locationId: string): string {
-	return isAppMatch(locationId) ? DATING_APP_NAME : getLocation(locationId).name;
+	if (isAppMatch(locationId)) return DATING_APP_NAME;
+	if (isLensContact(locationId)) return SOCIAL_APP_NAME;
+	return getLocation(locationId).name;
+}
+
+/** How you came to have someone's number, for lists: "Met at Corner Café", "Matched on Spark", "Met on Lens". */
+export function metLabel(locationId: string): string {
+	if (isAppMatch(locationId)) return `Matched on ${DATING_APP_NAME}`;
+	if (isLensContact(locationId)) return `Met on ${SOCIAL_APP_NAME}`;
+	return `Met at ${getLocation(locationId).name}`;
 }
 
 /** A like's chance of matching with nothing going for you. */
@@ -143,8 +163,14 @@ export function nextInfluencerTier(followers: number): InfluencerTier | null {
 
 type PostGame = ProfileGame & { id: number; followers: number; locationId: string; day: number; hour: number };
 
+/** What a post carries besides where and when: a photo, a trending tag (`$lib/game/lens.ts`). */
+export interface PostExtras {
+	photo?: boolean;
+	trending?: boolean;
+}
+
 /** What a post of yours from here, now, is worth in reach: the pieces, before luck. */
-export function postReach(game: PostGame): { label: string; value: number }[] {
+export function postReach(game: PostGame, extras: PostExtras = {}): { label: string; value: number }[] {
 	const place = getLocation(game.locationId);
 	const pieces = [
 		{ label: 'Base', value: POST_BASE_FOLLOWERS },
@@ -157,14 +183,16 @@ export function postReach(game: PostGame): { label: string; value: number }[] {
 		},
 		{ label: 'Event', value: eventsAt(game.locationId, game.day, game.hour).length > 0 ? POST_EVENT_FOLLOWERS : 0 },
 		{ label: 'Night out', value: place.kind === 'nightlife' ? POST_NIGHTLIFE_FOLLOWERS : 0 },
+		{ label: 'Photo', value: extras.photo ? PHOTO_REACH : 0 },
+		{ label: 'Trending', value: extras.trending ? TREND_REACH : 0 },
 		{ label: 'Network', value: Math.round(game.followers * POST_NETWORK_SHARE) }
 	];
 	return pieces.filter((p) => p.value > 0);
 }
 
 /** Followers a post brings: reach × luck (0.5-1.5) × the same-day falloff. */
-export function followersFor(game: PostGame, postsToday: number, luck: number): number {
-	const reach = postReach(game).reduce((sum, p) => sum + p.value, 0);
+export function followersFor(game: PostGame, postsToday: number, luck: number, extras: PostExtras = {}): number {
+	const reach = postReach(game, extras).reduce((sum, p) => sum + p.value, 0);
 	return Math.max(0, Math.round(reach * (0.5 + luck) * Math.pow(SAME_DAY_FALLOFF, postsToday)));
 }
 

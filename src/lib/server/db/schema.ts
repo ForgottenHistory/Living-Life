@@ -437,6 +437,8 @@ export const games = sqliteTable('games', {
 	followers: integer('followers').notNull().default(0),
 	feedCheckedTo: integer('feed_checked_to').notNull().default(0),
 	influencerPaidWeek: integer('influencer_paid_week').notNull().default(0),
+	// Your Lens bio, as you wrote it ('' = none)
+	lensBio: text('lens_bio').notNull().default(''),
 
 	// Life goals ($lib/game/goals.ts, homeLife.ts): the aspiration you chose
 	// (null = none), the week the next life chapter is written from, the day
@@ -1018,7 +1020,9 @@ export const socialPosts = sqliteTable('social_posts', {
 	// You liked it
 	liked: integer('liked', { mode: 'boolean' }).notNull().default(false),
 	// Your posts: followers it brought in
-	followersGained: integer('followers_gained').notNull().default(0)
+	followersGained: integer('followers_gained').notNull().default(0),
+	// Comes with a photo: the place's art at that hour (postPhoto in lens.ts)
+	photo: integer('photo', { mode: 'boolean' }).notNull().default(false)
 });
 
 export type SocialPost = typeof socialPosts.$inferSelect;
@@ -1037,6 +1041,48 @@ export const socialComments = sqliteTable('social_comments', {
 });
 
 export type SocialComment = typeof socialComments.$inferSelect;
+
+// Lens accounts you follow that aren't in your phone (contacts follow you and
+// you them without a row), and whether they follow you back (and since when).
+export const socialFollows = sqliteTable(
+	'social_follows',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		youFollow: integer('you_follow', { mode: 'boolean' }).notNull().default(true),
+		followsYou: integer('follows_you', { mode: 'boolean' }).notNull().default(false),
+		// When they followed you back (null until they do)
+		followedDay: integer('followed_day'),
+		followedHour: integer('followed_hour'),
+		followedMinute: integer('followed_minute')
+	},
+	(t) => [uniqueIndex('social_follows_game_character').on(t.gameId, t.characterId)]
+);
+
+export type SocialFollow = typeof socialFollows.$inferSelect;
+
+// Named likes on your Lens posts: people you know (or follow) who liked one.
+export const socialLikes = sqliteTable(
+	'social_likes',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		postId: integer('post_id')
+			.notNull()
+			.references(() => socialPosts.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull()
+	},
+	(t) => [uniqueIndex('social_likes_post_character').on(t.postId, t.characterId)]
+);
 
 // Milestones reached in this life (goals.ts keys, "<aspiration>:<id>"), and
 // facts the checks need that aren't kept anywhere else ("stayed:<characterId>":

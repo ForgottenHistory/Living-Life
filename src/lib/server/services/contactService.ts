@@ -5,7 +5,7 @@ import { and, asc, count, desc, eq, gt, ne } from 'drizzle-orm';
 import { getLocation, isKnownLocation } from '$lib/game/city';
 import { meetupOf, meetupProblem, type Meetup } from '$lib/game/meetups';
 import { readPrompt } from '../prompts';
-import { APP_LOCATION_ID, isAppMatch, metPlaceLabel } from '$lib/game/apps';
+import { APP_LOCATION_ID, LENS_LOCATION_ID, isAppMatch, isLensContact, metLabel, metPlaceLabel } from '$lib/game/apps';
 import { GameActionError } from './gameActionError';
 
 /** The latest text in a thread, for the contact list. */
@@ -27,8 +27,10 @@ export interface ContactListItem {
 	conversationId: number | null;
 	/** Where you got their number, or the dating app's name (`fromApp`). */
 	place: string;
-	/** You matched on the dating app (Spark) instead of meeting. */
+	/** You matched on Spark or got talking on Lens instead of meeting. */
 	fromApp: boolean;
+	/** How you came to have their number: "Met at Corner Café", "Matched on Spark", "Met on Lens". */
+	met: string;
 	day: number;
 	hour: number;
 	minute: number;
@@ -103,7 +105,8 @@ class ContactService {
 					...row,
 					image: thumbnail || image,
 					place: metPlaceLabel(locationId),
-					fromApp: isAppMatch(locationId),
+					fromApp: isAppMatch(locationId) || isLensContact(locationId),
+					met: metLabel(locationId),
 					nearby: game.encounterCharacterId === row.characterId,
 					unread: await this.unreadCount(gameId, row.characterId),
 					meetup: meetupOf({ meetupLocationId, meetupDay, meetupHour }),
@@ -184,17 +187,18 @@ class ContactService {
 	}
 
 	/**
-	 * Matched on the dating app (datingService): in your phone without an
-	 * encounter, `locationId` APP_LOCATION_ID, stamped at the game's time.
+	 * Matched on the dating app (datingService), or got talking on Lens
+	 * (socialService, `via` LENS_LOCATION_ID): in your phone without an
+	 * encounter, stamped at the game's time.
 	 */
-	async addMatch(game: Game, characterId: number): Promise<void> {
+	async addMatch(game: Game, characterId: number, via: typeof APP_LOCATION_ID | typeof LENS_LOCATION_ID = APP_LOCATION_ID): Promise<void> {
 		await db
 			.insert(contacts)
 			.values({
 				gameId: game.id,
 				characterId,
 				conversationId: null,
-				locationId: APP_LOCATION_ID,
+				locationId: via,
 				day: game.day,
 				hour: game.hour,
 				minute: game.minute

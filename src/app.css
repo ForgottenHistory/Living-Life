@@ -56,6 +56,9 @@
 	--need-pressing: #f97316;
 	--need-critical: #ef4444;
 
+	/* A like on Lens: the one heart that's red, as on every social app */
+	--like: #f43f5e;
+
 	/* Sidebar */
 	--sidebar-bg: #000000;
 	--sidebar-hover: #141414;
@@ -111,8 +114,42 @@ body {
 	animation: slide-up 0.3s ease-out;
 }
 
+/* Lens: the heart that pops over a photo on a double click, and a story's progress bar */
+@keyframes heart-pop {
+	0% {
+		transform: scale(0.4);
+		opacity: 0;
+	}
+	30% {
+		transform: scale(1.15);
+		opacity: 1;
+	}
+	70% {
+		transform: scale(1);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1);
+		opacity: 0;
+	}
+}
+
+.animate-heart-pop {
+	animation: heart-pop 0.8s ease-out forwards;
+}
+
+@keyframes story-progress {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.animate-slide-up {
+	.animate-slide-up,
+	.animate-heart-pop {
 		animation: none;
 	}
 }

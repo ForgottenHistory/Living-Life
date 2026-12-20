@@ -992,28 +992,75 @@ pure helpers are in `apps.ts`.
   a match never met in person, "This is their first date…" when the encounter
   is the planned meetup, else "matched on Spark … first time they've met in
   person". (The stranger line doesn't fire: the text thread counts for `hasMet`.)
-- **Lens** (`/apps/social`, `socialService`, `social_posts`,
-  `social_comments`): the `social` catch-up posts for your contacts in each
-  hour passed since `games.feedCheckedTo` (inside `POSTING_HOURS`, each at
-  `POSTS_PER_CONTACT_PER_DAY`; the first run only starts the clock), from a
-  random public place open then. Each post is a **templated line**
-  (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by the
-  Content LLM (`content_social_post.txt`) when it can, so the feed works
-  offline. No photos. Newest first, stamped in game time.
-- **Like** (toggle) and **comment** on contacts' posts:
-  `POST /api/games/[gameId]/social/like` (`{ postId }`), `/social/comment`
-  (`{ postId, text }`). A comment is worth `COMMENT_RELATIONSHIP_POINTS` and the
-  poster replies under it at `COMMENT_REPLY_CHANCE` (Content LLM,
-  `content_social_reply.txt`, awaited; a `TEMPLATE_REPLIES` line without it).
-- **Your posts** (`/social/post`, `{ caption }`, up to `CAPTION_MAX`), from where
-  you are: followers = `postReach` (base, home/outfit/job rank tiers,
-  charisma + creativity, an event on here, a night out, `POST_NETWORK_SHARE`
-  of your followers) × luck 0.5-1.5 × `SAME_DAY_FALLOFF` per earlier post
-  today; likes from that and your following. `games.followers`.
+- **Lens** (`/apps/social`, `socialService`, `$lib/game/lens.ts`; tables
+  `social_posts`, `social_comments`, `social_follows`, `social_likes`): a
+  social app between a photo feed and a timeline. `LensApp.svelte` with its
+  parts in `$lib/components/apps/lens/` (`shared.ts` lends `run`,
+  `openProfile`, `openTag`, `openPost` and `account` through context), four
+  tabs: **Home** (stories, the composer, the feed), **Explore** (search,
+  trending, suggested accounts, a photo grid), **Activity** (likes and comments
+  on your posts, replies under posts you commented on, follow-backs; new ones
+  counted from `localStorage lensSeen:<gameId>`) and **Profile**. A name opens
+  that profile, a hashtag its posts, a grid tile its post (a stack with Back).
+  `socialService.view()` builds all of it in one go (`lensData`).
+- **Who posts**: the `social` catch-up posts for your **contacts and the
+  accounts you follow** in each hour passed since `games.feedCheckedTo` (inside
+  `POSTING_HOURS`, each at `POSTS_PER_CONTACT_PER_DAY`; the first run only
+  starts the clock), from a random public place open then. A **templated
+  line** (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by
+  the Content LLM (`content_social_post.txt`, told whether it's a photo and
+  which tag to use), so the feed works offline. `PHOTO_POST_CHANCE` of posts
+  have a **photo: the place's art at that hour** (`postPhoto`, stored as
+  `social_posts.photo`, so no image generation); `TAG_IN_POST_CHANCE` pick up
+  a trending tag. The feed shows only yours and people you still follow.
+- **Accounts**: every library character has one. Handle (`handleFor`) and
+  follower/following counts (`accountCounts`, seeded per life) are computed,
+  never stored; bios reuse Spark's `dating_bios`, else `trimBio`. Contacts and
+  you follow each other without a row ("Friend" etc. on the button).
+- **Following strangers** (`/social/follow` `{ characterId }`, a toggle; not
+  for contacts): `social_follows` (`youFollow`, `followsYou` + when). A new
+  follow is returned at `followBackChance` (base + influencer tier +
+  charisma); each post of yours gives the rest another roll at
+  `FOLLOW_BACK_ON_POST` of it. Explore suggests `SUGGESTED_ACCOUNTS`, a fresh
+  seeded set each day. **Message** someone who follows you back
+  (`/social/message`): they become a contact with `locationId`
+  **`LENS_LOCATION_ID`** (`'app:lens'`, `contactService.addMatch(…, via)`), a
+  notice in the new thread, a Lately line. Lists say "Met on Lens"
+  (`metLabel`, `ContactListItem.met`); the text scenario says they follow each
+  other and got talking there; their first meeting in person gets a line from
+  `matchScenario.firstDateLine` (not a date, unlike Spark).
+- **Trending** (`trendingTags`, computed, seeded per life and day): the day's
+  news effect, events on that day, the season, the weekday and two evergreen
+  tags, `TRENDING_SHOWN` of them. Clicking a tag lists the feed's posts with it.
+- **Like** (toggle; also a double click on a photo, and in stories) and
+  **comment** (`/social/like` `{ postId }`, `/social/comment`
+  `{ postId, text }`). A comment on someone's post is worth
+  `COMMENT_RELATIONSHIP_POINTS` (contacts) and they reply at
+  `COMMENT_REPLY_CHANCE` (`content_social_reply.txt`, awaited; a
+  `TEMPLATE_REPLIES` line without it). On your own post a comment is a reply.
+- **Your posts** (`/social/post` `{ caption, photo? }`, up to `CAPTION_MAX`;
+  the photo only where `postPhoto` has art; delete with `/social/delete`, the
+  followers stay): followers = `postReach` (base, home/outfit/job rank tiers,
+  charisma + creativity, an event on here, a night out, **a photo**
+  `PHOTO_REACH`, **a trending tag** `TREND_REACH`, `POST_NETWORK_SHARE` of your
+  followers) × luck 0.5-1.5 × `SAME_DAY_FALLOFF` per earlier post today; the
+  composer shows it live. Then **the people who know you react**
+  (`react`): each contact (`friendLikeChance`, up with relationship) and each
+  account following you back may like it (`social_likes`, "Liked by Mara and
+  23 others"), `FRIEND_COMMENT_CHANCE` of those comment (`TEMPLATE_COMMENTS`,
+  rewritten in the background with `content_social_comment.txt`). Not your
+  encounter: they're right there. `games.followers`; your bio is
+  `games.lensBio` (`/social/bio`, `BIO_MAX`).
+- **Stories**: anyone's posts from the last `STORY_HOURS`, as rings at the top
+  of Home (white until watched, `localStorage lensStoriesSeen:<gameId>`), played
+  full screen in `StoryViewer` (`STORY_SECONDS` each, tap left/right, hold to
+  pause, Escape). Inside the phone it fills the phone.
 - **Influencer income** (`INFLUENCER_TIERS`, 250 → 20,000 followers, $60 →
   $2,500): the `social` catch-up pays each finished week at the tier your
   followers are at then (`games.influencerPaidWeek`), with a Lately line;
   crossing into a tier when posting is logged too. A tier is a profile line.
+  Your profile shows how far the next one is.
+- `--like` in `app.css` is the one red heart.
 - **Known gaps:** the first out-of-the-blue text from a match still says "swapped
   numbers" (`text_proactive_first.txt`); comments don't make anyone text you.
 

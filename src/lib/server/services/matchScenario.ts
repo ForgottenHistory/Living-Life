@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { contacts, conversations } from '../db/schema';
 import { and, eq, lt } from 'drizzle-orm';
-import { DATING_APP_NAME, isAppMatch } from '$lib/game/apps';
+import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
 
 /**
  * Scenario lines for people you matched with on Spark (datingService): kept
@@ -26,13 +26,17 @@ export async function metInPerson(gameId: number, characterId: number, beforeCon
 	return !!met;
 }
 
-async function matched(gameId: number, characterId: number): Promise<boolean> {
+/** Which app you got their number on: 'spark', 'lens', or null (met in person). */
+async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 'lens' | null> {
 	const [contact] = await db
 		.select({ locationId: contacts.locationId })
 		.from(contacts)
 		.where(and(eq(contacts.gameId, gameId), eq(contacts.characterId, characterId)))
 		.limit(1);
-	return !!contact && isAppMatch(contact.locationId);
+	if (!contact) return null;
+	if (isAppMatch(contact.locationId)) return 'spark';
+	if (isLensContact(contact.locationId)) return 'lens';
+	return null;
 }
 
 /**
@@ -46,10 +50,15 @@ export async function firstDateLine(
 	userName: string,
 	conversationId?: number
 ): Promise<string | null> {
-	if (!(await matched(game.id, character.id))) return null;
+	const app = await metOnApp(game.id, character.id);
+	if (!app) return null;
 	if (await metInPerson(game.id, character.id, conversationId)) return null;
-	const app = `${DATING_APP_NAME}, a dating app`;
+	// Got talking on the social app: not a date, just the first time face to face
+	if (app === 'lens') {
+		return `${userName} and ${character.name} follow each other on ${SOCIAL_APP_NAME}, a social app, and got talking there, but this is the first time they've met in person: they only know each other from their posts and their texts.`;
+	}
+	const dating = `${DATING_APP_NAME}, a dating app`;
 	return game.encounterApproach === 'planned'
-		? `This is ${userName} and ${character.name}'s first date. They matched on ${app}, and until now they've only texted: it's the first time they've met in person, so they only know each other from their profiles and the texts.`
-		: `${userName} and ${character.name} matched on ${app} and have texted, but this is the first time they've met in person.`;
+		? `This is ${userName} and ${character.name}'s first date. They matched on ${dating}, and until now they've only texted: it's the first time they've met in person, so they only know each other from their profiles and the texts.`
+		: `${userName} and ${character.name} matched on ${dating} and have texted, but this is the first time they've met in person.`;
 }

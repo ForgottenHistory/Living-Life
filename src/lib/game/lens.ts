@@ -1,0 +1,221 @@
+/**
+ * Lens, the social app (somewhere between a photo feed and a timeline):
+ * accounts and handles, who follows whom, today's trending tags, photo posts
+ * and the notifications you get. Pure helpers and tunables shared by client
+ * and server; the service is `socialService`. The older Lens tunables
+ * (posting rate, reach, influencer tiers) stay in `apps.ts`.
+ */
+import { newsEffect, seeded } from './news';
+import { eventsOn, type CityEvent } from './events';
+import { seasonOf } from './seasons';
+import { weekday } from './clock';
+import { getLocation, sceneImage } from './city';
+
+// ── Photos ──
+
+/** Chance a contact's post comes with a photo of where they are. */
+export const PHOTO_POST_CHANCE = 0.65;
+/** Reach (followers before luck) a photo adds to a post of yours. */
+export const PHOTO_REACH = 4;
+
+/** The photo a post from `locationId` at `hour` shows: the place's art then, or null (somewhere with no art). */
+export function postPhoto(locationId: string, hour: number): string | null {
+	return sceneImage(getLocation(locationId), hour);
+}
+
+// ── Hashtags and trends ──
+
+/** Reach a trending tag in your caption adds (once, however many you use). */
+export const TREND_REACH = 6;
+/** Chance a contact's post picks up one of today's trending tags. */
+export const TAG_IN_POST_CHANCE = 0.3;
+/** Most tags shown as trending on a day. */
+export const TRENDING_SHOWN = 6;
+
+/** "#ClubNight" from "Club Night". */
+export function toTag(words: string): string {
+	return (
+		'#' +
+		words
+			.replace(/[^A-Za-z0-9 ]/g, ' ')
+			.split(/\s+/)
+			.filter(Boolean)
+			.map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+			.join('')
+	);
+}
+
+/** The hashtags in a caption, as written (lowercased for comparing). */
+export function tagsIn(text: string): string[] {
+	return [...text.matchAll(/#[A-Za-z0-9_]+/g)].map((m) => m[0].toLowerCase());
+}
+
+const NEWS_TAGS = { heatwave: '#Heatwave', strike: '#TransitStrike', rain: '#Rainstorm' } as const;
+
+const WEEKDAY_TAGS: Record<string, string> = {
+	monday: '#MondayMood',
+	tuesday: '#TuesdayThoughts',
+	wednesday: '#HumpDay',
+	thursday: '#ThrowbackThursday',
+	friday: '#FridayFeeling',
+	saturday: '#SaturdayVibes',
+	sunday: '#SundayReset'
+};
+
+/** Evergreen tags, a couple of which trend on any given day. */
+const EVERGREEN_TAGS = ['#OOTD', '#FoodieFinds', '#CityLights', '#NoFilter', '#CoffeeTime', '#GymLife', '#NightOut', '#SelfCare', '#WorkLife', '#Sunset'];
+
+export interface Trend {
+	tag: string;
+	/** Posts about it in the city today (made up, seeded: just the size of the trend). */
+	posts: number;
+	/** Why it's trending, in a few words. */
+	why: string;
+}
+
+/** Events on at any hour of the day, each once. */
+function eventsToday(day: number): CityEvent[] {
+	const seen = new Map<string, CityEvent>();
+	for (let hour = 0; hour < 24; hour++) for (const e of eventsOn(day, hour)) seen.set(e.id, e);
+	return [...seen.values()];
+}
+
+/**
+ * What the city is posting about today, biggest first: the day's news, the
+ * events on, the season, the weekday, and a couple of evergreen tags. Seeded
+ * on the life and the day, so it's the same all day.
+ */
+export function trendingTags(gameId: number, day: number, cityName: string): Trend[] {
+	const rand = seeded('lens-trends', gameId, day);
+	const size = (base: number) => Math.round(base * (0.6 + rand() * 0.8));
+	const trends: Trend[] = [];
+	const effect = newsEffect(gameId, day);
+	if (effect) trends.push({ tag: NEWS_TAGS[effect], posts: size(9000), why: 'In the news today' });
+	for (const event of eventsToday(day)) {
+		trends.push({ tag: toTag(event.name), posts: size(2500 * event.crowd), why: `${event.name} at ${getLocation(event.locationId).name}` });
+	}
+	trends.push({ tag: toTag(`${seasonOf(day).season.label} in ${cityName}`), posts: size(1800), why: 'This season' });
+	trends.push({ tag: WEEKDAY_TAGS[weekday(day).id], posts: size(4000), why: weekday(day).label });
+	const evergreen = [...EVERGREEN_TAGS];
+	for (let i = 0; i < 2 && evergreen.length > 0; i++) {
+		const [tag] = evergreen.splice(Math.floor(rand() * evergreen.length), 1);
+		trends.push({ tag, posts: size(1500), why: 'Popular' });
+	}
+	return trends.sort((a, b) => b.posts - a.posts).slice(0, TRENDING_SHOWN);
+}
+
+/** A trending tag used in `text` today, if any. */
+export function trendIn(text: string, trends: readonly Trend[]): Trend | null {
+	const used = new Set(tagsIn(text));
+	return trends.find((t) => used.has(t.tag.toLowerCase())) ?? null;
+}
+
+// ── Accounts ──
+
+/** "@mara.k" style handle from a name, the same in every life. */
+export function handleFor(name: string, id: number | null): string {
+	const base = name
+		.normalize('NFKD')
+		.replace(/[^\w\s.]/g, '')
+		.trim()
+		.toLowerCase()
+		.replace(/\s+/g, '.')
+		.slice(0, 20);
+	if (id === null) return `@${base || 'me'}`;
+	const rand = seeded('lens-handle', id);
+	const suffix = rand() < 0.5 ? '' : rand() < 0.5 ? `_${Math.floor(rand() * 90) + 10}` : '.x';
+	return `@${base || 'user'}${suffix}`;
+}
+
+/** Fewest and most followers a character's account has (seeded per life, log-spread between). */
+export const NPC_FOLLOWERS = { min: 120, max: 15000 } as const;
+/** Fewest and most accounts a character follows. */
+export const NPC_FOLLOWING = { min: 80, max: 900 } as const;
+
+function logBetween(rand: () => number, range: { min: number; max: number }): number {
+	return Math.round(Math.exp(Math.log(range.min) + rand() * (Math.log(range.max) - Math.log(range.min))));
+}
+
+/** A character's follower and following counts in this life. */
+export function accountCounts(gameId: number, characterId: number): { followers: number; following: number } {
+	const rand = seeded('lens-account', gameId, characterId);
+	return { followers: logBetween(rand, NPC_FOLLOWERS), following: logBetween(rand, NPC_FOLLOWING) };
+}
+
+/** Longest bio you can write. */
+export const BIO_MAX = 150;
+
+// ── Following strangers ──
+
+/** Accounts suggested on Explore at a time (a fresh set each day). */
+export const SUGGESTED_ACCOUNTS = 8;
+/** Chance someone you follow follows you back straight away… */
+export const FOLLOW_BACK_BASE = 0.2;
+/** …plus this per influencer tier you've reached… */
+export const FOLLOW_BACK_PER_TIER = 0.12;
+/** …and per charisma level. */
+export const FOLLOW_BACK_PER_CHARISMA = 0.03;
+/** At most this. */
+export const FOLLOW_BACK_MAX = 0.85;
+/** Each post of yours, someone you follow who doesn't follow you back gets another look: their chance times this. */
+export const FOLLOW_BACK_ON_POST = 0.35;
+
+/** Chance a follow is returned, from your influencer tier index (0 = none) and charisma. */
+export function followBackChance(tierIndex: number, charisma: number): number {
+	return Math.min(FOLLOW_BACK_MAX, FOLLOW_BACK_BASE + tierIndex * FOLLOW_BACK_PER_TIER + charisma * FOLLOW_BACK_PER_CHARISMA);
+}
+
+// ── People reacting to your posts ──
+
+/** Chance someone you know likes a post of yours, before how close you are… */
+export const FRIEND_LIKE_CHANCE = 0.35;
+/** …plus this per relationship point (contacts.relationship), up to FRIEND_LIKE_MAX. */
+export const FRIEND_LIKE_PER_POINT = 0.004;
+export const FRIEND_LIKE_MAX = 0.9;
+/** Chance someone who liked it comments too. */
+export const FRIEND_COMMENT_CHANCE = 0.3;
+
+export function friendLikeChance(relationship: number): number {
+	return Math.min(FRIEND_LIKE_MAX, Math.max(0.05, FRIEND_LIKE_CHANCE + relationship * FRIEND_LIKE_PER_POINT));
+}
+
+/** Offline comments on your posts, before (or without) the Content LLM. */
+export const TEMPLATE_COMMENTS: readonly string[] = [
+	'Okay this is a vibe 😍',
+	'Wait, I need to go there',
+	'Love this!',
+	'Looking good 🔥',
+	'Why wasn\'t I invited 😤',
+	'Big mood.',
+	'Save me a seat next time!'
+];
+
+// ── Stories ──
+
+/** A contact's posts from the last this many hours show as a story at the top of the feed. */
+export const STORY_HOURS = 24;
+/** Seconds a story stays up before the next one. */
+export const STORY_SECONDS = 5;
+
+// ── Notifications ──
+
+export type LensNoticeKind = 'like' | 'comment' | 'reply' | 'follow';
+
+export interface LensNotice {
+	kind: LensNoticeKind;
+	characterId: number;
+	name: string;
+	image: string | null;
+	/** The post it's about, if any. */
+	postId: number | null;
+	/** What they wrote (comments and replies). */
+	text: string | null;
+	day: number;
+	hour: number;
+	minute: number;
+}
+
+/** Comparable game time (minutes since day 1). */
+export function stamp(day: number, hour: number, minute: number): number {
+	return ((day - 1) * 24 + hour) * 60 + minute;
+}

@@ -632,7 +632,7 @@
 														{:else if contact.lastText}
 															{contact.lastText.mine ? 'You: ' : ''}{parseSdImage(contact.lastText.content) ? 'Photo' : contact.lastText.content.split('\n').filter(Boolean).at(-1)}
 														{:else}
-															{contact.fromApp ? 'Matched on' : 'Met at'} {contact.place}
+															{contact.met}
 														{/if}
 													</p>
 												</div>

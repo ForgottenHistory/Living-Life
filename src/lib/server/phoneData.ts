@@ -116,10 +116,9 @@ export async function sparkData(game: Game, user: Viewer) {
 	};
 }
 
-/** Lens, the social feed: your contacts' posts and yours, newest first. */
+/** Lens, the social app: the feed, accounts, trends, notifications and you. */
 export async function lensData(game: Game, user: Viewer) {
-	const userName = (await personaService.getActiveUserInfo(user.id)).name;
-	return { game, userName, posts: await socialService.feed(game.id, userName) };
+	return { game, ...(await socialService.view(game, user.id)) };
 }
 
 /** The active life with whatever fell due settled, or null without one. */

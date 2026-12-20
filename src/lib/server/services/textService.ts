@@ -19,7 +19,7 @@ import { TEXT_CHARISMA_XP } from '$lib/game/training';
 import { lifeService } from './lifeService';
 import { readPrompt } from '../prompts';
 import { metInPerson } from './matchScenario';
-import { DATING_APP_NAME, isAppMatch } from '$lib/game/apps';
+import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
 import { peopleService } from './peopleService';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
@@ -353,7 +353,12 @@ class TextService {
 				((await metInPerson(game.id, character.id))
 					? ', and have since met in person.'
 					: ", and haven't met in person yet: they know each other only from their profiles and these texts.")
-			: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
+			: isLensContact(contact.locationId)
+				? `They followed each other on ${SOCIAL_APP_NAME}, a social app, and got talking there on ${stampLabel(contact)}, in the city of ${game.cityName}` +
+					((await metInPerson(game.id, character.id))
+						? ', and have since met in person.'
+						: ", and haven't met in person yet: they know each other only from their posts and these texts.")
+				: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
 		const lines = [
 			[
 				`${userName} and ${character.name} are texting.`,

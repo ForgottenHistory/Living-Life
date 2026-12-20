@@ -13,7 +13,7 @@
 	}: {
 		show: boolean;
 		placeName: string;
-		contacts: { characterId: number; name: string; image: string | null; place: string; fromApp?: boolean; nearby: boolean }[];
+		contacts: { characterId: number; name: string; image: string | null; place: string; fromApp?: boolean; met?: string; nearby: boolean }[];
 		onCall: (characterId: number, name: string) => void;
 	} = $props();
 
@@ -74,7 +74,7 @@
 						<div class="min-w-0 flex-1">
 							<p class="font-semibold text-[var(--text-primary)] truncate">{contact.name}</p>
 							<p class="text-xs mt-1 text-[var(--text-muted)] truncate">
-								{contact.nearby ? 'Here with you' : `${contact.fromApp ? 'Matched on' : 'Met at'} ${contact.place}`}
+								{contact.nearby ? 'Here with you' : contact.met ?? `Met at ${contact.place}`}
 							</p>
 						</div>
 					</button>

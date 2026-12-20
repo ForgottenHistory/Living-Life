@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, contacts, games, socialComments, socialPosts } from '../db/schema';
+import { characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
 import type { Character, Game, SocialPost } from '../db/schema';
 import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { gameService } from './gameService';
@@ -7,6 +7,8 @@ import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { personaService } from './personaService';
 import { peopleService } from './peopleService';
+import { contactService } from './contactService';
+import { textService } from './textService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { processConditionals } from '../llm';
@@ -15,10 +17,15 @@ import { absMinutes } from '$lib/game/jobs';
 import { DAYS_PER_WEEK, MINUTES_PER_DAY, MINUTES_PER_HOUR, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
 import { formatMoney } from '$lib/game/money';
+import { seeded } from '$lib/game/news';
+import { skillLevel } from '$lib/game/skills';
+import { relationshipLevel } from '$lib/game/people';
 import {
 	CAPTION_MAX,
 	COMMENT_RELATIONSHIP_POINTS,
 	COMMENT_REPLY_CHANCE,
+	INFLUENCER_TIERS,
+	LENS_LOCATION_ID,
 	NPC_POST_LIKES,
 	POST_LIKE_SHARE,
 	POSTING_HOURS,
@@ -28,13 +35,34 @@ import {
 	TEMPLATE_REPLIES,
 	followersFor,
 	influencerTier,
-	postingPlaces
+	postingPlaces,
+	trimBio
 } from '$lib/game/apps';
+import {
+	BIO_MAX,
+	FOLLOW_BACK_ON_POST,
+	FRIEND_COMMENT_CHANCE,
+	PHOTO_POST_CHANCE,
+	SUGGESTED_ACCOUNTS,
+	TAG_IN_POST_CHANCE,
+	TEMPLATE_COMMENTS,
+	accountCounts,
+	followBackChance,
+	friendLikeChance,
+	handleFor,
+	postPhoto,
+	stamp,
+	trendIn,
+	trendingTags,
+	type LensNotice,
+	type Trend
+} from '$lib/game/lens';
 
 /** A comment as the feed shows it. */
 export interface FeedComment {
 	id: number;
 	/** Null = you. */
+	characterId: number | null;
 	name: string | null;
 	content: string;
 	day: number;
@@ -50,17 +78,60 @@ export interface FeedPost {
 	name: string | null;
 	image: string | null;
 	place: string;
+	/** The photo (the place's art at that hour), or null for a text post. */
+	photo: string | null;
 	content: string;
 	day: number;
 	hour: number;
 	minute: number;
+	/** Everyone's likes, the named ones included (and yours on theirs). */
 	likes: number;
 	liked: boolean;
+	/** People you know who liked it (your posts): names, newest first. */
+	likedBy: { characterId: number; name: string }[];
 	followersGained: number;
 	comments: FeedComment[];
 }
 
+/** Someone's Lens account as the app shows it. */
+export interface LensAccount {
+	characterId: number;
+	name: string;
+	image: string | null;
+	handle: string;
+	bio: string;
+	followers: number;
+	following: number;
+	/** In your phone: you follow each other without asking. */
+	isContact: boolean;
+	/** How close you are, for contacts ("Friend"). */
+	closeness: string | null;
+	youFollow: boolean;
+	followsYou: boolean;
+}
+
+/** You, as your profile shows you. */
+export interface LensMe {
+	name: string;
+	image: string | null;
+	handle: string;
+	bio: string;
+	followers: number;
+	following: number;
+}
+
+export interface LensView {
+	me: LensMe;
+	posts: FeedPost[];
+	accounts: LensAccount[];
+	/** Accounts to follow (ids into `accounts`), a fresh set each day. */
+	suggested: number[];
+	trends: Trend[];
+	notices: LensNotice[];
+}
+
 type Poster = Pick<Character, 'id' | 'name' | 'description' | 'cardData'>;
+type At = { day: number; hour: number; minute: number };
 
 function cardOf(character: Pick<Character, 'cardData'>): Record<string, unknown> {
 	try {
@@ -87,13 +158,20 @@ function fillPrompt(template: string, vars: Record<string, string>): string {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+const nowOf = (game: Pick<Game, 'day' | 'hour' | 'minute'>): At => ({ day: game.day, hour: game.hour, minute: game.minute });
+
 /**
- * Lens, the social feed: your contacts post about their day (the `social`
- * catch-up, a few posts per day across them, written by the Content LLM in
- * the background over a templated line, so the feed works offline), you like
- * and comment, and you post too, gaining followers from what shows about your
- * life (`postReach`). Enough followers pay a weekly influencer income.
- * Nothing here takes time.
+ * Lens, the social app: a feed of photo and text posts, people to follow,
+ * today's trending tags, notifications and profiles.
+ *
+ * Your contacts and the strangers you follow post about their day (the
+ * `social` catch-up, written by the Content LLM in the background over a
+ * templated line, so the feed works offline); you like and comment, follow
+ * people you haven't met, and once someone follows you back you can message
+ * them, which puts them in your phone. Your own posts gain followers from what
+ * shows about your life (`postReach`, plus a photo and a trending tag), and
+ * the people who know you like and comment on them. Enough followers pay a
+ * weekly influencer income. Nothing here takes time.
  */
 class SocialService {
 	private loggedLlmFailure = false;
@@ -105,87 +183,215 @@ class SocialService {
 		console.error(`📸 Lens ${what}: the Content LLM failed, using templated lines:`, error instanceof Error ? error.message : error);
 	}
 
-	/** The feed, newest first, with comments oldest first. */
-	async feed(gameId: number, userName: string): Promise<FeedPost[]> {
-		const posts = await db
-			.select({
-				post: socialPosts,
-				name: characters.name,
-				image: characters.imageData,
-				thumbnail: characters.thumbnailData
-			})
-			.from(socialPosts)
-			.leftJoin(characters, eq(characters.id, socialPosts.characterId))
-			.where(eq(socialPosts.gameId, gameId))
-			.orderBy(desc(socialPosts.day), desc(socialPosts.hour), desc(socialPosts.minute), desc(socialPosts.id));
-		const ids = posts.map((p) => p.post.id);
-		const comments = ids.length
-			? await db
-					.select({ comment: socialComments, name: characters.name })
-					.from(socialComments)
-					.leftJoin(characters, eq(characters.id, socialComments.characterId))
-					.where(inArray(socialComments.postId, ids))
-					.orderBy(socialComments.id)
-			: [];
-		return posts.map(({ post, name, image, thumbnail }) => ({
-			id: post.id,
-			characterId: post.characterId,
-			name: post.characterId === null ? userName : name,
-			image: thumbnail || image,
-			place: getLocation(post.locationId).name,
-			content: post.content,
-			day: post.day,
-			hour: post.hour,
-			minute: post.minute,
-			likes: post.likes,
-			liked: post.liked,
-			followersGained: post.followersGained,
-			comments: comments
-				.filter((c) => c.comment.postId === post.id)
-				.map(({ comment, name: who }) => ({
-					id: comment.id,
-					name: comment.characterId === null ? null : who,
-					content: comment.content,
-					day: comment.day,
-					hour: comment.hour,
-					minute: comment.minute
-				}))
-		}));
+	/** The contacts in this life, with how close you are. */
+	private async contactRows(gameId: number) {
+		return db
+			.select({ characterId: contacts.characterId, relationship: contacts.relationship })
+			.from(contacts)
+			.where(eq(contacts.gameId, gameId));
 	}
 
-	/** Your contacts' posts so far today, for the city page's Apps card. */
+	private async followRows(gameId: number) {
+		return db.select().from(socialFollows).where(eq(socialFollows.gameId, gameId));
+	}
+
+	/** Everyone whose posts reach your feed: your contacts and the accounts you follow. */
+	private async feedPeople(gameId: number): Promise<Set<number>> {
+		const ids = new Set((await this.contactRows(gameId)).map((c) => c.characterId));
+		for (const f of await this.followRows(gameId)) if (f.youFollow) ids.add(f.characterId);
+		return ids;
+	}
+
+	/** Everything the app shows, in one go. */
+	async view(game: Game, userId: number): Promise<LensView> {
+		const user = await personaService.getActiveUserInfo(userId);
+		const contactList = await this.contactRows(game.id);
+		const follows = await this.followRows(game.id);
+		const contactIds = new Map(contactList.map((c) => [c.characterId, c.relationship]));
+		const followOf = new Map(follows.map((f) => [f.characterId, f]));
+		const inFeed = new Set<number>(contactIds.keys());
+		for (const f of follows) if (f.youFollow) inFeed.add(f.characterId);
+
+		// The feed: yours and theirs, newest first
+		const postRows = await db
+			.select()
+			.from(socialPosts)
+			.where(eq(socialPosts.gameId, game.id))
+			.orderBy(desc(socialPosts.day), desc(socialPosts.hour), desc(socialPosts.minute), desc(socialPosts.id));
+		const visible = postRows.filter((p) => p.characterId === null || inFeed.has(p.characterId));
+		const postIds = visible.map((p) => p.id);
+		const commentRows = postIds.length
+			? await db.select().from(socialComments).where(inArray(socialComments.postId, postIds)).orderBy(socialComments.id)
+			: [];
+		const likeRows = postIds.length
+			? await db.select().from(socialLikes).where(inArray(socialLikes.postId, postIds)).orderBy(desc(socialLikes.id))
+			: [];
+
+		// Suggestions: library characters not in your phone and not followed, in a fresh order each day
+		const library = await db
+			.select({ id: characters.id, name: characters.name })
+			.from(characters)
+			.where(eq(characters.userId, userId));
+		const candidates = library.filter((c) => !contactIds.has(c.id) && !followOf.get(c.id)?.youFollow);
+		const order = new Map(candidates.map((c) => [c.id, seeded('lens-suggest', game.id, game.day, c.id)()]));
+		const suggested = candidates
+			.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+			.slice(0, SUGGESTED_ACCOUNTS)
+			.map((c) => c.id);
+
+		// Every account the app might show: feed people, followers, commenters, likers, suggestions
+		const accountIds = new Set<number>([...inFeed, ...follows.map((f) => f.characterId), ...suggested]);
+		for (const c of commentRows) if (c.characterId !== null) accountIds.add(c.characterId);
+		for (const l of likeRows) accountIds.add(l.characterId);
+		const people = accountIds.size
+			? await db
+					.select({
+						id: characters.id,
+						name: characters.name,
+						description: characters.description,
+						cardData: characters.cardData,
+						image: characters.imageData,
+						thumbnail: characters.thumbnailData
+					})
+					.from(characters)
+					.where(inArray(characters.id, [...accountIds]))
+			: [];
+		const bios = people.length
+			? new Map((await db.select().from(datingBios).where(inArray(datingBios.characterId, people.map((p) => p.id)))).map((b) => [b.characterId, b.bio]))
+			: new Map<number, string>();
+		const byId = new Map(people.map((p) => [p.id, p]));
+		const accounts: LensAccount[] = people.map((p) => {
+			const follow = followOf.get(p.id);
+			const isContact = contactIds.has(p.id);
+			const counts = accountCounts(game.id, p.id);
+			const youFollow = isContact || !!follow?.youFollow;
+			return {
+				characterId: p.id,
+				name: p.name,
+				image: p.thumbnail || p.image,
+				handle: handleFor(p.name, p.id),
+				bio: bios.get(p.id) ?? trimBio(descriptionOf(p), p.name),
+				followers: counts.followers + (youFollow ? 1 : 0),
+				following: counts.following + (isContact || follow?.followsYou ? 1 : 0),
+				isContact,
+				closeness: isContact ? relationshipLevel(contactIds.get(p.id) ?? 0).label : null,
+				youFollow,
+				followsYou: isContact || !!follow?.followsYou
+			};
+		});
+
+		const nameOf = (id: number | null) => (id === null ? user.name : (byId.get(id)?.name ?? 'Someone'));
+		const imageOf = (id: number) => {
+			const p = byId.get(id);
+			return p ? p.thumbnail || p.image : null;
+		};
+		const posts: FeedPost[] = visible.map((post) => {
+			const named = likeRows.filter((l) => l.postId === post.id);
+			return {
+				id: post.id,
+				characterId: post.characterId,
+				name: nameOf(post.characterId),
+				image: post.characterId === null ? user.avatarData : imageOf(post.characterId),
+				place: getLocation(post.locationId).name,
+				photo: post.photo ? postPhoto(post.locationId, post.hour) : null,
+				content: post.content,
+				day: post.day,
+				hour: post.hour,
+				minute: post.minute,
+				likes: post.likes + named.length + (post.liked ? 1 : 0),
+				liked: post.liked,
+				likedBy: named.map((l) => ({ characterId: l.characterId, name: nameOf(l.characterId) })),
+				followersGained: post.followersGained,
+				comments: commentRows
+					.filter((c) => c.postId === post.id)
+					.map((c) => ({
+						id: c.id,
+						characterId: c.characterId,
+						name: c.characterId === null ? null : nameOf(c.characterId),
+						content: c.content,
+						day: c.day,
+						hour: c.hour,
+						minute: c.minute
+					}))
+			};
+		});
+
+		// Notifications: likes and comments on your posts, replies to your comments, follow-backs
+		const notices: LensNotice[] = [];
+		const mine = new Set(visible.filter((p) => p.characterId === null).map((p) => p.id));
+		for (const l of likeRows) {
+			if (!mine.has(l.postId)) continue;
+			notices.push({ kind: 'like', characterId: l.characterId, name: nameOf(l.characterId), image: imageOf(l.characterId), postId: l.postId, text: null, day: l.day, hour: l.hour, minute: l.minute });
+		}
+		const youCommented = new Set(commentRows.filter((c) => c.characterId === null).map((c) => c.postId));
+		for (const c of commentRows) {
+			if (c.characterId === null) continue;
+			const kind = mine.has(c.postId) ? 'comment' : youCommented.has(c.postId) ? 'reply' : null;
+			if (!kind) continue;
+			notices.push({ kind, characterId: c.characterId, name: nameOf(c.characterId), image: imageOf(c.characterId), postId: c.postId, text: c.content, day: c.day, hour: c.hour, minute: c.minute });
+		}
+		for (const f of follows) {
+			if (!f.followsYou || f.followedDay === null) continue;
+			notices.push({ kind: 'follow', characterId: f.characterId, name: nameOf(f.characterId), image: imageOf(f.characterId), postId: null, text: null, day: f.followedDay, hour: f.followedHour ?? 0, minute: f.followedMinute ?? 0 });
+		}
+		notices.sort((a, b) => stamp(b.day, b.hour, b.minute) - stamp(a.day, a.hour, a.minute));
+
+		return {
+			me: {
+				name: user.name,
+				image: user.avatarData,
+				handle: handleFor(user.name, null),
+				bio: game.lensBio,
+				followers: game.followers,
+				following: inFeed.size
+			},
+			posts,
+			accounts,
+			suggested,
+			trends: trendingTags(game.id, game.day, game.cityName),
+			notices
+		};
+	}
+
+	/** Your contacts' posts so far today, for the phone's badge. */
 	async postsToday(gameId: number, day: number): Promise<number> {
+		const people = await this.feedPeople(gameId);
 		const rows = await db
-			.select({ id: socialPosts.id })
+			.select({ characterId: socialPosts.characterId })
 			.from(socialPosts)
 			.where(and(eq(socialPosts.gameId, gameId), eq(socialPosts.day, day), isNotNull(socialPosts.characterId)));
-		return rows.length;
+		return rows.filter((r) => people.has(r.characterId as number)).length;
 	}
 
 	/**
-	 * A contact's post at `at`: a templated line now, rewritten by the Content
-	 * LLM in the background (`content_social_post.txt`) when it can.
+	 * Someone's post at `at`: a templated line now (maybe with a photo and one
+	 * of the day's trending tags), rewritten by the Content LLM in the
+	 * background (`content_social_post.txt`) when it can.
 	 */
-	async postFor(game: Game, userId: number, character: Poster, at: { day: number; hour: number; minute: number }): Promise<void> {
+	async postFor(game: Game, userId: number, character: Poster, at: At): Promise<void> {
 		const places = postingPlaces(at.hour);
 		if (places.length === 0) return;
 		const place = pick(places);
-		const content = pick(TEMPLATE_POSTS[phaseAt(at.hour).id]).replace('{place}', place.name);
+		const trends = trendingTags(game.id, at.day, game.cityName);
+		const tag = trends.length > 0 && Math.random() < TAG_IN_POST_CHANCE ? pick(trends).tag : '';
+		const photo = postPhoto(place.id, at.hour) !== null && Math.random() < PHOTO_POST_CHANCE;
+		const line = pick(TEMPLATE_POSTS[phaseAt(at.hour).id]).replace('{place}', place.name);
 		const [post] = await db
 			.insert(socialPosts)
 			.values({
 				gameId: game.id,
 				characterId: character.id,
 				locationId: place.id,
-				content,
+				content: tag ? `${line} ${tag}` : line,
 				...at,
-				likes: Math.floor(Math.random() * (NPC_POST_LIKES + 1))
+				likes: Math.floor(Math.random() * (NPC_POST_LIKES + 1)),
+				photo
 			})
 			.returning();
-		this.writePost(game, userId, character, post).catch((error) => this.llmFailed('post', error));
+		this.writePost(game, userId, character, post, tag).catch((error) => this.llmFailed('post', error));
 	}
 
-	private async writePost(game: Game, userId: number, character: Poster, post: SocialPost): Promise<void> {
+	private async writePost(game: Game, userId: number, character: Poster, post: SocialPost, tag: string): Promise<void> {
 		const place = getLocation(post.locationId);
 		const card = cardOf(character);
 		const prompt = fillPrompt(await readPrompt('content_social_post'), {
@@ -197,7 +403,9 @@ class SocialService {
 			when: `${weekdayLabel(post.day)} ${phaseAt(post.hour).label.toLowerCase()}, ${timeLabel(post.hour, post.minute)}`,
 			place: place.name,
 			place_description: place.description,
-			place_now: placeAt(place, post.hour)
+			place_now: placeAt(place, post.hour),
+			photo: post.photo ? 'yes' : '',
+			tag
 		});
 		const settings = await contentLlmSettingsService.getUserSettings(userId);
 		const result = await callLlm({
@@ -212,9 +420,9 @@ class SocialService {
 	}
 
 	/**
-	 * Settle what fell due since the feed last ran: contacts' posts in each
-	 * hour passed (inside POSTING_HOURS, each contact at
-	 * POSTS_PER_CONTACT_PER_DAY a day), then influencer income for every
+	 * Settle what fell due since the feed last ran: posts by your contacts and
+	 * the accounts you follow in each hour passed (inside POSTING_HOURS, each
+	 * at POSTS_PER_CONTACT_PER_DAY a day), then influencer income for every
 	 * week finished. The first run only starts the clock.
 	 */
 	async catchUp(game: Game, userId: number): Promise<Partial<Game> | void> {
@@ -223,11 +431,13 @@ class SocialService {
 		if (game.feedCheckedTo === 0) {
 			set.feedCheckedTo = now;
 		} else if (now > game.feedCheckedTo) {
-			const people = await db
-				.select({ id: characters.id, name: characters.name, description: characters.description, cardData: characters.cardData })
-				.from(contacts)
-				.innerJoin(characters, eq(characters.id, contacts.characterId))
-				.where(eq(contacts.gameId, game.id));
+			const ids = [...(await this.feedPeople(game.id))];
+			const people = ids.length
+				? await db
+						.select({ id: characters.id, name: characters.name, description: characters.description, cardData: characters.cardData })
+						.from(characters)
+						.where(inArray(characters.id, ids))
+				: [];
 			const postingHours = POSTING_HOURS.to - POSTING_HOURS.from;
 			const chance = POSTS_PER_CONTACT_PER_DAY / postingHours;
 			// Each whole hour that started after the last run, up to now
@@ -266,31 +476,47 @@ class SocialService {
 		if (Object.keys(set).length > 0) return set;
 	}
 
-	/** Post a caption of your own from where you are. Takes no time. */
-	async post(gameId: number, userId: number, caption: unknown) {
+	/** The chance a follow of yours is returned, from your tier and charisma. */
+	private followBack(game: Game): number {
+		const tierIndex = INFLUENCER_TIERS.findIndex((t) => t === influencerTier(game.followers)) + 1;
+		return followBackChance(tierIndex, skillLevel(game.skills, 'charisma'));
+	}
+
+	/**
+	 * Post a caption of your own from where you are, with a photo of the place
+	 * if you like. Takes no time. A photo and a trending tag add reach; the
+	 * people who know you (contacts, and anyone following you back) may like
+	 * and comment.
+	 */
+	async post(gameId: number, userId: number, caption: unknown, withPhoto: unknown) {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
 		const content = typeof caption === 'string' ? caption.trim() : '';
 		if (!content) throw new GameActionError('Write a caption', 400);
 		if (content.length > CAPTION_MAX) throw new GameActionError(`Keep it under ${CAPTION_MAX} characters`, 400);
+		const photo = withPhoto === true;
+		if (photo && postPhoto(game.locationId, game.hour) === null) throw new GameActionError("There's nothing to take a photo of here", 400);
 
 		const today = await db
 			.select({ id: socialPosts.id })
 			.from(socialPosts)
 			.where(and(eq(socialPosts.gameId, gameId), isNull(socialPosts.characterId), eq(socialPosts.day, game.day)));
-		const gained = followersFor(game, today.length, Math.random());
+		const trend = trendIn(content, trendingTags(game.id, game.day, game.cityName));
+		const gained = followersFor(game, today.length, Math.random(), { photo, trending: !!trend });
 		const likes = Math.round(gained * 1.5 + game.followers * POST_LIKE_SHARE * Math.random());
-		await db.insert(socialPosts).values({
-			gameId,
-			characterId: null,
-			locationId: game.locationId,
-			content,
-			day: game.day,
-			hour: game.hour,
-			minute: game.minute,
-			likes,
-			followersGained: gained
-		});
+		const [post] = await db
+			.insert(socialPosts)
+			.values({
+				gameId,
+				characterId: null,
+				locationId: game.locationId,
+				content,
+				...nowOf(game),
+				likes,
+				followersGained: gained,
+				photo
+			})
+			.returning();
 		const followers = game.followers + gained;
 		const [updated] = await db.update(games).set({ followers, updatedAt: new Date() }).where(eq(games.id, gameId)).returning();
 		const before = influencerTier(game.followers);
@@ -303,11 +529,82 @@ class SocialService {
 				'good'
 			);
 		}
-		return { game: updated, gained, likes };
+		const reactions = await this.react(updated, userId, post);
+		return { game: updated, gained, likes: likes + reactions.likes, comments: reactions.comments, followBacks: reactions.followBacks, trend: trend?.tag ?? null };
 	}
 
-	/** A contact's post in this life, or a 404. */
-	private async contactPost(gameId: number, postId: unknown): Promise<SocialPost> {
+	/**
+	 * The people who know you see your post: each contact (more likely the
+	 * closer you are) and each account following you back may like it, a few
+	 * comment (a templated line now, the Content LLM's in the background), and
+	 * anyone you follow who doesn't follow you back gets another look.
+	 */
+	private async react(game: Game, userId: number, post: SocialPost) {
+		const at = nowOf(game);
+		const audience = new Map((await this.contactRows(game.id)).map((c) => [c.characterId, c.relationship]));
+		const follows = await this.followRows(game.id);
+		for (const f of follows) if (f.followsYou && !audience.has(f.characterId)) audience.set(f.characterId, 0);
+		// Someone right here with you sees it in person, not on the app
+		if (game.encounterCharacterId !== null) audience.delete(game.encounterCharacterId);
+
+		let likes = 0;
+		const commenters: number[] = [];
+		for (const [characterId, relationship] of audience) {
+			if (Math.random() >= friendLikeChance(relationship)) continue;
+			await db.insert(socialLikes).values({ postId: post.id, characterId, ...at }).onConflictDoNothing();
+			likes++;
+			if (Math.random() < FRIEND_COMMENT_CHANCE) commenters.push(characterId);
+		}
+		if (commenters.length > 0) {
+			const people = await db.select().from(characters).where(inArray(characters.id, commenters));
+			const userName = (await personaService.getActiveUserInfo(userId)).name;
+			for (const person of people) {
+				const [comment] = await db
+					.insert(socialComments)
+					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...at })
+					.returning();
+				this.writeComment(userId, userName, person, post, comment.id).catch((error) => this.llmFailed('comment', error));
+			}
+		}
+
+		let followBacks = 0;
+		const chance = this.followBack(game) * FOLLOW_BACK_ON_POST;
+		for (const f of follows) {
+			if (!f.youFollow || f.followsYou || Math.random() >= chance) continue;
+			await db
+				.update(socialFollows)
+				.set({ followsYou: true, followedDay: at.day, followedHour: at.hour, followedMinute: at.minute })
+				.where(eq(socialFollows.id, f.id));
+			followBacks++;
+		}
+		return { likes, comments: commenters.length, followBacks };
+	}
+
+	/** Rewrite a templated comment on your post in the commenter's voice (`content_social_comment.txt`). */
+	private async writeComment(userId: number, userName: string, character: Character, post: SocialPost, commentId: number): Promise<void> {
+		const prompt = fillPrompt(await readPrompt('content_social_comment'), {
+			char: character.name,
+			user: userName,
+			app: SOCIAL_APP_NAME,
+			post: post.content,
+			place: getLocation(post.locationId).name,
+			photo: post.photo ? 'yes' : '',
+			description: descriptionOf(character)
+		});
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const result = await callLlm({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			logType: 'content-social_comment',
+			logCharacterName: character.name
+		});
+		const text = result.content.trim().replace(/^["']|["']$/g, '');
+		if (!text) throw new Error('empty comment');
+		await db.update(socialComments).set({ content: text }).where(eq(socialComments.id, commentId));
+	}
+
+	/** A post in this life, or a 404. */
+	private async getPost(gameId: number, postId: unknown): Promise<SocialPost> {
 		const id = Number(postId);
 		const [post] = Number.isInteger(id)
 			? await db.select().from(socialPosts).where(and(eq(socialPosts.id, id), eq(socialPosts.gameId, gameId))).limit(1)
@@ -320,7 +617,7 @@ class SocialService {
 	async like(gameId: number, userId: number, postId: unknown) {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
-		const post = await this.contactPost(gameId, postId);
+		const post = await this.getPost(gameId, postId);
 		if (post.characterId === null) throw new GameActionError("You can't like your own post", 400);
 		const liked = !post.liked;
 		await db.update(socialPosts).set({ liked }).where(eq(socialPosts.id, post.id));
@@ -328,20 +625,20 @@ class SocialService {
 	}
 
 	/**
-	 * Comment on a contact's post. Takes no time. They may reply under it
-	 * (COMMENT_REPLY_CHANCE; Content LLM, `content_social_reply.txt`, a
-	 * templated line without it), and it counts a little toward how close you
-	 * are.
+	 * Comment on a post. Takes no time. On someone's post they may reply under
+	 * it (COMMENT_REPLY_CHANCE; Content LLM, `content_social_reply.txt`, a
+	 * templated line without it), and for a contact it counts a little toward
+	 * how close you are. On your own post it's a reply to the comments there.
 	 */
 	async comment(gameId: number, userId: number, postId: unknown, text: unknown) {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
-		const post = await this.contactPost(gameId, postId);
+		const post = await this.getPost(gameId, postId);
 		const content = typeof text === 'string' ? text.trim() : '';
 		if (!content) throw new GameActionError('Write a comment', 400);
 		if (content.length > CAPTION_MAX) throw new GameActionError(`Keep it under ${CAPTION_MAX} characters`, 400);
-		const stamp = { day: game.day, hour: game.hour, minute: game.minute };
-		await db.insert(socialComments).values({ postId: post.id, characterId: null, content, ...stamp });
+		const at = nowOf(game);
+		await db.insert(socialComments).values({ postId: post.id, characterId: null, content, ...at });
 		if (post.characterId === null) return { replied: false };
 
 		await peopleService.addPoints(gameId, post.characterId, COMMENT_RELATIONSHIP_POINTS);
@@ -371,8 +668,89 @@ class SocialService {
 		} catch (error) {
 			this.llmFailed('reply', error);
 		}
-		await db.insert(socialComments).values({ postId: post.id, characterId: character.id, content: reply, ...stamp });
+		await db.insert(socialComments).values({ postId: post.id, characterId: character.id, content: reply, ...at });
 		return { replied: true };
+	}
+
+	/** A library character of yours who isn't in your phone, or an error. */
+	private async stranger(game: Game, userId: number, characterId: unknown): Promise<Character> {
+		const id = Number(characterId);
+		const [character] = Number.isInteger(id)
+			? await db.select().from(characters).where(and(eq(characters.id, id), eq(characters.userId, userId))).limit(1)
+			: [];
+		if (!character) throw new GameActionError('No such account', 404);
+		if (await contactService.get(game.id, character.id)) throw new GameActionError(`${character.name} is in your phone already`, 409);
+		return character;
+	}
+
+	/**
+	 * Follow or unfollow someone who isn't in your phone. Takes no time. A new
+	 * follow may be returned straight away (`followBackChance`); unfollowing
+	 * doesn't make them unfollow you.
+	 */
+	async follow(gameId: number, userId: number, characterId: unknown) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const character = await this.stranger(game, userId, characterId);
+		const [row] = await db
+			.select()
+			.from(socialFollows)
+			.where(and(eq(socialFollows.gameId, gameId), eq(socialFollows.characterId, character.id)))
+			.limit(1);
+		if (row?.youFollow) {
+			await db.update(socialFollows).set({ youFollow: false }).where(eq(socialFollows.id, row.id));
+			return { following: false, followsYou: row.followsYou, followedBack: false, name: character.name };
+		}
+		const followedBack = !row?.followsYou && Math.random() < this.followBack(game);
+		const back = followedBack ? { followsYou: true, followedDay: game.day, followedHour: game.hour, followedMinute: game.minute } : {};
+		if (row) {
+			await db.update(socialFollows).set({ youFollow: true, ...back }).where(eq(socialFollows.id, row.id));
+		} else {
+			await db.insert(socialFollows).values({ gameId, characterId: character.id, youFollow: true, ...back });
+		}
+		return { following: true, followsYou: followedBack || !!row?.followsYou, followedBack, name: character.name };
+	}
+
+	/**
+	 * Message someone you follow who follows you back: they go in your phone
+	 * (met on Lens, `LENS_LOCATION_ID`) with a notice in the new thread, and
+	 * the texting carries on there. Takes no time.
+	 */
+	async message(gameId: number, userId: number, characterId: unknown) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const character = await this.stranger(game, userId, characterId);
+		const [row] = await db
+			.select()
+			.from(socialFollows)
+			.where(and(eq(socialFollows.gameId, gameId), eq(socialFollows.characterId, character.id), eq(socialFollows.followsYou, true)))
+			.limit(1);
+		if (!row) throw new GameActionError(`${character.name} doesn't follow you, so they won't see a message`, 409);
+		await contactService.addMatch(game, character.id, LENS_LOCATION_ID);
+		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		await textService.notice(userId, character.id, `[${userName} and ${character.name} follow each other on ${SOCIAL_APP_NAME} and started talking there]`);
+		await lifeService.log(game, 'social', `You and ${character.name} got talking on ${SOCIAL_APP_NAME}. They're in your phone now.`, 'good');
+		return { characterId: character.id, name: character.name };
+	}
+
+	/** Write your bio. Takes no time. */
+	async setBio(gameId: number, userId: number, text: unknown) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const bio = typeof text === 'string' ? text.trim().replace(/\s+/g, ' ') : '';
+		if (bio.length > BIO_MAX) throw new GameActionError(`Keep it under ${BIO_MAX} characters`, 400);
+		await db.update(games).set({ lensBio: bio }).where(eq(games.id, gameId));
+		return { bio };
+	}
+
+	/** Delete a post of yours (the followers it brought stay). Takes no time. */
+	async remove(gameId: number, userId: number, postId: unknown) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const post = await this.getPost(gameId, postId);
+		if (post.characterId !== null) throw new GameActionError("That's not your post", 403);
+		await db.delete(socialPosts).where(and(eq(socialPosts.id, post.id), isNull(socialPosts.characterId)));
+		return { removed: true };
 	}
 }
 

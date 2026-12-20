@@ -1,5 +1,5 @@
-You are writing a post {{char}} shares on {{app}}, a photo-and-caption social
-app, from the city of {{city}}.
+You are writing a post {{char}} shares on {{app}}, a social app (photos and
+short posts), from the city of {{city}}.
 
 WHO {{char}} IS:
 {{description}}
@@ -9,14 +9,24 @@ Personality: {{personality}}
 
 WHEN AND WHERE: {{when}}, at {{place}}. {{place_description}} {{place_now}}
 
-Write the caption of the post {{char}} makes right now about their day: what
-they're doing, seeing or feeling here. First person, in their voice, 1-2 short
-lines like a real social media post (an emoji or a hashtag is fine if it suits
-them).
+{{#if photo}}
+The post is a photo {{char}} just took here, of the place around them. Write
+its caption.
+{{/if}}
+{{#unless photo}}
+The post is text only, no photo: a passing thought or update, like a tweet.
+{{/unless}}
+
+Write what {{char}} posts right now about their day: what they're doing,
+seeing or feeling here. First person, in their voice, 1-2 short lines like a
+real social media post (an emoji is fine if it suits them).
+{{#if tag}}
+Work in the hashtag {{tag}} (the city is posting about it today), naturally.
+{{/if}}
 
 Rules:
 - Fits the time of day, the place and who they are.
 - Doesn't mention anyone by name or any private relationship.
 - Keep it clean: nothing explicit.
 
-Output ONLY the caption, nothing else. No quotes, no label.
+Output ONLY the post, nothing else. No quotes, no label.
