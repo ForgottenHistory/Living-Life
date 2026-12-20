@@ -390,8 +390,14 @@ work means walking the city.
   **Quit** takes no time.
 - **Work runs the rest of the current shift and pays on the spot.** You must be
   at the workplace, on a workday, inside the shift. **Paid by the minute**
-  (`payFor`): arriving at 09:40 for a 09:00 shift = 40 minutes less pay. You end
-  exactly at the shift's end, so a shift can't be worked twice. The 409 for off-shift names the next shift.
+  (`payFor`): arriving at 09:40 for a 09:00 shift = 40 minutes less pay.
+  **You pick when to clock out** (`ShiftEndModal`: the hours from the next
+  one to the shift's end, preselected to the end; `POST …/work`
+  `{ endHour }`, default the end). Leaving early pays less and earns its
+  share of the shift's performance ("left early" in the note). **One go per
+  shift**: once there's a `worked_shifts` row for today at that career
+  (`employmentService.workedToday`, also in the city page's data), Work reads
+  "Clocked out for today" and the server 409s. The 409 for off-shift names the next shift.
 - **Shifts stay inside one day** (`end` <= 24; the bartender's 18:00–24:00 ends
   at midnight and rolls the clock to the next day). Allowing past-midnight
   shifts would mean deciding which day a 01:00 hour belongs to. Each shift must
@@ -495,7 +501,8 @@ shifts have no consequence".
   your own career at your rank. `NO_CAREER` (careerService) clears it all
   (quit, fired); rank is lost on quitting.
 - **Performance** (constants in `jobs.ts`): a full shift on time
-  (`LATE_GRACE_MINUTES`) +6; late = its share of 6, −3; ravenous / exhausted
+  (`LATE_GRACE_MINUTES`) +6; a shorter one (late, or clocking out early) its
+  share of 6, and late −3 on top; ravenous / exhausted
   at the start −3 each. **Missed shifts** −12: the `careers` catch-up walks
   every shift that ended since `careerCheckedTo` (and started after
   `jobSince`, so the shift you were hired during isn't yours to miss) with no

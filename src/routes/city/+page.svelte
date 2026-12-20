@@ -4,6 +4,7 @@
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import SleepModal from '$lib/components/game/SleepModal.svelte';
 	import MiniGameModal from '$lib/components/game/MiniGameModal.svelte';
+	import ShiftEndModal from '$lib/components/game/ShiftEndModal.svelte';
 	import { miniGameForCareer, type MiniGame } from '$lib/game/minigames';
 	import CallOverModal from '$lib/components/game/CallOverModal.svelte';
 	import TravelModal from '$lib/components/game/TravelModal.svelte';
@@ -431,12 +432,16 @@
 		act('ignore', `/api/games/${game.id}/encounter/dismiss`);
 	}
 
-	async function work() {
+	// Picking when to clock out, before a shift
+	let shiftEndOpen = $state(false);
+
+	async function work(endHour: number) {
+		shiftEndOpen = false;
 		if (busy || miniGame) return;
 		const offer = miniGameForCareer(game.jobId);
 		const score = offer ? await playMiniGame(offer, 'performance') : null;
 		const result = await passTime('work', `Working as a ${myJob?.title ?? 'worker'}…`, here.name, `/api/games/${game.id}/work`, {
-			body: { miniGame: score },
+			body: { miniGame: score, endHour },
 			withTime: false
 		});
 		if (result) {
@@ -755,14 +760,16 @@
 											<div class="flex items-center gap-2 flex-shrink-0">
 												{#if mine}
 													<button
-														onclick={work}
-														disabled={busy !== null || !onShift || tooHungryToWork}
+														onclick={() => (shiftEndOpen = true)}
+														disabled={busy !== null || !onShift || tooHungryToWork || data.workedToday}
 														class="px-5 py-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] rounded-xl font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap tabular-nums"
 													>
-														{#if onShift && tooHungryToWork}
+														{#if onShift && data.workedToday}
+															Clocked out for today
+														{:else if onShift && tooHungryToWork}
 															Too hungry to work
 														{:else if onShift}
-															{busy === 'work' ? 'Working…' : `Work until ${hourLabel(job.shift.end)} · +${formatMoney(payFor(job, minutesLeftInShift(job, game.hour, game.minute)))}`}
+															{busy === 'work' ? 'Working…' : `Work… · up to +${formatMoney(payFor(job, minutesLeftInShift(job, game.hour, game.minute)))}`}
 														{:else}
 															Not on shift
 														{/if}
@@ -846,6 +853,10 @@
 			</div>
 		</section>
 	</div>
+
+	{#if myJob}
+		<ShiftEndModal bind:show={shiftEndOpen} job={myJob} hour={game.hour} minute={game.minute} onStart={work} />
+	{/if}
 
 	{#if miniGame}
 		<MiniGameModal game={miniGame.game} reward={miniGame.reward} onDone={miniGameDone} />

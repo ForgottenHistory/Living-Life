@@ -4,7 +4,7 @@ import { GameActionError } from '$lib/server/services/gameService';
 import { employmentService } from '$lib/server/services/employmentService';
 import { parseMiniGameScore } from '$lib/game/minigames';
 
-// POST /api/games/[gameId]/work - Work the rest of the current shift ({ miniGame?: 0-1 })
+// POST /api/games/[gameId]/work - Work the rest of the current shift ({ miniGame?: 0-1, endHour?: clock-out hour })
 export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const userId = cookies.get('userId');
 	if (!userId) {
@@ -18,7 +18,7 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 
 	const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 	try {
-		const result = await employmentService.work(gameId, parseInt(userId), parseMiniGameScore(body.miniGame));
+		const result = await employmentService.work(gameId, parseInt(userId), parseMiniGameScore(body.miniGame), typeof body.endHour === 'number' ? body.endHour : null);
 		if (!result) {
 			return json({ error: 'Game not found' }, { status: 404 });
 		}

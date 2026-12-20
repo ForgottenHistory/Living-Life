@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { games, workedShifts } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { gameService, GameActionError, type ActionResult } from './gameService';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
@@ -137,6 +137,17 @@ class EmploymentService {
 		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
+	/** Whether you've already clocked out of today's shift at the job you hold. */
+	async workedToday(game: Game): Promise<boolean> {
+		if (!game.jobId) return false;
+		const [row] = await db
+			.select({ id: workedShifts.id })
+			.from(workedShifts)
+			.where(and(eq(workedShifts.gameId, game.id), eq(workedShifts.careerId, game.jobId), eq(workedShifts.day, game.day)))
+			.limit(1);
+		return row !== undefined;
+	}
+
 	/** Leave your job. Takes no time. */
 	async quit(gameId: number, userId: number): Promise<Game | null> {
 		const game = await gameService.getGameById(gameId, userId);
@@ -162,11 +173,14 @@ class EmploymentService {
 
 	/**
 	 * Work the rest of the current shift. You must be at the workplace during
-	 * your shift; arriving late means fewer hours and less pay. Paid on the spot.
+	 * your shift; arriving late means fewer hours and less pay. You clock out
+	 * at `endHour` (default: the shift's end), so leaving early means less pay
+	 * and a smaller share of the shift's performance. One go per shift: once
+	 * you've clocked out, today's shift is done. Paid on the spot.
 	 * `miniGame` is the shift's mini game score (0-1), null when skipped: a
 	 * good one adds performance (`miniGamePerformance`).
 	 */
-	async work(gameId: number, userId: number, miniGame: number | null = null): Promise<WorkResult | null> {
+	async work(gameId: number, userId: number, miniGame: number | null = null, endHour: number | null = null): Promise<WorkResult | null> {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
 
@@ -189,20 +203,29 @@ class EmploymentService {
 			throw new GameActionError("You're too hungry to work. Eat something first.", 409);
 		}
 
-		// Paid by the minute: turning up at 09:40 for a 09:00 shift costs you 40.
-		const minutes = minutesLeftInShift(job, game.hour, game.minute);
+		if (await this.workedToday(game)) throw new GameActionError("You've already clocked out of today's shift", 409);
+
+		const clockOut = endHour ?? job.shift.end;
+		if (!Number.isInteger(clockOut) || clockOut <= game.hour || clockOut > job.shift.end) {
+			throw new GameActionError(`Clock out on the hour, after now and by ${hourLabel(job.shift.end)}`, 400);
+		}
+
+		// Paid by the minute: turning up at 09:40 for a 09:00 shift costs you 40,
+		// and so does leaving 40 minutes early.
+		const minutes = minutesLeftInShift(job, game.hour, game.minute) - (job.shift.end - clockOut) * MINUTES_PER_HOUR;
 		const earned = payFor(job, minutes);
 		const spent = spendTime(game, minutes);
 
-		// Performance: a full shift on time is the best you can do; late counts
-		// for its share, less a penalty; turning up ravenous or exhausted shows.
+		// Performance: the shift's share of a full one, less a penalty for
+		// turning up late; turning up ravenous or exhausted shows.
 		const whole = shiftMinutes(job);
-		const onTime = minutes >= whole - LATE_GRACE_MINUTES;
-		let change = onTime
-			? PERFORMANCE_FULL_SHIFT
-			: Math.round(PERFORMANCE_FULL_SHIFT * (minutes / whole)) - PERFORMANCE_LATE_PENALTY;
+		const late = game.hour * MINUTES_PER_HOUR + game.minute - job.shift.start * MINUTES_PER_HOUR > LATE_GRACE_MINUTES;
+		const leftEarly = clockOut < job.shift.end;
+		let change = Math.round(PERFORMANCE_FULL_SHIFT * Math.min(1, minutes / (whole - (late ? 0 : LATE_GRACE_MINUTES))));
+		if (late) change -= PERFORMANCE_LATE_PENALTY;
 		const reasons: string[] = [];
-		if (!onTime) reasons.push('late');
+		if (late) reasons.push('late');
+		if (leftEarly) reasons.push('left early');
 		if (game.hunger >= WORN_OUT_HUNGER) {
 			change -= PERFORMANCE_WORN_OUT_PENALTY;
 			reasons.push('starving');
