@@ -167,7 +167,7 @@
 	<div>
 		<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Market cap</p>
 		<p class="text-3xl font-semibold text-[var(--text-primary)] tabular-nums">{compactMoney(mcap)}</p>
-		<p class="text-sm tabular-nums {gainClass(rangeChange)}">{changeLabel(rangeChange)} <span class="text-[var(--text-muted)]">in {range === 'All' ? 'its life' : range}</span></p>
+		<p class="text-sm tabular-nums {gainClass(rangeChange)}">{changeLabel(rangeChange)} <span class="text-[var(--text-muted)]">in {RANGES.find((r) => r.id === range)!.minutes >= age ? 'its life' : range}</span></p>
 	</div>
 
 	{#if isRugged}
