@@ -12,8 +12,8 @@
 	let autoWrapActions = $state(false);
 	let sceneRecallPercent = $state(15);
 	let textImageCooldown = $state(3);
-	let textProactiveChance = $state(20);
-	let strangerTextChance = $state(5);
+	let textsPerDay = $state(1.5);
+	let strangerTextShare = $state(25);
 	let textReactionCooldown = $state(4);
 	let textThoughtFrequency = $state(5);
 	let textMoodFrequency = $state(5);
@@ -42,8 +42,8 @@
 				autoWrapActions = data.autoWrapActions ?? false;
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 				textImageCooldown = data.textImageCooldown ?? 3;
-				textProactiveChance = data.textProactiveChance ?? 20;
-				strangerTextChance = data.strangerTextChance ?? 5;
+				textsPerDay = data.textsPerDay ?? 1.5;
+				strangerTextShare = data.strangerTextShare ?? 25;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
 				textThoughtFrequency = data.textThoughtFrequency ?? 5;
 				textMoodFrequency = data.textMoodFrequency ?? 5;
@@ -70,13 +70,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -572,28 +572,27 @@
 								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
 									<p class="font-medium text-[var(--text-primary)] mb-1">Texts Out of the Blue</p>
 									<p class="text-sm text-[var(--text-muted)] mb-4">
-										When travelling, waiting, eating or a work shift turns up nobody, the chance
-										that someone in your phone texts you first. They may bring up a time you met.
-										0 turns it off.
+										How many texts you get out of the blue in a game day, on average, from
+										people in your phone and strangers together. Someone in your phone may
+										bring up a time you met. 0 turns it off.
 									</p>
 									<label class="flex items-center gap-4">
 										<input
 											type="number"
 											min="0"
-											max="100"
-											step="1"
-											bind:value={textProactiveChance}
+											step="0.5"
+											bind:value={textsPerDay}
 											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 										/>
-										<span class="text-[var(--text-muted)]">%</span>
+										<span class="text-[var(--text-muted)]">a day</span>
 									</label>
 								</div>
 								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
 									<p class="font-medium text-[var(--text-primary)] mb-1">Texts From Strangers</p>
 									<p class="text-sm text-[var(--text-muted)] mb-4">
-										At the same moments, the chance that a number you don't have texts you:
-										someone who got the wrong number (and might become someone you know), or a
-										scammer after your money. 0 turns it off.
+										How many of those come from a number you don't have: someone who got the
+										wrong number (and might become someone you know), or a scammer after your
+										money. 0 means only people in your phone.
 									</p>
 									<label class="flex items-center gap-4">
 										<input
@@ -601,7 +600,7 @@
 											min="0"
 											max="100"
 											step="1"
-											bind:value={strangerTextChance}
+											bind:value={strangerTextShare}
 											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 										/>
 										<span class="text-[var(--text-muted)]">%</span>

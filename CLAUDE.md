@@ -1886,10 +1886,20 @@ mutual (giving yours or getting theirs both count).
   - The parser strips `*` and backticks but not `_` (state ids have them).
   - Not ported from Cupid: voice, unmatch, background "Mood" effects.
 - **Texts out of the blue** (Cupid-AI's proactive messages,
-  `textService.textFirst`): when travel, wait, eat or a work shift turns up
-  no encounter (and you didn't pass out; not Call over, someone's coming),
-  `users.textProactiveChance` percent (General settings → Phone, default 20,
-  0 = never) that a random contact texts you. **Background, never awaited**
+  `textService.textFirst`): a random contact texts you. **Paced by the game
+  clock, not per action** (`$lib/game/textPacing.ts`; a chance per action
+  sent several a day): about `users.textsPerDay` a game day (General
+  settings → Phone, default 1.5, 0 = never), contacts and strangers
+  together, `users.strangerTextShare` percent (default 25) from strangers
+  (below). The next one is scheduled on the life (`games.nextTextAt`,
+  `absMinutes`; the gap is the average ± half, `nextTextGap`; a life's
+  first look only starts the clock) and claimed compare-and-set by
+  `gameService.maybeTextFirst` after travel, wait, eat, a shift and the
+  other clock-moving actions that turn up no encounter (not if you passed
+  out; not Call over, someone's coming). If the kind picked has nobody to
+  send it, the other kind gets the turn. (`db:push` asks if `texts_per_day`
+  and `stranger_text_share` are renames of the old percent columns: pick
+  create; the old ones are dropped.) **Background, never awaited**
   (`gameService.maybeTextFirst`): costs no time, stamped at the action's end
   time, failures only logged. The first text since swapping numbers is an
   icebreaker (`text_proactive_first.txt`, always sent); later ones ask the
@@ -1933,9 +1943,8 @@ number, or a scammer after your money. They open alike on purpose (the
 crypto "mentor" starts with a wrong-number text) and both show as a bare
 number, so you can't tell at a glance.
 
-- **When**: next to texts out of the blue (`gameService.maybeTextFirst`), in
-  the background, `users.strangerTextChance` percent (General settings →
-  Phone, default 5, 0 = never). A wrong number at `WRONG_NUMBER_SHARE` when
+- **When**: `users.strangerTextShare` percent of the texts out of the blue
+  (paced as above, `unknownNumberService.textNow`). A wrong number at `WRONG_NUMBER_SHARE` when
   someone in the library is unmet (no contact, conversation or unknown
   thread in this life); only one con at a time.
 - **Tables**: `unknown_threads` (kind `wrong_number` with `characterId` and

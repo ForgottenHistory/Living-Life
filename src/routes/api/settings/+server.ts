@@ -39,8 +39,8 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		textReactionCooldown: user.textReactionCooldown,
 		textThoughtFrequency: user.textThoughtFrequency,
 		textMoodFrequency: user.textMoodFrequency,
-		textProactiveChance: user.textProactiveChance,
-		strangerTextChance: user.strangerTextChance,
+		textsPerDay: user.textsPerDay,
+		strangerTextShare: user.strangerTextShare,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -53,7 +53,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -90,8 +90,8 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		autoWorldStateMinMessages?: number;
 		autoWorldStateMaxMessages?: number;
 		textImageCooldown?: number;
-		textProactiveChance?: number;
-		strangerTextChance?: number;
+		textsPerDay?: number;
+		strangerTextShare?: number;
 		textReactionCooldown?: number;
 		textThoughtFrequency?: number;
 		textMoodFrequency?: number;
@@ -111,30 +111,25 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	if (typeof autoWorldStateMinMessages === 'number') updateData.autoWorldStateMinMessages = autoWorldStateMinMessages;
 	if (typeof autoWorldStateMaxMessages === 'number') updateData.autoWorldStateMaxMessages = autoWorldStateMaxMessages;
 
-	// Chance of a text out of the blue: a whole percent, 0 for never
-	if (textProactiveChance !== undefined) {
-		if (
-			typeof textProactiveChance !== 'number' ||
-			!Number.isInteger(textProactiveChance) ||
-			textProactiveChance < 0 ||
-			textProactiveChance > 100
-		) {
-			return json({ error: 'The chance of a text must be a whole percent, 0-100' }, { status: 400 });
+	// Texts out of the blue per game day: any number from 0 (never) up
+	if (textsPerDay !== undefined) {
+		if (typeof textsPerDay !== 'number' || !Number.isFinite(textsPerDay) || textsPerDay < 0) {
+			return json({ error: 'Texts per day must be a number, 0 or more' }, { status: 400 });
 		}
-		updateData.textProactiveChance = textProactiveChance;
+		updateData.textsPerDay = textsPerDay;
 	}
 
-	// Chance of a text from a number you don't have: a whole percent, 0 for never
-	if (strangerTextChance !== undefined) {
+	// Share of them from numbers you don't have: a whole percent
+	if (strangerTextShare !== undefined) {
 		if (
-			typeof strangerTextChance !== 'number' ||
-			!Number.isInteger(strangerTextChance) ||
-			strangerTextChance < 0 ||
-			strangerTextChance > 100
+			typeof strangerTextShare !== 'number' ||
+			!Number.isInteger(strangerTextShare) ||
+			strangerTextShare < 0 ||
+			strangerTextShare > 100
 		) {
-			return json({ error: 'The chance of a stranger texting must be a whole percent, 0-100' }, { status: 400 });
+			return json({ error: 'The share from strangers must be a whole percent, 0-100' }, { status: 400 });
 		}
-		updateData.strangerTextChance = strangerTextChance;
+		updateData.strangerTextShare = strangerTextShare;
 	}
 
 	// Replies between photos: a whole number, 0 for none
@@ -171,5 +166,5 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare });
 };

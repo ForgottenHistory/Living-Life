@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, contacts, conversations, games, messages, unknownTexts, unknownThreads, users } from '../db/schema';
+import { characters, contacts, conversations, games, messages, unknownTexts, unknownThreads } from '../db/schema';
 import type { Character, Game, Message, UnknownText, UnknownThread } from '../db/schema';
 import { and, asc, desc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
@@ -17,7 +17,6 @@ import { spendTimeAwake } from '$lib/game/needs';
 import { formatMoney } from '$lib/game/money';
 import { skillLevel } from '$lib/game/skills';
 import {
-	DEFAULT_STRANGER_TEXT_CHANCE,
 	FOLLOW_UP_HOURS,
 	MAX_FOLLOW_UPS,
 	SCAMS,
@@ -69,8 +68,8 @@ function nowLine(game: Moment): string {
 }
 
 /**
- * Texts from numbers you don't have (unknownNumbers.ts): after an action that
- * turns up nobody, `users.strangerTextChance` percent that a stranger texts.
+ * Texts from numbers you don't have (unknownNumbers.ts): `users.strangerTextShare`
+ * percent of the texts out of the blue, paced by textPacing.ts.
  *
  * - **A wrong number**: a library character you haven't met, texting someone
  *   in their own life (`text_wrong_number.txt`). Reply and they find out;
@@ -91,18 +90,19 @@ function nowLine(game: Moment): string {
  * encounter.
  */
 class UnknownNumberService {
-	/** After an action with nobody around: maybe a stranger texts. Fire and forget. */
-	maybeText(game: Game, userId: number): void {
-		this.maybeTextNow(game, userId).catch((error) => console.error('📵 Unknown number text failed:', error));
+	/** After an action: scammers left on read may nudge. Fire and forget. */
+	nudgeLater(game: Game, userId: number): void {
+		if (game.encounterConversationId !== null) return;
+		this.nudge(game, userId).catch((error) => console.error('📵 Unknown number nudge failed:', error));
 	}
 
-	async maybeTextNow(game: Game, userId: number): Promise<void> {
-		if (game.encounterConversationId !== null) return;
-		await this.nudge(game, userId);
-		const [user] = await db.select({ chance: users.strangerTextChance }).from(users).where(eq(users.id, userId)).limit(1);
-		const chance = user?.chance ?? DEFAULT_STRANGER_TEXT_CHANCE;
-		if (Math.random() * 100 >= chance) return;
-
+	/**
+	 * A stranger texts now: a wrong number or a scam. When it's due is
+	 * `gameService.maybeTextFirst`'s call (textPacing.ts). False when nobody
+	 * can (nobody left to get the wrong number and a con already on).
+	 */
+	async textNow(game: Game, userId: number): Promise<boolean> {
+		if (game.encounterConversationId !== null) return false;
 		const stranger = await this.wrongNumberCandidate(game, userId);
 		// One con at a time: a scammer still working on you keeps the line busy
 		const conning = await db
@@ -116,7 +116,10 @@ class UnknownNumberService {
 			await this.startWrongNumber(game, userId, stranger);
 		} else if (canScam) {
 			await this.startScam(game, userId, pick(scams));
+		} else {
+			return false;
 		}
+		return true;
 	}
 
 	/** Someone in the library you haven't met in this life and isn't texting you already. */
@@ -217,7 +220,7 @@ class UnknownNumberService {
 	 * MAX_FOLLOW_UPS), then go quiet. Templated, no LLM. Wrong numbers don't:
 	 * they didn't mean to text you.
 	 */
-	private async nudge(game: Game, userId: number): Promise<void> {
+	async nudge(game: Game, userId: number): Promise<void> {
 		const open = await db
 			.select()
 			.from(unknownThreads)

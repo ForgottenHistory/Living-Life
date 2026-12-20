@@ -24,8 +24,8 @@ export const users = sqliteTable('users', {
 	textImageCooldown: integer('text_image_cooldown').notNull().default(3), // Fewest replies between photos in a text thread (0 = none), Cupid-AI's image cooldown
 	textReactionCooldown: integer('text_reaction_cooldown').notNull().default(4), // Fewest texts of yours between reactions to them (0 = none)
 	textThoughtFrequency: integer('text_thought_frequency').notNull().default(5), // Their inner thought shows every N replies in a text thread (0 = off), Cupid-AI's thought frequency
-	textProactiveChance: integer('text_proactive_chance').notNull().default(20), // Percent chance a contact texts you after an action that turns up no encounter (0 = never), Cupid-AI's proactive messages
-	strangerTextChance: integer('stranger_text_chance').notNull().default(5), // Percent chance a number you don't have texts you after an action that turns up nobody: a wrong number or a scammer (unknownNumbers.ts; 0 = never)
+	textsPerDay: real('texts_per_day').notNull().default(1.5), // Texts out of the blue per game day, on average, from contacts and strangers together (textPacing.ts; 0 = never), Cupid-AI's proactive messages
+	strangerTextShare: integer('stranger_text_share').notNull().default(25), // Percent of those that come from a number you don't have: a wrong number or a scammer (unknownNumbers.ts)
 	textMoodFrequency: integer('text_mood_frequency').notNull().default(5), // A text thread's mood, goal and state are decided again every N replies (0 = only when unset or after time passes)
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
@@ -410,6 +410,9 @@ export const games = sqliteTable('games', {
 	newsLoggedDay: integer('news_logged_day').notNull().default(0),
 	recapWeek: integer('recap_week').notNull().default(1),
 	eventDone: text('event_done'),
+	// When the next text out of the blue is due (absMinutes; null = not
+	// scheduled yet), from a contact or a stranger: textPacing.ts.
+	nextTextAt: integer('next_text_at'),
 
 	// The casino's tally this life (net won, negative = lost), for the profile.
 	casinoNet: real('casino_net').notNull().default(0),

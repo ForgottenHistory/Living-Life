@@ -1,6 +1,6 @@
 import { db } from '../db';
-import { games } from '../db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { games, users } from '../db/schema';
+import { eq, and, desc, isNull } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import {
 	DEFAULT_START_HOUR,
@@ -24,6 +24,8 @@ import {
 } from '$lib/game/city';
 import { getHome, isHomeId, sleepPlaceId, sleepQualityOf } from '$lib/game/homes';
 import { travelMinutes } from '$lib/game/transport';
+import { DEFAULT_STRANGER_TEXT_SHARE, DEFAULT_TEXTS_PER_DAY, nextTextGap } from '$lib/game/textPacing';
+import { absMinutes } from '$lib/game/jobs';
 import { bouncerProblem } from '$lib/game/wardrobe';
 import { GameActionError } from './gameActionError';
 import { lifeService } from './lifeService';
@@ -389,15 +391,46 @@ class GameService {
 	}
 
 	/**
-	 * Nobody turned up: someone in your phone may text you instead
-	 * (`textService.textFirst`, in the background), or a stranger
-	 * (`unknownNumberService`). Not if you passed out.
+	 * After an action where nobody turned up: is a text out of the blue due?
+	 * About `users.textsPerDay` a game day (textPacing.ts), however many
+	 * actions fill it; `users.strangerTextShare` percent of them from a number
+	 * you don't have (`unknownNumberService`), the rest from someone in your
+	 * phone (`textService.textFirst`). If the one picked has nobody to send it,
+	 * the other kind gets the turn. In the background; not if you passed out.
+	 * Scammers left on read nudge on their own clock either way.
 	 */
 	maybeTextFirst(game: Game, userId: number, passedOut: number | null): void {
 		if (passedOut !== null || game.encounterCharacterId !== null) return;
-		textService.textFirst(game, userId).catch((error) => console.error('📨 Text out of the blue failed:', error));
-		// And sometimes a number you don't have: a wrong number or a scammer
-		unknownNumberService.maybeText(game, userId);
+		unknownNumberService.nudgeLater(game, userId);
+		this.textOutOfTheBlue(game, userId).catch((error) => console.error('📨 Text out of the blue failed:', error));
+	}
+
+	private async textOutOfTheBlue(game: Game, userId: number): Promise<void> {
+		const [user] = await db
+			.select({ perDay: users.textsPerDay, strangerShare: users.strangerTextShare })
+			.from(users)
+			.where(eq(users.id, userId))
+			.limit(1);
+		const perDay = user?.perDay ?? DEFAULT_TEXTS_PER_DAY;
+		const now = absMinutes(game.day, game.hour, game.minute);
+		const gap = nextTextGap(perDay);
+		if (gap === null) return;
+		// The first look only starts the clock, as a new life shouldn't open on a text
+		const due = game.nextTextAt;
+		if (due !== null && now < due) return;
+		// Claimed compare-and-set, so two actions in a row can't both send one
+		const [claimed] = await db
+			.update(games)
+			.set({ nextTextAt: now + gap })
+			.where(and(eq(games.id, game.id), due === null ? isNull(games.nextTextAt) : eq(games.nextTextAt, due)))
+			.returning({ id: games.id });
+		if (!claimed || due === null) return;
+
+		const strangerFirst = Math.random() * 100 < (user?.strangerShare ?? DEFAULT_STRANGER_TEXT_SHARE);
+		const kinds = strangerFirst
+			? [() => unknownNumberService.textNow(game, userId), () => textService.textFirst(game, userId)]
+			: [() => textService.textFirst(game, userId), () => unknownNumberService.textNow(game, userId)];
+		for (const send of kinds) if (await send()) return;
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

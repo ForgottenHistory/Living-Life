@@ -146,11 +146,12 @@ class TextService {
 	}
 
 	/**
-	 * Cupid-AI's proactive message, at a moment of the game: after an action
-	 * that turned up no encounter, a contact may text you out of the blue
-	 * (`users.textProactiveChance` percent, 0 = never), picked at random from
-	 * your phone. Run in the background, never awaited: it costs no time and
-	 * the text arrives when it's written, stamped at `game`'s time.
+	 * Cupid-AI's proactive message: a contact, picked at random from your
+	 * phone, texts you out of the blue. When is `gameService.maybeTextFirst`'s
+	 * call (textPacing.ts). Run in the background, never awaited: it costs no
+	 * time and the text arrives when it's written, stamped at `game`'s time.
+	 * False when there's nobody to text you; true once someone was picked,
+	 * even if they then decide not to.
 	 *
 	 * The first text since swapping numbers is an icebreaker
 	 * (`text_proactive_first.txt`) and always goes. Later ones ask the Decision
@@ -162,15 +163,13 @@ class TextService {
 	 * The sidebar hears of it over the socket (`text-received`, the user's room)
 	 * and shows it unread. Failures are only logged: nobody is waiting on it.
 	 */
-	async textFirst(game: Game, userId: number): Promise<void> {
-		const [user] = await db.select({ chance: users.textProactiveChance }).from(users).where(eq(users.id, userId)).limit(1);
-		if (!user || Math.random() * 100 >= user.chance) return;
+	async textFirst(game: Game, userId: number): Promise<boolean> {
 		const people = (await contactService.list(game)).filter((c) => !c.nearby);
-		if (people.length === 0) return;
+		if (people.length === 0) return false;
 		const pick = people[Math.floor(Math.random() * people.length)];
 		const thread = await this.open(userId, pick.characterId);
 		// The life must still be this one, and nobody must be with you by now
-		if (!thread || thread.game.id !== game.id || thread.game.encounterConversationId !== null) return;
+		if (!thread || thread.game.id !== game.id || thread.game.encounterConversationId !== null) return false;
 		const { conversation, character, contact } = thread;
 
 		const settings = await llmSettingsService.getUserSettings(userId);
@@ -204,7 +203,7 @@ class TextService {
 				transcript: transcriptOf(history, character.name, userInfo.name),
 				gap: durationLabel(gapMinutes)
 			});
-			if (!decision.shouldSend) return;
+			if (!decision.shouldSend) return true;
 		}
 
 		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, true);
@@ -226,11 +225,12 @@ class TextService {
 			TEXT_PROMPT_KEY
 		);
 		const lines = [...(outcome.photo ? [outcome.photo.content] : []), ...splitLines(reply.content)];
-		if (lines.length === 0) return;
+		if (lines.length === 0) return true;
 		await this.writeReply(thread, lines, game, reply.reasoning);
 		getSocketServer()
 			?.to(`user-${userId}`)
 			.emit('text-received', { characterId: character.id, name: character.name });
+		return true;
 	}
 
 	/**

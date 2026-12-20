@@ -8,9 +8,6 @@
  * bare number until a wrong number becomes someone you know.
  */
 
-/** Percent chance, after an action that turns up nobody, that a stranger texts (the user's default; General settings → Phone). */
-export const DEFAULT_STRANGER_TEXT_CHANCE = 5;
-
 /** A stranger's text is a real person's wrong number this share of the time (when someone in the library is left to send one). */
 export const WRONG_NUMBER_SHARE = 0.45;
 
