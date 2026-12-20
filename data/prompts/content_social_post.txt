@@ -1,5 +1,5 @@
 You are writing a post {{char}} shares on {{app}}, a social app (photos and
-short posts), from the city of {{city}}.
+short posts, part Instagram, part Twitter), from the city of {{city}}.
 
 WHO {{char}} IS:
 {{description}}
@@ -9,24 +9,42 @@ Personality: {{personality}}
 
 WHEN AND WHERE: {{when}}, at {{place}}. {{place_description}} {{place_now}}
 
+THE CITY TODAY: {{city_today}}
+
 {{#if photo}}
 The post is a photo {{char}} just took here, of the place around them. Write
 its caption.
 {{/if}}
 {{#unless photo}}
-The post is text only, no photo: a passing thought or update, like a tweet.
+The post is text only, no photo, like a tweet.
 {{/unless}}
 
-Write what {{char}} posts right now about their day: what they're doing,
-seeing or feeling here. First person, in their voice, 1-2 short lines like a
-real social media post (an emoji is fine if it suits them).
+WHAT KIND OF POST: {{kind}}
+
+{{#if recent}}
+{{char}}'s last posts (don't repeat these, or their topic or opening):
+{{recent}}
+{{/if}}
+
+Write it the way {{char}} would actually post: their voice, their opinions,
+their humour or their mess. Real people's posts are specific, opinionated,
+petty, funny or dramatic; they are not postcards about the weather. Short:
+one to three lines. Lowercase, slang, emoji or none at all, whatever fits
+them. The place can be the backdrop or not come up at all.
 {{#if tag}}
 Work in the hashtag {{tag}} (the city is posting about it today), naturally.
 {{/if}}
 
 Rules:
-- Fits the time of day, the place and who they are.
-- Doesn't mention anyone by name or any private relationship.
+- Fits who they are: a shy character's hot take is still a bit shy.
+- Never say "Just" or "Another day" to open, and no generic positivity
+  ("living my best life", "grateful", "vibes").
+{{#if other}}
+- {{other}} is the only person to name. Nobody else.
+{{/if}}
+{{#unless other}}
+- Doesn't name anyone.
+{{/unless}}
 - Keep it clean: nothing explicit.
 
 Output ONLY the post, nothing else. No quotes, no label.

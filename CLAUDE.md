@@ -1160,7 +1160,15 @@ pure helpers are in `apps.ts`.
   starts the clock), from a random public place open then. A **templated
   line** (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by
   the Content LLM (`content_social_post.txt`, told whether it's a photo and
-  which tag to use), so the feed works offline. `PHOTO_POST_CHANCE` (0.2) of posts
+  which tag to use), so the feed works offline. **Each post has a kind**
+  (`POST_KINDS` in `lens.ts`, `pickPostKind` by weight; the user found the
+  posts boring): life update, hot take, rant, joke, vague-post, thirst trap,
+  question, brag, overshare, reacting to the city today, what's happening
+  here, and **beef** aimed at another library character by name (a
+  non-mutual first). The writer also gets the day's headline, weather,
+  events on and season, and their last `RECENT_POSTS_SHOWN` posts so they
+  don't repeat. A personal copy of the prompt won't have the new
+  variables (`kind`, `other`, `city_today`, `recent`). `PHOTO_POST_CHANCE` (0.2) of posts
   have a **photo: the place's art at that hour** (`postPhoto`, stored as
   `social_posts.photo`, so no image generation); `TAG_IN_POST_CHANCE` pick up
   a trending tag. **Home shows everyone's recent posts** (the last

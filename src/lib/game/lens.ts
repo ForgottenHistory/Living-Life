@@ -219,6 +219,53 @@ export function areMutuals(gameId: number, a: number, b: number): boolean {
 	return seeded('lens-mutual', gameId, Math.min(a, b), Math.max(a, b))() < NPC_MUTUAL_CHANCE;
 }
 
+// ── What characters post ──
+
+/**
+ * The kind of post a character writes, picked at random per post (by
+ * `weight`) so the feed isn't the same "nice coffee at the café" over and
+ * over. `line` goes into `content_social_post.txt` as what to write.
+ * `photo`: fits a photo caption (a photo of the place around them). `other`:
+ * it's about someone else in the library, named in the post (beef).
+ */
+export interface PostKind {
+	id: string;
+	weight: number;
+	line: string;
+	photo: boolean;
+	other?: boolean;
+}
+
+export const POST_KINDS: readonly PostKind[] = [
+	{ id: 'update', weight: 3, photo: true, line: 'A life update: something specific that happened to them today (work, money, family, dating, a plan that fell through or came good), the kind of detail only they would have.' },
+	{ id: 'hot_take', weight: 2, photo: false, line: 'A hot take: a strong, slightly controversial opinion (food, dating, work, the city, people) stated like fact, meant to start an argument in the replies.' },
+	{ id: 'rant', weight: 2, photo: false, line: 'A rant: properly annoyed about something specific and petty (a customer, a coworker, prices, the bus, a neighbour, someone who walks slowly), dramatic about it.' },
+	{ id: 'joke', weight: 2, photo: true, line: 'A joke or shitpost: a funny observation, an absurd one-liner or self-roast, the kind people screenshot.' },
+	{ id: 'vague', weight: 1.5, photo: false, line: 'A vague-post: cryptic and dramatic about someone or something without saying who or what ("some people really show you who they are"), so followers have to wonder.' },
+	{ id: 'thirst', weight: 1, photo: false, line: 'A thirst trap caption: feeling themselves, how good they look today or tonight, confident and flirty, fishing for compliments (suggestive at most, never explicit).' },
+	{ id: 'question', weight: 1, photo: false, line: 'A question to their followers: asks for opinions or advice on something real in their life, or a would-you-rather.' },
+	{ id: 'brag', weight: 1, photo: true, line: 'A humblebrag or a flex: a small win they want everyone to know about, pretending to be modest or not pretending at all.' },
+	{ id: 'confession', weight: 1, photo: false, line: 'An overshare: a slightly too honest confession or late-night thought they might regret posting.' },
+	{ id: 'city', weight: 1.5, photo: true, line: 'Their reaction to what is going on in the city today (the news, the weather, an event on), with an opinion about it.' },
+	{ id: 'place', weight: 1, photo: true, line: 'What is happening around them right here, right now: something they saw or overheard, with their take on it.' },
+	{ id: 'beef', weight: 1, photo: false, other: true, line: 'Beef: a petty, dramatic callout or subtweet aimed at {{other}}, named or so obvious everyone knows who it is (something {{other}} said, did or posted). Shady and funny, not hateful.' }
+];
+
+/** Pick a post kind: photo posts only from the ones that fit a photo, beef only with someone to aim it at. */
+export function pickPostKind(photo: boolean, hasOther: boolean, roll: number = Math.random()): PostKind {
+	const pool = POST_KINDS.filter((k) => (!photo || k.photo) && (hasOther || !k.other));
+	const total = pool.reduce((sum, k) => sum + k.weight, 0);
+	let at = roll * total;
+	for (const kind of pool) {
+		at -= kind.weight;
+		if (at < 0) return kind;
+	}
+	return pool[pool.length - 1];
+}
+
+/** Earlier posts of theirs shown to the writer, so a character doesn't repeat themselves. */
+export const RECENT_POSTS_SHOWN = 4;
+
 // ── Growth over time ──
 
 /**

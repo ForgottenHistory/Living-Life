@@ -1,7 +1,8 @@
 import { db } from '../db';
 import { characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
 import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
-import { and, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
+import type { PostKind } from '$lib/game/lens';
+import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import { gameService } from './gameService';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
@@ -17,7 +18,9 @@ import { absMinutes } from '$lib/game/jobs';
 import { DAYS_PER_WEEK, MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
 import { formatMoney } from '$lib/game/money';
-import { seeded } from '$lib/game/news';
+import { headlineText, seeded, weatherLine } from '$lib/game/news';
+import { eventsOn } from '$lib/game/events';
+import { seasonLine } from '$lib/game/seasons';
 import { skillLevel } from '$lib/game/skills';
 import { relationshipLevel } from '$lib/game/people';
 import {
@@ -53,6 +56,8 @@ import {
 	NPC_FRIEND_LIKE_CHANCE,
 	PUBLIC_POST_DAYS,
 	areMutuals,
+	pickPostKind,
+	RECENT_POSTS_SHOWN,
 	growthShare,
 	handleFor,
 	postPhoto,
@@ -387,6 +392,13 @@ class SocialService {
 		const trends = trendingTags(game.id, at.day, game.cityName);
 		const tag = trends.length > 0 && Math.random() < TAG_IN_POST_CHANCE ? pick(trends).tag : '';
 		const photo = postPhoto(place.id, at.hour) !== null && Math.random() < PHOTO_POST_CHANCE;
+		// Someone to have beef with: anyone else in the library, a person they don't follow first
+		const others = (
+			await db.select({ id: characters.id, name: characters.name }).from(characters).where(eq(characters.userId, userId))
+		).filter((c) => c.id !== character.id);
+		const strangers = others.filter((c) => !areMutuals(game.id, character.id, c.id));
+		const other = others.length > 0 ? pick(strangers.length > 0 ? strangers : others).name : '';
+		const kind = pickPostKind(photo, other !== '');
 		const line = pick(TEMPLATE_POSTS[phaseAt(at.hour).id]).replace('{place}', place.name);
 		const [post] = await db
 			.insert(socialPosts)
@@ -400,7 +412,7 @@ class SocialService {
 				photo
 			})
 			.returning();
-		this.writePost(game, userId, character, post, tag).catch((error) => this.llmFailed('post', error));
+		this.writePost(game, userId, character, post, tag, kind, kind.other ? other : '').catch((error) => this.llmFailed('post', error));
 		await this.mutualsReact(game, userId, character, post);
 	}
 
@@ -431,9 +443,34 @@ class SocialService {
 		}
 	}
 
-	private async writePost(game: Game, userId: number, character: Poster, post: SocialPost, tag: string): Promise<void> {
+	private async writePost(
+		game: Game,
+		userId: number,
+		character: Poster,
+		post: SocialPost,
+		tag: string,
+		kind: PostKind,
+		other: string
+	): Promise<void> {
 		const place = getLocation(post.locationId);
 		const card = cardOf(character);
+		// Their last few posts, so they don't say the same thing again
+		const recent = await db
+			.select({ content: socialPosts.content })
+			.from(socialPosts)
+			.where(and(eq(socialPosts.gameId, game.id), eq(socialPosts.characterId, character.id), ne(socialPosts.id, post.id)))
+			.orderBy(desc(socialPosts.id))
+			.limit(RECENT_POSTS_SHOWN);
+		// What's going on in the city today, for posts that react to it
+		const events = eventsOn(post.day, post.hour).map((e) => `${e.name} at ${getLocation(e.locationId).name}`);
+		const cityToday = [
+			`Today's headline: ${headlineText(game.id, post.day, game.cityName)}`,
+			weatherLine(game.id, post.day),
+			events.length > 0 ? `On right now: ${events.join(', ')}.` : '',
+			seasonLine(post.day)
+		]
+			.filter(Boolean)
+			.join(' ');
 		const prompt = fillPrompt(await readPrompt('content_social_post'), {
 			char: character.name,
 			app: SOCIAL_APP_NAME,
@@ -445,7 +482,11 @@ class SocialService {
 			place_description: place.description,
 			place_now: placeAt(place, post.hour),
 			photo: post.photo ? 'yes' : '',
-			tag
+			tag,
+			kind: kind.line.replace(/\{\{other\}\}/g, other),
+			other,
+			city_today: cityToday,
+			recent: recent.map((r) => `- ${r.content}`).join('\n')
 		});
 		const settings = await contentLlmSettingsService.getUserSettings(userId);
 		const result = await callLlm({

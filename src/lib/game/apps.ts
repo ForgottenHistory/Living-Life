@@ -213,25 +213,33 @@ export const TEMPLATE_POSTS: Record<PhaseId, readonly string[]> = {
 		'Coffee first, people later. {place}',
 		'Early start at {place}. Somebody tell me why I agreed to this.',
 		'Morning light at {place} hits different.',
-		'Up and out. {place} before the crowds.'
+		'Up and out. {place} before the crowds.',
+		'Hot take: anyone who says they "love mornings" is lying to you.',
+		'Who decided 8am was a reasonable time for anything. Name and address.'
 	],
 	afternoon: [
 		'Afternoon slump, fought off at {place}.',
 		'Stole an hour for myself at {place}.',
 		'Not me pretending to be productive at {place}.',
-		'Sun\'s out. {place} it is.'
+		'Sun\'s out. {place} it is.',
+		'Someone in here is on speakerphone and I know way too much about their divorce now.',
+		'Ate a salad for lunch. Expecting an award.'
 	],
 	evening: [
 		'Evening plans: {place} and zero responsibilities.',
 		'Good food, better company. {place}',
 		'Finally off the clock. {place}',
-		'Golden hour at {place}. No filter.'
+		'Golden hour at {place}. No filter.',
+		'Some people really show you who they are. Noted.',
+		'Outfit is doing all the work tonight and I\'m letting it.'
 	],
 	night: [
 		'Can\'t sleep, so: {place}.',
 		'Late one at {place}. Don\'t judge.',
 		'The city\'s different after dark. {place}',
-		'One more and then home. Probably. {place}'
+		'One more and then home. Probably. {place}',
+		'2am thought: I should not be allowed to text anyone after midnight.',
+		'Not saying who but I saw what you posted. Interesting choice.'
 	]
 };
 
