@@ -20,6 +20,7 @@ import { lifeService } from './lifeService';
 import { readPrompt } from '../prompts';
 import { metInPerson } from './matchScenario';
 import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
+import { isWrongNumberContact } from '$lib/game/unknownNumbers';
 import { peopleService } from './peopleService';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
@@ -358,7 +359,12 @@ class TextService {
 					((await metInPerson(game.id, character.id))
 						? ', and have since met in person.'
 						: ", and haven't met in person yet: they know each other only from their posts and these texts.")
-				: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
+				: isWrongNumberContact(contact.locationId)
+					? `${character.name} texted ${userName}'s number by mistake on ${stampLabel(contact)}, meaning to text someone else, and the two of them got talking anyway, in the city of ${game.cityName}` +
+						((await metInPerson(game.id, character.id))
+							? ', and have since met in person.'
+							: ". They've never met in person: they know each other only from these texts.")
+					: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
 		const lines = [
 			[
 				`${userName} and ${character.name} are texting.`,

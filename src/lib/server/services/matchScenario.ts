@@ -2,6 +2,7 @@ import { db } from '../db';
 import { contacts, conversations } from '../db/schema';
 import { and, eq, lt } from 'drizzle-orm';
 import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
+import { isWrongNumberContact } from '$lib/game/unknownNumbers';
 
 /**
  * Scenario lines for people you matched with on Spark (datingService): kept
@@ -26,8 +27,8 @@ export async function metInPerson(gameId: number, characterId: number, beforeCon
 	return !!met;
 }
 
-/** Which app you got their number on: 'spark', 'lens', or null (met in person). */
-async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 'lens' | null> {
+/** Which app you got their number on: 'spark', 'lens', 'wrong-number' (they texted you by mistake), or null (met in person). */
+async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 'lens' | 'wrong-number' | null> {
 	const [contact] = await db
 		.select({ locationId: contacts.locationId })
 		.from(contacts)
@@ -36,6 +37,7 @@ async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 
 	if (!contact) return null;
 	if (isAppMatch(contact.locationId)) return 'spark';
 	if (isLensContact(contact.locationId)) return 'lens';
+	if (isWrongNumberContact(contact.locationId)) return 'wrong-number';
 	return null;
 }
 
@@ -53,6 +55,10 @@ export async function firstDateLine(
 	const app = await metOnApp(game.id, character.id);
 	if (!app) return null;
 	if (await metInPerson(game.id, character.id, conversationId)) return null;
+	// Texted the wrong number and got talking: the first time face to face
+	if (app === 'wrong-number') {
+		return `${character.name} once texted ${userName}'s number by mistake and the two of them got talking, but this is the first time they've met in person: they only know each other from their texts.`;
+	}
 	// Got talking on the social app: not a date, just the first time face to face
 	if (app === 'lens') {
 		return `${userName} and ${character.name} follow each other on ${SOCIAL_APP_NAME}, a social app, and got talking there, but this is the first time they've met in person: they only know each other from their posts and their texts.`;

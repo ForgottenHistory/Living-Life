@@ -7,6 +7,7 @@ import { meetupOf, meetupProblem, type Meetup } from '$lib/game/meetups';
 import { readPrompt } from '../prompts';
 import { APP_LOCATION_ID, LENS_LOCATION_ID, isAppMatch, isLensContact, metLabel, metPlaceLabel } from '$lib/game/apps';
 import { GameActionError } from './gameActionError';
+import { WRONG_NUMBER_LOCATION_ID, isWrongNumberContact } from '$lib/game/unknownNumbers';
 
 /** The latest text in a thread, for the contact list. */
 export interface LastText {
@@ -105,7 +106,7 @@ class ContactService {
 					...row,
 					image: thumbnail || image,
 					place: metPlaceLabel(locationId),
-					fromApp: isAppMatch(locationId) || isLensContact(locationId),
+					fromApp: isAppMatch(locationId) || isLensContact(locationId) || isWrongNumberContact(locationId),
 					met: metLabel(locationId),
 					nearby: game.encounterCharacterId === row.characterId,
 					unread: await this.unreadCount(gameId, row.characterId),
@@ -187,11 +188,17 @@ class ContactService {
 	}
 
 	/**
-	 * Matched on the dating app (datingService), or got talking on Lens
-	 * (socialService, `via` LENS_LOCATION_ID): in your phone without an
-	 * encounter, stamped at the game's time.
+	 * Matched on the dating app (datingService), got talking on Lens
+	 * (socialService, `via` LENS_LOCATION_ID), or after they texted the wrong
+	 * number (unknownNumberService, WRONG_NUMBER_LOCATION_ID): in your phone
+	 * without an encounter, stamped at the game's time (or `at`).
 	 */
-	async addMatch(game: Game, characterId: number, via: typeof APP_LOCATION_ID | typeof LENS_LOCATION_ID = APP_LOCATION_ID): Promise<void> {
+	async addMatch(
+		game: Game,
+		characterId: number,
+		via: typeof APP_LOCATION_ID | typeof LENS_LOCATION_ID | typeof WRONG_NUMBER_LOCATION_ID = APP_LOCATION_ID,
+		at: { day: number; hour: number; minute: number } = game
+	): Promise<void> {
 		await db
 			.insert(contacts)
 			.values({
@@ -199,9 +206,9 @@ class ContactService {
 				characterId,
 				conversationId: null,
 				locationId: via,
-				day: game.day,
-				hour: game.hour,
-				minute: game.minute
+				day: at.day,
+				hour: at.hour,
+				minute: at.minute
 			})
 			.onConflictDoNothing();
 	}

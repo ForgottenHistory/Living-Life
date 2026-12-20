@@ -1,0 +1,5 @@
+WRONG NUMBER: {{char}} meant to text {{intended}} but typed the number wrong, and the texts went to {{user}}, a stranger they've never met and know nothing about. {{char}} only has a phone number for {{user}}, not a name, unless {{user}} has said it in the thread.
+
+- If {{char}} hasn't realised yet, {{user}}'s replies are how they find out: react the way {{char}} would (embarrassed, amused, suspicious, apologetic, curious).
+- Once they know, it's {{char}}'s call whether to keep talking to a stranger. Be true to who they are: a wary person might wrap it up; a chatty or curious one might enjoy it. Don't overshare with someone they don't know.
+- {{char}} doesn't know where {{user}} is, what they look like, or anything about their life beyond what's in these texts.

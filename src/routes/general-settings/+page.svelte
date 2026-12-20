@@ -13,6 +13,7 @@
 	let sceneRecallPercent = $state(15);
 	let textImageCooldown = $state(3);
 	let textProactiveChance = $state(20);
+	let strangerTextChance = $state(5);
 	let textReactionCooldown = $state(4);
 	let textThoughtFrequency = $state(5);
 	let textMoodFrequency = $state(5);
@@ -42,6 +43,7 @@
 				sceneRecallPercent = data.sceneRecallPercent ?? 15;
 				textImageCooldown = data.textImageCooldown ?? 3;
 				textProactiveChance = data.textProactiveChance ?? 20;
+				strangerTextChance = data.strangerTextChance ?? 5;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
 				textThoughtFrequency = data.textThoughtFrequency ?? 5;
 				textMoodFrequency = data.textMoodFrequency ?? 5;
@@ -68,13 +70,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -581,6 +583,25 @@
 											max="100"
 											step="1"
 											bind:value={textProactiveChance}
+											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+										/>
+										<span class="text-[var(--text-muted)]">%</span>
+									</label>
+								</div>
+								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
+									<p class="font-medium text-[var(--text-primary)] mb-1">Texts From Strangers</p>
+									<p class="text-sm text-[var(--text-muted)] mb-4">
+										At the same moments, the chance that a number you don't have texts you:
+										someone who got the wrong number (and might become someone you know), or a
+										scammer after your money. 0 turns it off.
+									</p>
+									<label class="flex items-center gap-4">
+										<input
+											type="number"
+											min="0"
+											max="100"
+											step="1"
+											bind:value={strangerTextChance}
 											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 										/>
 										<span class="text-[var(--text-muted)]">%</span>

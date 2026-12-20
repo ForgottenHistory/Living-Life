@@ -10,6 +10,7 @@
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import CasinoApp from '$lib/components/apps/CasinoApp.svelte';
 	import TextThread from '$lib/components/apps/TextThread.svelte';
+	import UnknownThread from '$lib/components/apps/UnknownThread.svelte';
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { getHome } from '$lib/game/homes';
@@ -125,14 +126,19 @@
 	// Messages: the life's contacts, latest texts first (the sidebar's list)
 	let contactList = $state<ContactList>(getContactsCache());
 	let contacts = $derived(contactList.contacts);
-	let unread = $derived(contacts.reduce((sum, c) => sum + (c.nearby ? 0 : c.unread), 0));
+	// Texts from numbers you don't have (wrong numbers, scammers)
+	let unknown = $derived(contactList.unknown ?? []);
+	let unread = $derived(
+		contacts.reduce((sum, c) => sum + (c.nearby ? 0 : c.unread), 0) +
+			unknown.reduce((sum, u) => sum + (u.state === 'blocked' ? 0 : u.unread), 0)
+	);
 
 	async function loadContacts() {
 		try {
 			const response = await fetch('/api/contacts');
 			if (!response.ok) return;
 			const result = await response.json();
-			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [] };
+			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [], unknown: result.unknown ?? [] };
 			setContactsCache(contactList);
 		} catch (error) {
 			console.error('Failed to load contacts:', error);
@@ -149,7 +155,16 @@
 		feedSeen = Number(localStorage.getItem(feedSeenKey) ?? 0);
 		loadContacts();
 		window.addEventListener('contactsUpdated', loadContacts);
-		return () => window.removeEventListener('contactsUpdated', loadContacts);
+		// The toast for a text from an unknown number opens it here
+		const openFromToast = (event: Event) => {
+			open = true;
+			openUnknown((event as CustomEvent<{ id: number }>).detail.id);
+		};
+		window.addEventListener('phoneOpenUnknown', openFromToast);
+		return () => {
+			window.removeEventListener('contactsUpdated', loadContacts);
+			window.removeEventListener('phoneOpenUnknown', openFromToast);
+		};
 	});
 
 	// Whenever the phone's data is fetched again, so are its own lists
@@ -285,8 +300,45 @@
 		thread?.character.name ?? contacts.find((c) => c.characterId === threadId)?.name ?? ''
 	);
 
+	// A thread with a number you don't have, when that's what's open
+	let unknownId = $state<number | null>(null);
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let unknownView = $state<any>(null);
+	let inThread = $derived(threadId !== null || unknownId !== null);
+	let unknownNumber = $derived(unknownView?.number ?? unknown.find((u) => u.id === unknownId)?.number ?? '');
+
+	async function openUnknown(id: number) {
+		app = 'messages';
+		folderId = null;
+		threadId = null;
+		thread = null;
+		unknownId = id;
+		unknownView = null;
+		notice = null;
+		problem = null;
+		try {
+			const response = await fetch(`/api/phone/unknown/${id}`);
+			const result = await response.json().catch(() => ({}));
+			if (unknownId !== id) return;
+			if (!response.ok) {
+				problem = result.error ?? 'Failed to load the thread';
+				unknownId = null;
+				return;
+			}
+			unknownView = result;
+			// Opening it read it
+			loadContacts();
+		} catch {
+			if (unknownId !== id) return;
+			problem = 'Failed to load the thread';
+			unknownId = null;
+		}
+	}
+
 	async function openThread(characterId: number) {
 		app = 'messages';
+		unknownId = null;
+		unknownView = null;
 		threadId = characterId;
 		thread = null;
 		notice = null;
@@ -313,6 +365,8 @@
 	function closeThread() {
 		threadId = null;
 		thread = null;
+		unknownId = null;
+		unknownView = null;
 		loadContacts();
 	}
 
@@ -335,6 +389,8 @@
 		folderId = null;
 		threadId = null;
 		thread = null;
+		unknownId = null;
+		unknownView = null;
 		notice = null;
 		problem = null;
 		if (isBig(id)) loadApp(id);
@@ -351,7 +407,7 @@
 
 	/** The bar at the bottom of the screen: back to the home screen, then away. */
 	function home() {
-		if (threadId !== null) closeThread();
+		if (inThread) closeThread();
 		else if (app) app = null;
 		else if (folderId) folderId = null;
 		else close();
@@ -641,21 +697,65 @@
 					</div>
 				{:else}
 					<!-- An app -->
-					<div class="relative flex items-center gap-2 px-4 pt-3 pb-3 border-b border-[var(--border-primary)] flex-shrink-0">
+					<div class="relative flex items-center gap-2 px-4 {inThread ? 'py-2' : 'pt-3 pb-3'} border-b border-[var(--border-primary)] flex-shrink-0">
 						<button
 							type="button"
-							onclick={() => (threadId !== null ? closeThread() : (app = null))}
+							onclick={() => (inThread ? closeThread() : (app = null))}
 							class="p-2 -ml-1 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition"
-							aria-label={threadId !== null ? 'Back to Messages' : 'Back to the home screen'}
+							aria-label={inThread ? 'Back to Messages' : 'Back to the home screen'}
 						>
 							<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
 							</svg>
 						</button>
-						<h2 class="text-lg font-semibold text-[var(--text-primary)] truncate">{threadId !== null ? threadName : appLabel}</h2>
+						{#if unknownId !== null}
+							<!-- A number you don't have: no name, no face -->
+							<div class="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-muted)] flex-shrink-0" aria-hidden="true">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+								</svg>
+							</div>
+							<div class="min-w-0 leading-tight">
+								<h2 class="text-[0.95rem] font-semibold text-[var(--text-primary)] truncate tabular-nums">{unknownNumber}</h2>
+								<p class="text-[0.7rem] text-[var(--text-muted)] truncate">{unknownView?.state === 'blocked' ? 'Blocked' : 'Not in your contacts'}</p>
+							</div>
+						{:else if threadId !== null}
+							<!-- A thread: who it's with, as a messaging app heads it -->
+							{@const face = thread?.character.image ?? contacts.find((c) => c.characterId === threadId)?.image}
+							{#if face}
+								<img src={face} alt="" class="w-9 h-9 rounded-full object-cover object-top flex-shrink-0" />
+							{:else}
+								<div class="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-sm font-bold flex-shrink-0">
+									{threadName.charAt(0).toUpperCase()}
+								</div>
+							{/if}
+							<div class="min-w-0 leading-tight">
+								<h2 class="text-[0.95rem] font-semibold text-[var(--text-primary)] truncate">{threadName}</h2>
+								{#if thread}
+									<p class="text-[0.7rem] text-[var(--text-muted)] truncate" title="{Math.round(thread.relationship)} points">
+										{relationshipLevel(thread.relationship).label}
+									</p>
+								{/if}
+							</div>
+						{:else}
+							<h2 class="text-lg font-semibold text-[var(--text-primary)] truncate">{appLabel}</h2>
+						{/if}
 					</div>
 
-					{#if threadId !== null}
+					{#if unknownId !== null}
+						<!-- A number you don't have -->
+						<div class="relative flex-1 min-h-0 animate-slide-up">
+							{#if !unknownView}
+								<div class="flex justify-center py-10" role="status" aria-label="Loading">
+									<div class="w-6 h-6 border-2 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin"></div>
+								</div>
+							{:else}
+								{#key unknownView.id}
+									<UnknownThread data={unknownView} onSaved={(id) => openThread(id)} onChanged={loadContacts} />
+								{/key}
+							{/if}
+						</div>
+					{:else if threadId !== null}
 						<!-- A text thread: its own scroller and input, edge to edge -->
 						<div class="relative flex-1 min-h-0 animate-slide-up">
 							{#if !thread}
@@ -694,9 +794,58 @@
 									<LensApp data={appData.lens} embedded />
 								{/if}
 							{:else if app === 'messages'}
-								{#if contacts.length === 0}
+								{#if unknown.length > 0}
+									<section>
+										<h2 class={HEADING}>Unknown numbers</h2>
+										<div class={LIST}>
+											{#each unknown as item (item.id)}
+												<button
+													type="button"
+													onclick={() => openUnknown(item.id)}
+													class="w-full text-left flex items-center gap-3 px-3 py-2.5 border-b border-[var(--border-primary)] last:border-b-0 hover:bg-[var(--bg-tertiary)] transition {item.state === 'blocked' ? 'opacity-60' : ''}"
+												>
+													<div class="w-11 h-11 rounded-full flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-muted)] flex-shrink-0" aria-hidden="true">
+														<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+															<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+														</svg>
+													</div>
+													<div class="min-w-0 flex-1">
+														<div class="flex items-baseline justify-between gap-2">
+															<p class="text-sm font-semibold text-[var(--text-primary)] truncate tabular-nums">
+																{item.number}
+																{#if item.state === 'blocked'}
+																	<span class="ml-1 text-[0.65rem] font-normal uppercase tracking-wider text-[var(--text-muted)]">Blocked</span>
+																{/if}
+															</p>
+															{#if item.lastText?.hour != null}
+																<span class="text-xs tabular-nums flex-shrink-0 {PHASE_TEXT[phaseAt(item.lastText.hour).id]}">
+																	{item.lastText.day === game.day ? '' : `${weekdayLabel(item.lastText.day ?? 1).slice(0, 3)} `}{timeLabel(item.lastText.hour, item.lastText.minute ?? 0)}
+																</span>
+															{/if}
+														</div>
+														<p class="text-xs truncate mt-0.5 {item.unread > 0 && item.state !== 'blocked' ? 'text-[var(--text-primary)] font-semibold' : 'text-[var(--text-muted)]'}">
+															{#if item.lastText}{item.lastText.mine ? 'You: ' : ''}{item.lastText.content}{/if}
+														</p>
+													</div>
+													{#if item.unread > 0 && item.state !== 'blocked'}
+														<span
+															class="inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums flex-shrink-0"
+															aria-label="{item.unread} unread"
+														>
+															{item.unread}
+														</span>
+													{/if}
+												</button>
+											{/each}
+										</div>
+									</section>
+								{/if}
+								{#if contacts.length === 0 && unknown.length > 0}
+									<!-- Only strangers so far -->
+								{:else if contacts.length === 0}
 									<p class={EMPTY}>No numbers yet. Get to know people around the city, and some may swap numbers with you.</p>
 								{:else}
+									{#if unknown.length > 0}<h2 class={HEADING}>Contacts</h2>{/if}
 									<div class={LIST}>
 										{#each contacts as contact (contact.characterId)}
 											<!-- Someone who's right here (your encounter) isn't texted: no link -->

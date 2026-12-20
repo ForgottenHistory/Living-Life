@@ -156,7 +156,7 @@
 			const response = await fetch('/api/contacts');
 			if (!response.ok) return;
 			const result = await response.json();
-			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [] };
+			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [], unknown: result.unknown ?? [] };
 			setContactsCache(contactList);
 		} catch (error) {
 			console.error('Failed to load contacts:', error);
@@ -169,13 +169,26 @@
 	let toast = $state<ContactListItem | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-	async function textReceived(payload: { characterId: number }) {
+	// A text from a number you don't have: its own toast, opening it in the phone
+	let unknownToast = $state<{ id: number; number: string; text: string } | null>(null);
+
+	async function textReceived(payload: { characterId?: number; unknownId?: number }) {
 		await loadContacts();
 		window.dispatchEvent(new Event('contactsUpdated'));
+		if (payload.unknownId !== undefined) {
+			const item = (contactList.unknown ?? []).find((u) => u.id === payload.unknownId);
+			if (!item) return;
+			toast = null;
+			unknownToast = { id: item.id, number: item.number, text: item.lastText?.content ?? '' };
+			clearTimeout(toastTimer);
+			toastTimer = setTimeout(() => (unknownToast = null), TOAST_MS);
+			return;
+		}
 		if (currentPath === `/phone/${payload.characterId}`) return;
 		const contact = contacts.find((c) => c.characterId === payload.characterId);
 		if (!contact) return;
 		toast = contact;
+		unknownToast = null;
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => (toast = null), TOAST_MS);
 	}
@@ -183,6 +196,13 @@
 	function dismissToast() {
 		clearTimeout(toastTimer);
 		toast = null;
+		unknownToast = null;
+	}
+
+	function openUnknownToast() {
+		const id = unknownToast?.id;
+		dismissToast();
+		if (id !== undefined) window.dispatchEvent(new CustomEvent('phoneOpenUnknown', { detail: { id } }));
 	}
 
 	function isActive(path: string): boolean {
@@ -457,6 +477,34 @@
 					{/if}
 				</div>
 			</a>
+			<button
+				onclick={dismissToast}
+				class="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition flex-shrink-0"
+				aria-label="Dismiss"
+			>
+				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+				</svg>
+			</button>
+		</div>
+	{/if}
+
+	{#if unknownToast}
+		<div
+			class="fixed top-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] shadow-lg animate-slide-up"
+			role="status"
+		>
+			<button type="button" onclick={openUnknownToast} class="flex items-center gap-3 min-w-0 flex-1 text-left">
+				<div class="w-10 h-12 rounded-lg flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-muted)] flex-shrink-0" aria-hidden="true">
+					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+					</svg>
+				</div>
+				<div class="min-w-0">
+					<p class="text-sm font-bold text-[var(--text-primary)] truncate tabular-nums">{unknownToast.number}</p>
+					<p class="text-xs text-[var(--text-secondary)] truncate">{unknownToast.text}</p>
+				</div>
+			</button>
 			<button
 				onclick={dismissToast}
 				class="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition flex-shrink-0"
