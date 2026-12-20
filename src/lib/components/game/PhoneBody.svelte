@@ -231,6 +231,47 @@
 	]);
 	let badges = $derived([...grid, ...dock].reduce((sum, a) => sum + (a.badge ?? 0), 0));
 
+	// Folders on the home screen, as on a real phone, so the grid fits without
+	// scrolling. Any app of the grid not in a folder stays a tile of its own,
+	// in the grid's order; a folder sits where its first app would be.
+	const FOLDERS: { id: string; label: string; apps: AppId[] }[] = [
+		{ id: 'money', label: 'Money', apps: ['markets', 'hopium', 'casino', 'business'] },
+		{ id: 'social', label: 'Social', apps: ['lens', 'spark'] },
+		{ id: 'life', label: 'Life', apps: ['skills', 'reputation', 'goals', 'memories'] }
+	];
+	interface Folder {
+		id: string;
+		label: string;
+		apps: App[];
+		badge: number;
+	}
+	type HomeItem = { app: App } | { folder: Folder };
+	let homeItems = $derived.by(() => {
+		const items: HomeItem[] = [];
+		const placed = new Set<string>();
+		for (const item of grid) {
+			const owner = FOLDERS.find((f) => f.apps.includes(item.id));
+			if (!owner) items.push({ app: item });
+			else if (!placed.has(owner.id)) {
+				placed.add(owner.id);
+				const apps = owner.apps
+					.map((id) => grid.find((a) => a.id === id))
+					.filter((a): a is App => !!a);
+				items.push({
+					folder: { id: owner.id, label: owner.label, apps, badge: apps.reduce((sum, a) => sum + (a.badge ?? 0), 0) }
+				});
+			}
+		}
+		return items;
+	});
+
+	// The folder that's open over the home screen (null: none)
+	let folderId = $state<string | null>(null);
+	let openFolder = $derived.by(() => {
+		for (const item of homeItems) if ('folder' in item && item.folder.id === folderId) return item.folder;
+		return null;
+	});
+
 	// Which app is open; null is the home screen
 	let app = $state<AppId | null>(null);
 	let appLabel = $derived([...grid, ...dock].find((a) => a.id === app)?.label ?? '');
@@ -291,6 +332,7 @@
 
 	function launch(id: AppId) {
 		app = id;
+		folderId = null;
 		threadId = null;
 		thread = null;
 		notice = null;
@@ -304,12 +346,14 @@
 
 	function close() {
 		open = false;
+		folderId = null;
 	}
 
 	/** The bar at the bottom of the screen: back to the home screen, then away. */
 	function home() {
 		if (threadId !== null) closeThread();
 		else if (app) app = null;
+		else if (folderId) folderId = null;
 		else close();
 	}
 
@@ -418,6 +462,27 @@
 		{/if}
 	{/snippet}
 	<button type="button" onclick={() => launch(item.id)} class={shell} aria-label={label}>{@render inside()}</button>
+{/snippet}
+
+{#snippet folderTile(folder: Folder)}
+	<button
+		type="button"
+		onclick={() => (folderId = folder.id)}
+		class="group flex flex-col items-center gap-1.5 focus:outline-none"
+		aria-label={folder.badge ? `${folder.label} folder, ${folder.badge} new` : `${folder.label} folder`}
+	>
+		<span
+			class="relative w-14 h-14 rounded-2xl grid grid-cols-2 place-items-center p-1.5 border bg-[var(--bg-secondary)]/60 backdrop-blur border-[var(--border-secondary)] text-[var(--text-primary)] transition group-hover:scale-105 group-active:scale-95 group-hover:border-[var(--accent-primary)]/60"
+		>
+			{#each folder.apps.slice(0, 4) as inner (inner.id)}
+				<span class="w-[1.15rem] h-[1.15rem] rounded-[0.35rem] bg-[var(--bg-tertiary)] flex items-center justify-center">
+					{@render icon(inner.icon, 'w-3 h-3')}
+				</span>
+			{/each}
+			{@render badge(folder.badge)}
+		</span>
+		<span class="text-[0.7rem] text-[var(--text-primary)] [text-shadow:0_1px_3px_var(--bg-primary)]">{folder.label}</span>
+	</button>
 {/snippet}
 
 <!-- Dims the page behind the open phone; a click on it puts the phone away -->
@@ -533,8 +598,12 @@
 
 						<div class="flex-1 min-h-0 overflow-y-auto mt-6 -mx-1 px-1">
 							<div class="grid grid-cols-4 gap-y-5 justify-items-center pt-2">
-								{#each grid as item (item.id)}
-									{@render tile(item, false)}
+								{#each homeItems as item ('app' in item ? item.app.id : `folder:${item.folder.id}`)}
+									{#if 'app' in item}
+										{@render tile(item.app, false)}
+									{:else}
+										{@render folderTile(item.folder)}
+									{/if}
 								{/each}
 							</div>
 						</div>
@@ -546,6 +615,29 @@
 								{@render tile(item, true)}
 							{/each}
 						</div>
+
+						{#if openFolder}
+							<!-- An open folder: its apps over the blurred home screen; a click
+							     outside closes it, as does Escape or the home bar -->
+							<div class="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 animate-folder-open" role="group" aria-label="{openFolder.label} folder">
+								<button
+									type="button"
+									class="absolute inset-0 bg-[var(--bg-primary)]/55 backdrop-blur-md cursor-default"
+									aria-label="Close the folder"
+									onclick={() => (folderId = null)}
+								></button>
+								<h3 class="relative text-2xl font-semibold text-[var(--text-primary)] mb-4 [text-shadow:0_1px_6px_var(--bg-primary)]">
+									{openFolder.label}
+								</h3>
+								<div
+									class="relative w-full grid grid-cols-3 gap-y-5 justify-items-center px-4 py-6 rounded-[2rem] bg-[var(--bg-secondary)]/75 backdrop-blur border border-[var(--border-secondary)]"
+								>
+									{#each openFolder.apps as item (item.id)}
+										{@render tile(item, false)}
+									{/each}
+								</div>
+							</div>
+						{/if}
 					</div>
 				{:else}
 					<!-- An app -->
@@ -802,9 +894,26 @@
 	.phone-open {
 		transform: translateY(-1.25rem);
 	}
+	/* A folder grows open from the middle, as on a real phone */
+	@keyframes folder-open {
+		from {
+			transform: scale(0.85);
+			opacity: 0;
+		}
+		to {
+			transform: scale(1);
+			opacity: 1;
+		}
+	}
+	.animate-folder-open {
+		animation: folder-open 0.2s ease-out;
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.phone {
 			transition: none;
+		}
+		.animate-folder-open {
+			animation: none;
 		}
 	}
 </style>

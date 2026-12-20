@@ -291,7 +291,12 @@ rendered inside the phone: **Messages** (contacts, and their threads),
 `HousingPanel part="owed"`, `PortfolioCard`), **News** (`WhatsOnPanel`),
 **Career** (`CareerPanel part="mine"`), **Skills**, **People** (favours,
 coworkers, regulars), **Business**, **Reputation**, **Goals**, **Memories**
-(Remembered), **Casino** (`CasinoApp`). Badges: unread texts, feed lines since you last opened
+(Remembered), **Casino** (`CasinoApp`). **Folders** (`FOLDERS` in `PhoneBody.svelte`) keep the grid to two rows
+without scrolling: Money (Markets, Hopium, Casino, Business), Social (Lens,
+Spark), Life (Skills, Reputation, Goals, Memories); a folder sits where its
+first app would be and shows its apps' badges summed. Opening one blurs the
+home screen; a click outside, Escape or the home bar closes it. **A new app
+either joins a folder or stays a tile of its own.** Badges: unread texts, feed lines since you last opened
 Activity (`localStorage phoneFeedSeen:<gameId>`), meetups, open favours,
 raise requests, rent owed; their sum shows on the closed phone.
 
