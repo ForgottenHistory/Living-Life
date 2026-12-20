@@ -524,7 +524,9 @@ body {
 .arcade-title {
 	font-weight: 900;
 	letter-spacing: 0.02em;
-	background: linear-gradient(90deg, var(--arcade-pink), var(--arcade-yellow), var(--arcade-cyan));
+	background: linear-gradient(90deg, var(--arcade-pink), var(--arcade-yellow), var(--arcade-cyan), var(--arcade-pink));
+	background-size: 300% 100%;
+	animation: arcade-shimmer 6s linear infinite;
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
@@ -579,12 +581,16 @@ body {
 .arcade-lime { color: var(--arcade-lime); }
 .arcade-you { background: color-mix(in srgb, var(--arcade-yellow) 16%, transparent); }
 .arcade-pop { animation: arcade-pop 0.35s ease-out; }
+@keyframes arcade-shimmer {
+	from { background-position: 0% 50%; }
+	to { background-position: 150% 50%; }
+}
 @keyframes arcade-pop {
 	0% { transform: scale(0.85); opacity: 0; }
 	60% { transform: scale(1.05); opacity: 1; }
 	100% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-	.arcade-pop { animation: none; }
+	.arcade-pop, .arcade-title { animation: none; }
 	.arcade-card, .arcade-card:hover, .arcade-btn:hover:not(:disabled) { transform: none; transition: none; }
 }

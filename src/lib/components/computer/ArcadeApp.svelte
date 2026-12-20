@@ -12,6 +12,7 @@
 	import SnakeGame from './arcade/SnakeGame.svelte';
 	import BricksGame from './arcade/BricksGame.svelte';
 	import RunnerGame from './arcade/RunnerGame.svelte';
+	import { arcadeSound, blip, fanfare, start, toggleArcadeMute } from './arcade/sounds.svelte';
 
 	/**
 	 * The Arcade: five small games on the home computer, each with a weekly
@@ -49,6 +50,7 @@
 	let result = $state<{ score: number; best: number; newBest: boolean } | null>(null);
 
 	function choose(g: ArcadeGame) {
+		blip();
 		open = g;
 		stage = 'ready';
 	}
@@ -58,6 +60,7 @@
 		result = null;
 		round++;
 		stage = 'playing';
+		start();
 	}
 
 	async function finish(final: number) {
@@ -68,13 +71,35 @@
 		if (sent) city.setNotice(city.passedOutNotice(sent));
 		score = final;
 		stage = 'done';
+		if (result?.newBest) fanfare(rank(open.id) === 1);
 	}
 
 	function back() {
+		blip();
 		open = null;
 		stage = 'ready';
 	}
 </script>
+
+{#snippet muteButton()}
+	<button
+		type="button"
+		onclick={toggleArcadeMute}
+		aria-pressed={arcadeSound.muted}
+		aria-label={arcadeSound.muted ? 'Turn sound on' : 'Mute'}
+		title={arcadeSound.muted ? 'Turn sound on' : 'Mute'}
+		class="w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center border-2 border-[var(--arcade-cyan)]/70 text-[var(--arcade-cyan)] hover:bg-[var(--arcade-cyan)]/20 transition"
+	>
+		<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" />
+			{#if arcadeSound.muted}
+				<path d="m23 9-6 6M17 9l6 6" />
+			{:else}
+				<path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+			{/if}
+		</svg>
+	</button>
+{/snippet}
 
 {#snippet leaderboard(g: ArcadeGame)}
 	{@const entries = board(g.id)}
@@ -110,7 +135,10 @@
 		<!-- The hub -->
 		<div class="h-full overflow-y-auto p-5 space-y-5">
 			<div>
-				<h2 class="arcade-title text-3xl">ARCADE</h2>
+				<div class="flex items-center justify-between gap-3">
+					<h2 class="arcade-title text-3xl">ARCADE</h2>
+					{@render muteButton()}
+				</div>
 				<p class="text-sm arcade-dim mt-1">
 					Five games, a leaderboard each. Top a board when the week ends and win
 					<span class="arcade-gold font-bold">{formatMoney(ARCADE_WEEKLY_PRIZE)}</span>. Boards close {closes}. A round takes
@@ -162,6 +190,7 @@
 					<span class="text-sm font-bold tabular-nums arcade-gold">{fmt(score)}</span>
 					<button type="button" class="arcade-btn-alt !py-1 !px-3 text-sm" onclick={() => finish(score)}>End round</button>
 				{/if}
+				{@render muteButton()}
 			</div>
 			<div class="flex-1 min-h-0 overflow-y-auto flex flex-col @3xl:flex-row gap-4 p-4">
 				<div class="flex-1 min-h-[16rem] min-w-0 flex items-center justify-center">

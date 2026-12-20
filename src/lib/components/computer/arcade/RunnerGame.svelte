@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import Stage from './Stage.svelte';
-	import { arcadeColors, drawOverlay, drawScore, frameLoop, roundRect } from './draw';
+	import { Effects, arcadeColors, drawOverlay, drawScore, frameLoop, roundRect } from './draw';
+	import * as sfx from './sounds.svelte';
 
 	/**
 	 * Rooftop Run: run across the rooftops at night, jumping the gaps between
@@ -27,6 +28,8 @@
 	const PX_PER_METRE = 20;
 	/** Crates are this much smaller to hit than they look, so a near miss is a miss. */
 	const FORGIVE = 4;
+	/** A chime and a pop-up every this many metres. */
+	const MILESTONE = 100;
 
 	interface Roof {
 		x: number;
@@ -50,6 +53,7 @@
 	let stars: { x: number; y: number; r: number }[] = [];
 	let skyline: { x: number; w: number; h: number }[] = [];
 	let stop: (() => void) | null = null;
+	let fx: Effects | null = null;
 
 	const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -88,14 +92,35 @@
 			vy = -JUMP_V;
 			grounded = false;
 			sinceGround = COYOTE;
+			sfx.jump();
+			fx?.burst(RUNNER_X + RUNNER_W / 2, y, colors.text, 6, 80, { gravity: 100, size: 2, life: 0.35 });
 		}
 	}
 
+	/** The round ends: a sound and sparks, then the score after a beat so you see it. */
+	function end(falling: boolean) {
+		over = true;
+		if (falling) sfx.fall();
+		else {
+			sfx.crash();
+			fx?.shake(6, 0.35);
+			fx?.burst(RUNNER_X + RUNNER_W, y - RUNNER_H / 2, colors.orange, 22, 220);
+			fx?.burst(RUNNER_X + RUNNER_W / 2, y - RUNNER_H / 2, colors.cyan, 12, 160);
+		}
+		setTimeout(() => onFinish(score), falling ? 700 : 500);
+	}
+
 	function update(dt: number) {
+		fx?.update(dt);
 		if (!started) return;
 		speed += SPEED_GAIN * dt;
 		distance += speed * dt;
-		score = Math.floor(distance / PX_PER_METRE);
+		const metres = Math.floor(distance / PX_PER_METRE);
+		if (Math.floor(metres / MILESTONE) > Math.floor(score / MILESTONE)) {
+			sfx.milestone();
+			fx?.popup(W / 2, 90, `${Math.floor(metres / MILESTONE) * MILESTONE} m!`, colors.yellow, 24, 1.1);
+		}
+		score = metres;
 		extend();
 		if (!jumpHeld && vy < -SHORT_JUMP_V) vy = -SHORT_JUMP_V;
 		const roof = roofUnder();
@@ -103,6 +128,10 @@
 		vy += GRAVITY * dt;
 		y += vy * dt;
 		if (roof && wasAbove && y >= ROOF_Y) {
+			if (!grounded) {
+				sfx.land();
+				fx?.burst(RUNNER_X + RUNNER_W / 2, ROOF_Y, colors.pink, 8, 90, { gravity: 200, size: 2, life: 0.4 });
+			}
 			y = ROOF_Y;
 			vy = 0;
 			grounded = true;
@@ -116,25 +145,24 @@
 		for (const r of roofs)
 			for (const c of r.crates) {
 				if (left + RUNNER_W - FORGIVE > c.x && left + FORGIVE < c.x + c.w && y - FORGIVE > ROOF_Y - c.h) {
-					over = true;
-					onFinish(score);
+					end(false);
 					return;
 				}
 			}
-		if (y - RUNNER_H > H) {
-			over = true;
-			onFinish(score);
-		}
+		if (y - RUNNER_H > H) end(true);
 	}
 
 	function draw() {
 		const c = ctx;
 		if (!c) return;
+		const shake = fx?.shakeOffset() ?? { x: 0, y: 0 };
+		c.save();
+		c.translate(shake.x, shake.y);
 		const sky = c.createLinearGradient(0, 0, 0, H);
 		sky.addColorStop(0, colors['bg-from']);
 		sky.addColorStop(1, colors['bg-to']);
 		c.fillStyle = sky;
-		c.fillRect(0, 0, W, H);
+		c.fillRect(-10, -10, W + 20, H + 20);
 		c.fillStyle = colors.text;
 		for (const s of stars) {
 			c.globalAlpha = 0.6;
@@ -157,6 +185,23 @@
 				if (sx + b.w > 0 && sx < W) c.fillRect(sx, H - b.h, b.w - 4, b.h);
 				sx += b.w;
 			}
+		}
+		// Speed lines once it's going fast
+		const rush = Math.min(1, (speed - SPEED_START) / (SPEED_START * 1.5));
+		if (rush > 0.1) {
+			c.save();
+			c.strokeStyle = colors.cyan;
+			c.lineWidth = 1.5;
+			for (let i = 0; i < 6; i++) {
+				const ly = 40 + ((i * 53) % (ROOF_Y - 60));
+				const lx = W - (((distance * (1.2 + i * 0.15)) + i * 170) % (W + 200));
+				c.globalAlpha = rush * 0.35;
+				c.beginPath();
+				c.moveTo(lx, ly);
+				c.lineTo(lx + 40 + rush * 60, ly);
+				c.stroke();
+			}
+			c.restore();
 		}
 		// Roofs and crates
 		for (const r of roofs) {
@@ -199,6 +244,8 @@
 		c.moveTo(RUNNER_X + 17, y - 8);
 		c.lineTo(RUNNER_X + 17 - stride, y - 1);
 		c.stroke();
+		fx?.draw(c);
+		c.restore();
 		drawScore(c, `${score.toLocaleString('en-US')} m`, 14, 12, colors.yellow);
 		if (!focused && !over) drawOverlay(c, W, H, 'Paused', 'Click to carry on', { ink: colors.ink, text: colors.text, accent: colors.cyan });
 		else if (!started && !over) drawOverlay(c, W, H, 'Ready', 'Space, ↑ or a click to jump and start', { ink: colors.ink, text: colors.text, accent: colors.purple });
@@ -221,9 +268,11 @@
 		colors = arcadeColors(['bg-from', 'bg-to', 'grid', 'ink', 'text', 'yellow', 'cyan', 'pink', 'purple', 'orange']);
 		stars = Array.from({ length: 40 }, () => ({ x: rand(0, W), y: rand(0, ROOF_Y - 80), r: rand(0.6, 1.6) }));
 		skyline = Array.from({ length: 12 }, () => ({ x: 0, w: rand(40, 90), h: rand(60, 150) }));
+		fx = new Effects();
 		extend();
 		stop = frameLoop((dt) => {
 			if (focused && !over) update(dt);
+			else if (over) fx?.update(dt);
 			draw();
 		});
 	});

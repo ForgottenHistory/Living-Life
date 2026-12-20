@@ -71,7 +71,7 @@ export const ARCADE_GAMES: readonly ArcadeGame[] = [
 		howTo: 'Move with the mouse or ←/→, launch with a click or Space. Three balls a round.',
 		unit: 'points',
 		tint: '--arcade-orange',
-		rivals: { low: 200, high: 2600 },
+		rivals: { low: 200, high: 3200 },
 		step: 10
 	},
 	{

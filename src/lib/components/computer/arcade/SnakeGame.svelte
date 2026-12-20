@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import Stage from './Stage.svelte';
-	import { arcadeColors, drawOverlay, drawScore, frameLoop, roundRect } from './draw';
+	import { Effects, arcadeColors, drawOverlay, drawScore, frameLoop, roundRect } from './draw';
+	import * as sfx from './sounds.svelte';
 
 	/**
 	 * Coil: steer a snake around a walled board eating fruit. Each bite scores
@@ -40,6 +41,9 @@
 	let over = false;
 	let started = false;
 	let stop: (() => void) | null = null;
+	let fx: Effects | null = null;
+	/** Seconds since it started, for the fruit's pulse. */
+	let clock = 0;
 
 	const golden = () => (eaten + 1) % GOLDEN_EVERY === 0;
 
@@ -51,19 +55,35 @@
 
 	function step() {
 		const turn = queue.shift();
-		if (turn) dir = turn;
+		if (turn) {
+			dir = turn;
+			sfx.turn();
+		}
 		const head = { x: body[0].x + dir.x, y: body[0].y + dir.y };
 		const eats = head.x === food.x && head.y === food.y;
 		// The tail moves out of the way this step unless it grows
 		const rest = eats ? body : body.slice(0, -1);
 		if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS || rest.some((b) => b.x === head.x && b.y === head.y)) {
 			over = true;
-			onFinish(score);
+			sfx.crash();
+			fx?.shake(6, 0.35);
+			const hx = Math.max(0, Math.min(COLS - 1, head.x)) * CELL + CELL / 2;
+			const hy = TOP + Math.max(0, Math.min(ROWS - 1, head.y)) * CELL + CELL / 2;
+			fx?.burst(hx, hy, colors.lime, 24, 220);
+			setTimeout(() => onFinish(score), 600);
 			return;
 		}
 		body = [head, ...rest];
 		if (eats) {
-			score += golden() ? GOLDEN_POINTS : FOOD_POINTS;
+			const wasGolden = golden();
+			const gained = wasGolden ? GOLDEN_POINTS : FOOD_POINTS;
+			const fx0 = food.x * CELL + CELL / 2;
+			const fy0 = TOP + food.y * CELL + CELL / 2;
+			fx?.burst(fx0, fy0, wasGolden ? colors.yellow : colors.pink, wasGolden ? 26 : 12, wasGolden ? 220 : 140, { gravity: 0, life: 0.5 });
+			fx?.popup(fx0, fy0 - 14, `+${gained}`, wasGolden ? colors.yellow : colors.text, wasGolden ? 22 : 16);
+			if (wasGolden) fx?.shake(2, 0.12);
+			sfx.eat(body.length, wasGolden);
+			score += gained;
 			eaten++;
 			stepEvery *= STEP_FACTOR;
 			placeFood();
@@ -71,6 +91,8 @@
 	}
 
 	function update(dt: number) {
+		clock += dt;
+		fx?.update(dt);
 		if (!started) return;
 		timer += dt;
 		while (timer >= stepEvery && !over) {
@@ -82,22 +104,35 @@
 	function draw() {
 		const c = ctx;
 		if (!c) return;
+		const shake = fx?.shakeOffset() ?? { x: 0, y: 0 };
 		c.fillStyle = colors.ink;
 		c.fillRect(0, 0, W, H);
+		c.save();
+		c.translate(shake.x, shake.y);
 		c.fillStyle = colors.field;
 		c.fillRect(0, TOP, W, H - TOP);
 		c.fillStyle = colors.grid;
 		for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if ((x + y) % 2 === 0) c.fillRect(x * CELL, TOP + y * CELL, CELL, CELL);
 		// Fruit
-		const fx = food.x * CELL + CELL / 2;
-		const fy = TOP + food.y * CELL + CELL / 2;
+		const foodX = food.x * CELL + CELL / 2;
+		const foodY = TOP + food.y * CELL + CELL / 2;
+		const pulse = 1 + Math.sin(clock * 6) * 0.08;
+		if (golden()) {
+			c.save();
+			c.globalAlpha = 0.25 + Math.sin(clock * 6) * 0.1;
+			c.fillStyle = colors.yellow;
+			c.beginPath();
+			c.arc(foodX, foodY, CELL * 0.75, 0, Math.PI * 2);
+			c.fill();
+			c.restore();
+		}
 		c.fillStyle = golden() ? colors.yellow : colors.pink;
 		c.beginPath();
-		c.arc(fx, fy, CELL * 0.38, 0, Math.PI * 2);
+		c.arc(foodX, foodY, CELL * 0.38 * pulse, 0, Math.PI * 2);
 		c.fill();
 		c.fillStyle = colors.green;
 		c.beginPath();
-		c.ellipse(fx + 3, fy - CELL * 0.38, 4, 2, -0.5, 0, Math.PI * 2);
+		c.ellipse(foodX + 3, foodY - CELL * 0.38, 4, 2, -0.5, 0, Math.PI * 2);
 		c.fill();
 		// The snake, head brightest
 		body.forEach((b, i) => {
@@ -117,6 +152,8 @@
 			c.arc(ex, ey, 2.2, 0, Math.PI * 2);
 			c.fill();
 		}
+		fx?.draw(c);
+		c.restore();
 		drawScore(c, score.toLocaleString('en-US'), 12, 9, colors.yellow);
 		c.font = '700 12px ui-sans-serif, system-ui, sans-serif';
 		c.fillStyle = colors['text-dim'];
@@ -154,8 +191,10 @@
 
 	onMount(() => {
 		colors = arcadeColors(['field', 'grid', 'ink', 'text', 'text-dim', 'yellow', 'cyan', 'pink', 'lime', 'green']);
+		fx = new Effects();
 		stop = frameLoop((dt) => {
 			if (focused && !over) update(dt);
+			else if (over) fx?.update(dt);
 			draw();
 		});
 	});

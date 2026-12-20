@@ -161,7 +161,9 @@ Read the code for details; these are the entry points and the non-obvious bits.
   the browser (the server only checks for a whole number). Each round is
   `ARCADE_ROUND_MINUTES` through `spendTime`. Weekly boards against rivals
   computed from the life, week and game; topping one when the week ends pays
-  `ARCADE_WEEKLY_PRIZE` (catch-up `arcade`, rows marked `settled`).
+  `ARCADE_WEEKLY_PRIZE` (catch-up `arcade`, rows marked `settled`). Sounds
+  are Web Audio (`arcade/sounds.svelte.ts`, like the casino's); sparks,
+  pop-ups and shake through `Effects` in `arcade/draw.ts`.
 - **Spark and Lens** (`apps.ts`, `spark.ts`, `lens.ts`, `datingService.ts`,
   `socialService.ts`): matches are contacts with a pseudo location
   (`'app:spark'`, `'app:lens'`; read through `metPlaceLabel`). Match chance is

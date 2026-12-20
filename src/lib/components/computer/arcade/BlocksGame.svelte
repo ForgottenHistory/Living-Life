@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import Stage from './Stage.svelte';
-	import { arcadeColors, drawOverlay, drawScore, frameLoop, roundRect } from './draw';
+	import { Effects, arcadeColors, drawOverlay, drawScore, frameLoop, roundRect } from './draw';
+	import * as sfx from './sounds.svelte';
 
 	/**
 	 * Stackfall: pieces of four blocks fall into a well ten wide and twenty
@@ -77,6 +78,8 @@
 	let flash: { rows: number[]; t: number } | null = null;
 	const repeat = { dir: 0, wait: 0 };
 	let stop: (() => void) | null = null;
+	let fx: Effects | null = null;
+	const CLEAR_NAMES = ['', '', 'DOUBLE!', 'TRIPLE!', 'STACKFALL!'];
 
 	function fromBag(): PieceId {
 		if (bag.length === 0) {
@@ -105,6 +108,7 @@
 		fallTimer = 0;
 		if (!fits(piece)) {
 			over = true;
+			sfx.gameOver();
 			onFinish(score);
 		}
 	}
@@ -114,6 +118,7 @@
 		if (!fits(moved)) return false;
 		piece = moved;
 		lockTimer = 0;
+		sfx.move();
 		return true;
 	}
 
@@ -124,6 +129,7 @@
 			if (fits(turned)) {
 				piece = turned;
 				lockTimer = 0;
+				sfx.rotate();
 				return;
 			}
 		}
@@ -134,17 +140,33 @@
 			const y = piece.y + cy;
 			if (y < 0) {
 				over = true;
+				sfx.gameOver();
 				onFinish(score);
 				return;
 			}
 			well[y][piece.x + cx] = piece.id;
 		}
 		const full = well.map((row, y) => (row.every((c) => c !== null) ? y : -1)).filter((y) => y >= 0);
+		if (full.length === 0) sfx.lock();
 		if (full.length > 0) {
-			score += LINE_POINTS[full.length] * level;
+			const gained = LINE_POINTS[full.length] * level;
+			score += gained;
 			lines += full.length;
+			const before = level;
 			level = 1 + Math.floor(lines / LINES_PER_LEVEL);
 			flash = { rows: full, t: 0.18 };
+			sfx.clear(full.length);
+			// Sparks along each cleared row, in the colours of its blocks
+			for (const y of full)
+				for (let x = 0; x < COLS; x++) fx?.burst(x * CELL + CELL / 2, y * CELL + CELL / 2, colors[TINT[well[y][x]!]], 4, 160, { size: 3 });
+			const midY = (full[0] + full[full.length - 1] + 1) / 2 * CELL;
+			fx?.popup(WELL_W / 2, midY - 14, `+${gained.toLocaleString('en-US')}`, colors.yellow, 20);
+			if (CLEAR_NAMES[full.length]) fx?.popup(WELL_W / 2, midY + 12, CLEAR_NAMES[full.length], colors.pink, 16 + full.length * 3, 1.2);
+			fx?.shake(2 + full.length * 1.5, 0.2 + full.length * 0.05);
+			if (level > before) {
+				sfx.levelUp();
+				fx?.popup(WELL_W / 2, H / 3, `LEVEL ${level}`, colors.cyan, 26, 1.4);
+			}
 			for (const y of full) {
 				well.splice(y, 1);
 				well.unshift(Array(COLS).fill(null));
@@ -160,10 +182,16 @@
 			dropped++;
 		}
 		score += dropped * HARD_DROP_POINTS;
+		if (dropped > 0) {
+			sfx.slam();
+			fx?.shake(2.5, 0.12);
+			for (const [cx, cy] of rotated(piece.id, piece.turns)) fx?.burst((piece.x + cx) * CELL + CELL / 2, (piece.y + cy + 1) * CELL, colors[TINT[piece.id]], 2, 90, { gravity: 120, size: 2 });
+		}
 		lock();
 	}
 
 	function update(dt: number) {
+		fx?.update(dt);
 		if (flash) {
 			flash.t -= dt;
 			if (flash.t <= 0) flash = null;
@@ -206,8 +234,11 @@
 	function draw() {
 		const c = ctx;
 		if (!c) return;
+		const shake = fx?.shakeOffset() ?? { x: 0, y: 0 };
 		c.fillStyle = colors.field;
 		c.fillRect(0, 0, W, H);
+		c.save();
+		c.translate(shake.x, shake.y);
 		c.strokeStyle = colors.grid;
 		c.lineWidth = 1;
 		for (let x = 1; x < COLS; x++) {
@@ -237,6 +268,8 @@
 			for (const [cx, cy] of rotated(ghost.id, ghost.turns)) if (ghost.y + cy >= 0) cell(c, (ghost.x + cx) * CELL, (ghost.y + cy) * CELL, TINT[piece.id], CELL, 0.2);
 			for (const [cx, cy] of rotated(piece.id, piece.turns)) if (piece.y + cy >= 0) cell(c, (piece.x + cx) * CELL, (piece.y + cy) * CELL, TINT[piece.id]);
 		}
+		fx?.draw(c);
+		c.restore();
 		// The side panel
 		c.fillStyle = colors.ink;
 		c.fillRect(WELL_W, 0, SIDE, H);
@@ -276,6 +309,7 @@
 
 	onMount(() => {
 		colors = arcadeColors(['field', 'grid', 'ink', 'text', 'text-dim', 'yellow', 'cyan', 'pink', 'purple', 'lime', 'red', 'blue', 'orange']);
+		fx = new Effects();
 		spawn();
 		stop = frameLoop((dt) => {
 			if (focused && !over) update(dt);
