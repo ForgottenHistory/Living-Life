@@ -163,11 +163,10 @@ class SceneService {
 					`${character.name} doesn't know ${userName}, and doesn't know their name unless ${userName} says it. ` +
 					`Anything in ${character.name}'s own background that describes a history or relationship with ` +
 					`${userName} does not apply here. ` +
-					`${character.name} has no feelings about ${userName} yet: no crush, no attraction, no special interest. ` +
-					`Like most people with a stranger, they start out neutral, polite at best and indifferent or busy just as often, ` +
-					`and they don't comment on ${userName}'s looks or use pet names like "handsome" or "gorgeous". ` +
-					`Any interest has to come from how this conversation actually goes. A flirty or forward ${character.name} ` +
-					`can still be that way, as their manner with everyone, not as a sign they're already into ${userName}.`
+					`${character.name} has no history with ${userName} and no crush on them yet, so they don't open as if ` +
+					`already smitten or with pet names like "handsome" out of nowhere. How they come across is their own ` +
+					`personality: a flirty or forward ${character.name} can flirt, tease and show interest from early on if ` +
+					`${userName} catches their eye; a reserved one keeps to themselves. Any attraction grows out of this conversation.`
 			);
 		}
 

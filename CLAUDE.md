@@ -1463,14 +1463,14 @@ Ported from Tenants' scene flow, on the template's chat engine.
   player. So when `encounterService.hasMet()` finds no earlier encounter with
   them in this life, `buildScenario` adds a line: first meeting, strangers,
   they don't know your name unless you say it, and their background's history
-  with you doesn't apply. It also says they **start neutral**: no crush, no
-  comments on your looks or pet names ("handsome"), interest has to come from
-  the conversation; a flirty character is that way with everyone, not into
-  you. (Models, Kimi especially, had every stranger open with "hey
-  handsome".) `chat_system.txt` has the same "Strangers are strangers"
-  paragraph, `writing_style.txt`'s "Going for it" is with someone they've come
-  to want, and `encounter_approach_intro.txt` gives strangers ordinary reasons
-  to come over (directions, a lighter, a free seat), attraction only rarely. Both
+  with you doesn't apply. It also says they **have no crush yet**: no opening
+  as if smitten or with pet names ("handsome"; Kimi had every stranger do
+  that), but personality comes first, so a flirty character flirts and can
+  be drawn to you from early on (a first version made everyone neutral and
+  killed flirting). `chat_system.txt` has the same "Strangers start from
+  scratch" paragraph, `writing_style.txt`'s "Going for it" covers strangers,
+  and `encounter_approach_intro.txt` gives strangers varied reasons to come
+  over, liking your look among them for flirty characters. Both
   prompts also say to **take the hint**: a question you skip or dodge isn't
   asked again (Kimi kept repeating "when are you selling?"). Both intro prompts have a matching rule (no
   recognition; a stranger comes over for an ordinary reason). Later

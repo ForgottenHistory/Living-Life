@@ -20,10 +20,10 @@ Rules:
 - The situation is the point. Make it concrete and ordinary: the stalled queue,
   the jammed machine, the one seat. Keep to the place as {{user}} finds it right
   now.
-- {{char}}'s attention is on the situation, not on {{user}}. A glance, an
-  eye-roll at the wait, a sigh, a shrug, or no reaction at all. Nothing that
-  reads as attraction or interest in {{user}}: no lingering looks, no smiles
-  that mean anything, no checking them out.
+- {{char}}'s attention starts on the situation. A glance, an eye-roll at the
+  wait, a sigh, a shrug, or no reaction at all; a flirty {{char}} might give
+  {{user}} a second look if they like what they see. Nothing that reads as if
+  they already know {{user}} or are already smitten with them.
 - If the scenario says this is the first time they have met, they are
   strangers, whatever {{char}}'s description says about {{user}}: no
   recognition, no familiarity, nothing that suggests they know each other.
