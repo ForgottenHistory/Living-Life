@@ -21,6 +21,7 @@
 
 
 	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
+	import ComputerPanel from '$lib/components/game/ComputerPanel.svelte';
 	import { travelMinutes } from '$lib/game/transport';
 	import { addMinutes } from '$lib/game/clock';
 
@@ -816,6 +817,8 @@
 							<TrainingPanel {game} enrollments={data.enrollments} />
 
 							<CityLifePanel {game} />
+
+							<ComputerPanel {game} />
 
 							<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
 

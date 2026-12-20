@@ -18,12 +18,18 @@
 	 */
 	let {
 		data,
-		embedded = false
+		embedded = false,
+		wide = false
 	}: {
 		/** What the page's load returns (the phone fetches the same from /api/phone-app). */
 		data: MarketsData;
 		/** Inside the phone: no page header. */
 		embedded?: boolean;
+		/**
+		 * On the home computer's big screen: the tabs become a sidebar with your
+		 * net worth and cash over them, and the tab gets the rest of the width.
+		 */
+		wide?: boolean;
 	} = $props();
 
 	const TABS = [
@@ -125,23 +131,41 @@
 	</div>
 {/snippet}
 
+{#snippet tabs()}
+	{#each TABS as t (t.id)}
+		<button
+			role="tab"
+			aria-selected={tab === t.id}
+			class="py-2 rounded-lg text-sm font-medium transition {wide ? 'px-3 text-left' : ''} {tab === t.id
+				? 'bg-[var(--accent-primary)] text-[var(--on-accent)]'
+				: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+			onclick={() => go(t.id)}
+		>
+			{t.label}
+		</button>
+	{/each}
+{/snippet}
+
 {#snippet content()}
-	<div class="@container" bind:this={top}>
-		<div class="max-w-2xl mx-auto">
-			<div class="grid grid-cols-4 gap-1 p-1 mb-6 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]" role="tablist">
-				{#each TABS as t (t.id)}
-					<button
-						role="tab"
-						aria-selected={tab === t.id}
-						class="py-2 rounded-lg text-sm font-medium transition {tab === t.id
-							? 'bg-[var(--accent-primary)] text-[var(--on-accent)]'
-							: 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-						onclick={() => go(t.id)}
-					>
-						{t.label}
-					</button>
-				{/each}
-			</div>
+	<div class="@container {wide ? 'flex gap-8 items-start' : ''}" bind:this={top}>
+		{#if wide}
+			<nav class="w-52 flex-shrink-0 sticky top-0 space-y-5">
+				{@render figures()}
+				<div>
+					<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">Cash</p>
+					<p class="text-base font-semibold text-[var(--text-primary)] tabular-nums">{formatMoney(data.game.money)}</p>
+				</div>
+				<div class="flex flex-col gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]" role="tablist">
+					{@render tabs()}
+				</div>
+			</nav>
+		{/if}
+		<div class={wide ? 'flex-1 min-w-0 max-w-4xl' : 'max-w-2xl mx-auto'}>
+			{#if !wide}
+				<div class="grid grid-cols-4 gap-1 p-1 mb-6 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]" role="tablist">
+					{@render tabs()}
+				</div>
+			{/if}
 
 			{#if notice}
 				<div class="mb-6 p-3 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm" role="status">
