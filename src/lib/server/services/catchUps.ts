@@ -22,6 +22,8 @@ import './underworldService';
 import './socialService';
 import './datingService';
 
+import './memecoinService';
+
 import './goalsService';
 import './homeLifeService';
 

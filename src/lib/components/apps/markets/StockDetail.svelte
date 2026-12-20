@@ -1,5 +1,8 @@
 <script lang="ts">
 	import PriceChart from '../PriceChart.svelte';
+	import CandleChart from '../CandleChart.svelte';
+	import { chartStyle, setChartStyle } from '../chartStyle.svelte';
+	import { bucketFor, toCandles } from '$lib/game/candles';
 	import { PRIMARY_BUTTON } from '$lib/components/game/buttons';
 	import { formatMoney } from '$lib/game/money';
 	import { HOURS_PER_DAY, hourLabel } from '$lib/game/clock';
@@ -74,6 +77,9 @@
 			return { label: i === now ? 'Now' : stamp(t.day, t.hour), value: roundPrice(history.prices[i]) };
 		});
 	});
+
+	// The same range as candles (a few trading hours each on the longer ranges)
+	let candles = $derived(toCandles(chart, bucketFor(chart.length)));
 
 	let chartChange = $derived(chart.length > 1 ? chart[chart.length - 1].value / chart[0].value - 1 : 0);
 
@@ -172,18 +178,31 @@
 	</div>
 
 	<section>
-		<PriceChart
-			points={chart}
-			format={priceLabel}
-			baseline={held ? { value: held.avgCost, label: 'You paid' } : null}
-		/>
+		{#if chartStyle.value === 'candles'}
+			<CandleChart {candles} format={priceLabel} baseline={held ? { value: held.avgCost, label: 'You paid' } : null} />
+		{:else}
+			<PriceChart
+				points={chart}
+				format={priceLabel}
+				baseline={held ? { value: held.avgCost, label: 'You paid' } : null}
+			/>
+		{/if}
 		<div class="flex items-center justify-between gap-2 mt-3 flex-wrap">
 			<div class="flex gap-2">
 				{#each RANGES as r (r.id)}
 					<button class={chipClass(range === r.id)} aria-pressed={range === r.id} onclick={() => (range = r.id)}>{r.id}</button>
 				{/each}
 			</div>
-			<span class="text-xs tabular-nums {gainClass(chartChange)}">{percentLabel(chartChange)}</span>
+			<span class="flex items-center gap-3">
+				<span class="text-xs tabular-nums {gainClass(chartChange)}">{percentLabel(chartChange)}</span>
+				<button
+					class={chipClass(chartStyle.value === 'candles')}
+					aria-pressed={chartStyle.value === 'candles'}
+					onclick={() => setChartStyle(chartStyle.value === 'candles' ? 'line' : 'candles')}
+				>
+					Candles
+				</button>
+			</span>
 		</div>
 	</section>
 

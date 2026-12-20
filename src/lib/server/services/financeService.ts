@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
+import { memecoinService } from './memecoinService';
 import { marketService } from './marketService';
 import { reputationService } from './reputationService';
 import { formatMoney } from '$lib/game/money';
@@ -113,15 +114,17 @@ class FinanceService {
 	/** What you're worth now: cash, savings, shares, less what you owe. */
 	async netWorth(game: Game) {
 		const portfolio = await marketService.portfolio(game);
+		// Meme coin bags count at what selling them now would bring
+		const bags = await memecoinService.value(game);
 		const owned = await db.select().from(businesses).where(eq(businesses.gameId, game.id));
 		const businessDebt = owned.reduce((s, b) => s + b.owed, 0);
 		const debt = cents(game.loanBalance + game.rentOwed + businessDebt);
 		return {
 			cash: game.money,
 			savings: game.savings,
-			investments: portfolio.value,
+			investments: cents(portfolio.value + bags),
 			debt,
-			total: cents(game.money + game.savings + portfolio.value - debt)
+			total: cents(game.money + game.savings + portfolio.value + bags - debt)
 		};
 	}
 

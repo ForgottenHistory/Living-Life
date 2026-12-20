@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { activeLife, casinoData, lensData, marketsData, sparkData } from '$lib/server/phoneData';
+import { activeLife, casinoData, hopiumData, lensData, marketsData, sparkData } from '$lib/server/phoneData';
 
 // GET /api/phone-app/[app] - What one of the phone's bigger apps shows
-// (markets | spark | lens | casino): the same data as its own page's load
+// (markets | hopium | spark | lens | casino): the same data as its own page's load
 export const GET: RequestHandler = async ({ cookies, params }) => {
 	const userId = parseInt(cookies.get('userId') ?? '');
 	if (!Number.isFinite(userId)) return json({ error: 'Unauthorized' }, { status: 401 });
@@ -14,6 +14,8 @@ export const GET: RequestHandler = async ({ cookies, params }) => {
 		switch (params.app) {
 			case 'markets':
 				return json(await marketsData(game));
+			case 'hopium':
+				return json(await hopiumData(game));
 			case 'spark':
 				return json(await sparkData(game, user));
 			case 'lens':
