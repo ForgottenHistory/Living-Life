@@ -25,7 +25,6 @@
 
 	import BusinessCard from './BusinessCard.svelte';
 	import CareerPanel from './CareerPanel.svelte';
-	import FavoursPanel from './FavoursPanel.svelte';
 	import GoalsPanel from './GoalsPanel.svelte';
 	import HousingPanel from './HousingPanel.svelte';
 	import LifeFeed from './LifeFeed.svelte';
@@ -243,7 +242,7 @@
 		{ id: 'news', label: 'News', icon: [...ICONS.news] },
 		{ id: 'career', label: 'Career', icon: [...ICONS.career] },
 		{ id: 'skills', label: 'Skills', icon: [...ICONS.skills] },
-		{ id: 'people', label: 'People', icon: [...ICONS.people], badge: data.favours.length },
+		{ id: 'people', label: 'People', icon: [...ICONS.people] },
 		{ id: 'markets', label: 'Markets', icon: [...ICONS.markets] },
 		{ id: 'hopium', label: 'Hopium', icon: [...ICONS.hopium] },
 		{ id: 'business', label: 'Business', icon: [...ICONS.business], badge: raisesAsked },
@@ -998,10 +997,9 @@
 							{:else if app === 'skills'}
 								<SkillsPanel skills={game.skills} day={game.day} hour={game.hour} enrollments={data.enrollments} />
 							{:else if app === 'people'}
-								{#if data.favours.length === 0 && data.peopleView.coworkers.length === 0 && !data.peopleView.here}
-									<p class={EMPTY}>Nobody yet. Coworkers, regulars and favours people ask of you show here.</p>
+								{#if data.peopleView.coworkers.length === 0 && !data.peopleView.here}
+									<p class={EMPTY}>Nobody yet. Coworkers and regulars show here.</p>
 								{/if}
-								<FavoursPanel {game} favours={data.favours} />
 								<PeoplePanel view={data.peopleView} />
 							{:else if app === 'business'}
 								{#if data.business.owned.length === 0}

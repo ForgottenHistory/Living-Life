@@ -146,6 +146,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
   relationship points, favours. `tiedHere` picks routine people before the
   random roll; `scenarioLines` tells the LLM about them. Copes with an empty
   library.
+  Favours arrive as a text from them (`text_favour_ask.txt`, a notice if the
+  LLM fails) and are answered on a card in their thread
+  (`/api/phone/[id]/favour`), after which they text back; outcomes get a
+  text too (`text_favour_after.txt`). Helping someone move is in Do here.
 - **City life** (`events.ts`, `news.ts`, `transport.ts`, `wardrobe.ts`,
   `cityLifeService.ts`).
 - **Money** (`stocks.ts`, `finance.ts`, `lottery.ts`, `casino.ts`,

@@ -1,0 +1,7 @@
+ABOUT THE FAVOUR: {{what_happened}} It's now {{now}}, and {{char}} is texting {{user}} about it.
+
+- React the way {{char}} actually would, given who they are and how things stand between them in the thread. Don't default to understanding or to gushing.
+- {{char}} knows only what's above. Don't invent reasons for {{user}}.
+- Times you mention must make sense for when it is now.
+
+Keep it short and natural: one to three lines.

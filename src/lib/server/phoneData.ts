@@ -47,7 +47,7 @@ export async function phoneView(game: Game, user: Viewer) {
 		.map((c) => ({ characterId: c.characterId, name: c.name, meetup: c.meetup! }))
 		.sort((a, b) => a.meetup.day - b.meetup.day || a.meetup.hour - b.meetup.hour);
 
-	// Coworkers, this place's regular, and favours people have asked (peopleService)
+	// Coworkers and this place's regular (peopleService)
 	const { peopleService } = await import('./services/peopleService');
 
 	return {
@@ -61,7 +61,6 @@ export async function phoneView(game: Game, user: Viewer) {
 		peopleView: await peopleService.cityView(game, user.id, (characterId) =>
 			encounterService.isStranger(game, user.id, characterId)
 		),
-		favours: await peopleService.openFavours(game),
 		// Today's paper and the last few "your week" recaps
 		headline: headlineText(game.id, game.day, game.cityName),
 		recaps: (await cityLifeService.recaps(game.id)).map(({ week, text }) => ({ week, text })),
@@ -214,6 +213,10 @@ export async function threadData(userId: number, characterId: number) {
 		})(),
 		// How close you are (counted up to now)
 		relationship: await peopleService.relationshipOf(thread.game.id, characterId),
+		// A favour they've asked by text that's still open: answered in the thread
+		favour: (await peopleService.openFavours(thread.game, characterId))[0] ?? null,
+		// What you have, for a loan they ask for
+		money: thread.game.money,
 		// You can't text while you're talking to someone in person
 		inEncounter: thread.game.encounterConversationId !== null
 	};

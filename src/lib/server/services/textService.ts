@@ -268,30 +268,46 @@ class TextService {
 
 	/** Their text(s) after you didn't show up, at `game`'s time. */
 	private async textStoodUp(game: Game, userId: number, characterId: number, meetup: Meetup): Promise<void> {
+		const gaveUp = meetup.hour + MEETUP_WAIT_HOURS;
+		await this.textAbout(game, userId, characterId, 'text_stood_up', {
+			place: getLocation(meetup.locationId).name,
+			when: `${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}`,
+			gave_up: hourLabel(gaveUp % 24)
+		});
+	}
+
+	/**
+	 * They text you out of the blue about something that happened (a stood-up
+	 * meetup, a favour), on the prompt `key` with its placeholders filled
+	 * (`{{char}}`, `{{user}}` and `{{now}}` always), at the time it is now.
+	 * Like any text out of the blue, the decision engine sets a new mood and
+	 * may add a photo, and the sidebar hears of it. Nothing while you're
+	 * talking to someone in person, or when they're right here, or in another
+	 * life by now: returns false then, true once the text is in.
+	 */
+	async textAbout(game: Game, userId: number, characterId: number, key: string, values: Record<string, string>): Promise<boolean> {
 		const thread = await this.open(userId, characterId);
-		if (!thread || thread.game.id !== game.id) return;
+		if (!thread || thread.game.id !== game.id) return false;
+		const now = thread.game;
+		if (now.encounterConversationId !== null || now.encounterCharacterId === characterId) return false;
 		const { conversation, character } = thread;
-		console.log(`📨 ${character.name} was stood up at ${getLocation(meetup.locationId).name}`);
+		console.log(`📨 ${character.name} texts (${key})`);
 
 		const settings = await llmSettingsService.getUserSettings(userId);
 		const userInfo = await personaService.getActiveUserInfo(userId);
 		const raw = await this.getMessages(conversation.id);
-		const scenario = await this.buildScenario(thread, game, userId, userInfo.name);
+		const scenario = await this.buildScenario(thread, now, userId, userInfo.name);
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
 		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
 
-		// A new mood (and maybe a photo) as for any text out of the blue
 		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, true);
 		if (outcome.problem) console.error(`📨 ${character.name}'s text: ${outcome.problem}`);
-		const gaveUp = meetup.hour + MEETUP_WAIT_HOURS;
-		const note = (await readPrompt('text_stood_up'))
-			.trim()
-			.replaceAll('{{char}}', () => character.name)
-			.replaceAll('{{user}}', () => userInfo.name)
-			.replaceAll('{{place}}', () => getLocation(meetup.locationId).name)
-			.replaceAll('{{when}}', () => `${weekdayLabel(meetup.day)} (day ${meetup.day}) at ${hourLabel(meetup.hour)}`)
-			.replaceAll('{{gave_up}}', () => hourLabel(gaveUp % 24))
-			.replaceAll('{{now}}', () => `${weekdayLabel(game.day)} (day ${game.day}), ${timeLabel(game.hour, game.minute)}`);
+		const note = fillProactive(await readPrompt(key), {
+			...values,
+			char: character.name,
+			user: userInfo.name,
+			now: `${weekdayLabel(now.day)} (day ${now.day}), ${timeLabel(now.hour, now.minute)}`
+		});
 		const reply = await generateChatCompletion(
 			history,
 			character,
@@ -301,11 +317,12 @@ class TextService {
 			TEXT_PROMPT_KEY
 		);
 		const lines = [...(outcome.photo ? [outcome.photo.content] : []), ...splitLines(reply.content)];
-		if (lines.length === 0) return;
-		await this.writeReply(thread, lines, game, reply.reasoning);
+		if (lines.length === 0) return false;
+		await this.writeReply(thread, lines, now, reply.reasoning);
 		getSocketServer()
 			?.to(`user-${userId}`)
 			.emit('text-received', { characterId: character.id, name: character.name });
+		return true;
 	}
 
 	/**

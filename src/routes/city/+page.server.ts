@@ -17,6 +17,7 @@ import { homeLifeService } from '$lib/server/services/homeLifeService';
 
 import { trainingService } from '$lib/server/services/trainingService';
 import { employmentService } from '$lib/server/services/employmentService';
+import { peopleService } from '$lib/server/services/peopleService';
 
 
 export const load: PageServerLoad = async ({ cookies }) => {
@@ -83,6 +84,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// Today's shift already worked (clocked out early or done)
 	const workedToday = await employmentService.workedToday(game);
 
+	// Favours people have asked by text (Do here: helping someone move)
+	const favours = await peopleService.openFavours(game);
+
 	// Home life (roommate, parties)
 	const homeLife = await homeLifeService.view(game);
 
@@ -98,6 +102,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		business,
 		underworld,
 		homeLife,
+		favours,
 		workedToday
 	};
 };

@@ -1,0 +1,8 @@
+ASKING A FAVOUR: {{user}} hasn't texted; {{char}} is the one reaching out, because they need a favour. It's now {{now}}. {{char}} is texting to ask {{user}} to {{ask}}.
+
+- Ask the way {{char}} actually would, given who they are and how close they are to {{user}}: casual, awkward, apologetic, pushy, joking, straight to the point.
+- Say what you need and when; the details above are real, so keep them as they are. You can say why you need it, in a way that fits {{char}}.
+- Don't answer for {{user}} or assume they've said yes. Leave the question with them.
+- Times you mention must make sense for when it is now.
+
+Keep it short and natural: one to three lines.

@@ -3,7 +3,8 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { Message } from '$lib/server/db/schema';
 	import TextComposer from './TextComposer.svelte';
-	import { relationshipLevel } from '$lib/game/people';
+	import { MOVE_HOURS, relationshipLevel } from '$lib/game/people';
+	import { formatMoney } from '$lib/game/money';
 	import MeetupModal from '$lib/components/game/MeetupModal.svelte';
 	import { meetupLabel, type Meetup } from '$lib/game/meetups';
 	import { getLocation, registerPlaces } from '$lib/game/city';
@@ -56,6 +57,46 @@
 		meetupOpen = true;
 	}
 	let scroller = $state<HTMLDivElement | null>(null);
+
+	// A favour they've asked by text (peopleService), answered here: yes or
+	// no, and after a yes, backing out. Then they text back.
+	let favour = $state(data.favour);
+	let money = $state(data.money);
+	let answering = $state<'yes' | 'no' | null>(null);
+	async function answerFavour(yes: boolean) {
+		if (busy || !favour) return;
+		answering = yes ? 'yes' : 'no';
+		error = null;
+		let answered = false;
+		try {
+			const response = await fetch(`/api/phone/${character.id}/favour`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ yes })
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to answer';
+				return;
+			}
+			favour = result.favour;
+			meetup = result.meetup;
+			money = result.game.money;
+			if (result.messages) messages = result.messages;
+			contactsChanged();
+			// A loan took money: the page behind the phone shows it too
+			if (embedded) invalidateAll();
+			answered = true;
+		} catch (err) {
+			console.error('Failed to answer the favour:', err);
+			error = 'Failed to answer';
+		} finally {
+			answering = null;
+			scrollToBottom();
+		}
+		// They text back about it (as Generate: a text's minutes)
+		if (answered && !data.inEncounter) await send('');
+	}
 
 	// Remove from contacts or Block, asked once more before it's done
 	let confirming = $state<'remove' | 'block' | null>(null);
@@ -234,7 +275,7 @@
 	let editingId = $state<number | null>(null);
 	let editText = $state('');
 	let chatInput = $state<ReturnType<typeof TextComposer> | null>(null);
-	let busy = $derived(sending || regenerating || impersonating || revealing);
+	let busy = $derived(sending || regenerating || impersonating || revealing || answering !== null);
 	let lastMessage = $derived(messages.at(-1));
 	// Notices (a planned meetup) aren't texts: a reply before one is still the last
 	let texts = $derived(messages.filter((m) => m.role !== 'system'));
@@ -684,6 +725,44 @@
 {/snippet}
 
 {#snippet input()}
+		{#if favour}
+			<div class="mx-3 mb-1 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex-shrink-0 {embedded ? '' : 'w-full max-w-4xl self-center'}">
+				<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">
+					{favour.state === 'accepted' ? 'You said yes' : `${character.name} asks a favour`}
+				</p>
+				<p class="text-sm text-[var(--text-primary)] mt-0.5 tabular-nums">{favour.ask.charAt(0).toUpperCase() + favour.ask.slice(1)}.</p>
+				<div class="mt-2.5 flex items-center gap-2 flex-wrap">
+					{#if favour.state === 'asked'}
+						{#if favour.kind === 'loan' && money < (favour.amount ?? 0)}
+							<span class="flex-1 text-xs text-[var(--text-muted)]">You don't have {formatMoney(favour.amount ?? 0)}</span>
+						{:else}
+							<button
+								type="button"
+								onclick={() => answerFavour(true)}
+								disabled={busy}
+								class="flex-1 px-3 py-2 rounded-full text-sm font-medium bg-[var(--accent-primary)] text-[var(--on-accent)] hover:opacity-90 disabled:opacity-40 transition tabular-nums"
+							>
+								{answering === 'yes' ? 'Working…' : favour.kind === 'loan' ? `Lend ${formatMoney(favour.amount ?? 0)}` : 'Say yes'}
+							</button>
+						{/if}
+					{:else}
+						<span class="flex-1 text-xs text-[var(--text-muted)]">
+							{favour.kind === 'move'
+								? `Be at ${getLocation(favour.locationId ?? '').name} on time to help (${MOVE_HOURS} hours)`
+								: "It's in your meetups"}
+						</span>
+					{/if}
+					<button
+						type="button"
+						onclick={() => answerFavour(false)}
+						disabled={busy}
+						class="px-4 py-2 rounded-full text-sm text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] disabled:opacity-40 transition"
+					>
+						{answering === 'no' ? 'Working…' : favour.state === 'accepted' ? 'Back out' : 'Say no'}
+					</button>
+				</div>
+			</div>
+		{/if}
 		{#if confirming}
 			<div class="mx-3 mb-1 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex-shrink-0 {embedded ? '' : 'w-full max-w-4xl self-center'}" role="alertdialog" aria-label={confirming === 'block' ? `Block ${character.name}?` : `Remove ${character.name}?`}>
 				<p class="text-sm font-medium text-[var(--text-primary)]">

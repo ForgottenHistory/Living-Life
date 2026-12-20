@@ -34,6 +34,7 @@
 
 
 	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
+	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import {
@@ -829,6 +830,8 @@
 									</div>
 								{/each}
 							{/if}
+
+							<FavoursPanel {game} favours={data.favours} />
 
 							<HousingPanel {game} part="listings" />
 

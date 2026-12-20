@@ -69,7 +69,7 @@ type Moment = { day: number; hour: number; minute: number };
 /** What `encounterService.roll` counts as a visit to a place. */
 const VISIT_ACTIVITIES = ['arrived', 'waited', 'ate'];
 
-/** An open favour as the city page's FavoursPanel shows it. */
+/** An open favour, as their text thread and the city page's Do here show it. */
 export interface FavourView {
 	id: number;
 	characterId: number;
@@ -437,19 +437,45 @@ class PeopleService {
 		getSocketServer()?.to(`user-${userId}`).emit('text-received', { characterId, name: character?.name });
 	}
 
+	/**
+	 * They text you about a favour (`textService.textAbout` on the prompt
+	 * `key`), in the background: nobody waits on it. If no text comes (an LLM
+	 * failure, or you're with someone), `fallback` goes in the thread as a
+	 * notice instead, so the thread still says what happened.
+	 */
+	private textAbout(game: Game, userId: number, characterId: number, key: string, values: Record<string, string>, fallback?: string): void {
+		(async () => {
+			// Imported here, not at the top: textService → peopleService → textService
+			const { textService } = await import('./textService');
+			let sent = false;
+			try {
+				sent = await textService.textAbout(game, userId, characterId, key, values);
+			} catch (error) {
+				console.error(`Failed to text about a favour (${key}):`, error);
+			}
+			if (!sent && fallback) await this.notice(game, userId, characterId, fallback);
+		})().catch((error) => console.error(`Failed to text about a favour (${key}):`, error));
+	}
+
 	private async names(game: Game, userId: number, characterId: number) {
 		const [character] = await db.select({ name: characters.name }).from(characters).where(eq(characters.id, characterId)).limit(1);
 		const userName = (await personaService.getActiveUserInfo(userId)).name;
 		return { char: character?.name ?? 'Someone', user: userName };
 	}
 
-	/** Open favours in this life (asked or accepted), oldest first, for the panel. */
-	async openFavours(game: Game): Promise<FavourView[]> {
+	/** Open favours in this life (asked or accepted), oldest first; only theirs with `characterId`. */
+	async openFavours(game: Game, characterId?: number): Promise<FavourView[]> {
 		const rows = await db
 			.select({ favour: favours, name: characters.name })
 			.from(favours)
 			.innerJoin(characters, eq(characters.id, favours.characterId))
-			.where(and(eq(favours.gameId, game.id), inArray(favours.state, ['asked', 'accepted'])));
+			.where(
+				and(
+					eq(favours.gameId, game.id),
+					inArray(favours.state, ['asked', 'accepted']),
+					characterId !== undefined ? eq(favours.characterId, characterId) : undefined
+				)
+			);
 		return rows.map(({ favour: f, name }) => ({
 			id: f.id,
 			characterId: f.characterId,
@@ -462,6 +488,21 @@ class PeopleService {
 			hour: f.hour,
 			amount: f.amount
 		}));
+	}
+
+	/**
+	 * Your answer to the favour they've asked, from their text thread: yes
+	 * (accept) or no (decline, which after a yes is backing out). A 404 if
+	 * nothing of theirs is open.
+	 */
+	async answer(game: Game, userId: number, characterId: number, yes: boolean): Promise<Game> {
+		const [favour] = await db
+			.select({ id: favours.id })
+			.from(favours)
+			.where(and(eq(favours.gameId, game.id), eq(favours.characterId, characterId), inArray(favours.state, ['asked', 'accepted'])))
+			.limit(1);
+		if (!favour) throw new GameActionError("They haven't asked you anything", 404);
+		return yes ? this.accept(game, userId, favour.id) : this.decline(game, userId, favour.id);
 	}
 
 	/** A favour of yours in this life that's still open, or a 404/409. */
@@ -593,6 +634,19 @@ class PeopleService {
 					: `[${user} never answered ${char}'s favour]`,
 			at
 		);
+
+		// They text about it. Not for their thing: you were there with them,
+		// or they've already texted about being stood up (textService).
+		if (favour.kind === 'event' && outcome !== 'ignored') return;
+		const ask = favourAsk(favour, (id) => getLocation(id).name);
+		const place = getLocation(favour.locationId ?? '').name;
+		const whatHappened =
+			outcome === 'done'
+				? `${user} helped ${char} move house: ${MOVE_HOURS} hours of carrying boxes at ${place}.`
+				: outcome === 'missed'
+					? `${user} said yes to helping ${char} move house at ${place}, ${weekdayLabel(favour.day!)} (day ${favour.day}) at ${hourLabel(favour.hour!)}, and never turned up. ${char} waited, then did it without them.`
+					: `${char} texted ${user} asking them to ${ask}, and ${user} never answered. Now it's too late.`;
+		this.textAbout(game, owner, favour.characterId, 'text_favour_after', { what_happened: whatHappened });
 	}
 
 	/**
@@ -636,7 +690,8 @@ class PeopleService {
 			.returning();
 		const { char, user } = await this.names(game, userId, contact.characterId);
 		const ask = favourAsk(favour, (id) => getLocation(id).name);
-		await this.notice(game, userId, contact.characterId, `[${char} asked ${user} a favour: ${ask}]`, at);
+		// They text you to ask; the notice only if that text doesn't come
+		this.textAbout(game, userId, contact.characterId, 'text_favour_ask', { ask }, `[${char} asked ${user} a favour: ${ask}]`);
 		await lifeService.log(game, 'people', `${char} texted asking a favour: ${ask}.`, 'neutral', at);
 	}
 
@@ -677,6 +732,10 @@ class PeopleService {
 			if (Math.random() < LOAN_REPAY_CHANCE) {
 				money = round(money + (favour.amount ?? 0));
 				await lifeService.log(game, 'people', `${name} paid back the ${formatMoney(favour.amount ?? 0)} you lent them.`, 'good', at);
+				const user = (await personaService.getActiveUserInfo(userId)).name;
+				this.textAbout(game, userId, favour.characterId, 'text_favour_after', {
+					what_happened: `${name} borrowed ${formatMoney(favour.amount ?? 0)} from ${user} ${LOAN_REPAY_DAYS} days ago, and has just paid it all back.`
+				});
 			} else {
 				await this.addPoints(game.id, favour.characterId, -POINTS_FAVOUR_DONE);
 				await lifeService.log(game, 'people', `${name} never paid back the ${formatMoney(favour.amount ?? 0)}. Lesson learned.`, 'bad', at);
