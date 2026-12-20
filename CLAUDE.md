@@ -1094,8 +1094,8 @@ pure helpers are in `apps.ts`.
   counted from `localStorage lensSeen:<gameId>`) and **Profile**. A name opens
   that profile, a hashtag its posts, a grid tile its post (a stack with Back).
   `socialService.view()` builds all of it in one go (`lensData`).
-- **Who posts**: the `social` catch-up posts for your **contacts and the
-  accounts you follow** in each hour passed since `games.feedCheckedTo` (inside
+- **Who posts**: the `social` catch-up posts for **every character in the
+  library** in each hour passed since `games.feedCheckedTo` (inside
   `POSTING_HOURS`, each at `POSTS_PER_CONTACT_PER_DAY`; the first run only
   starts the clock), from a random public place open then. A **templated
   line** (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by
@@ -1103,7 +1103,18 @@ pure helpers are in `apps.ts`.
   which tag to use), so the feed works offline. `PHOTO_POST_CHANCE` of posts
   have a **photo: the place's art at that hour** (`postPhoto`, stored as
   `social_posts.photo`, so no image generation); `TAG_IN_POST_CHANCE` pick up
-  a trending tag. The feed shows only yours and people you still follow.
+  a trending tag. **Home shows only yours, your contacts' and people you
+  follow** (`FeedPost.inFeed`); everyone else's last `PUBLIC_POST_DAYS` are
+  sent too, for their profiles, Explore's photos and tag pages.
+- **Characters among themselves**: two characters follow each other at
+  `NPC_MUTUAL_CHANCE` (`areMutuals`, seeded per life and pair, never
+  stored). When one posts (`mutualsReact`), each mutual likes it at
+  `NPC_FRIEND_LIKE_CHANCE` and comments at `NPC_FRIEND_COMMENT_CHANCE`
+  (templated, rewritten in the commenter's voice with
+  `content_social_comment.txt`), stamped `reactionDelay` after the post.
+  Their anonymous likes (`NPC_POST_LIKES`) grow like yours (`grow` covers
+  every post). Activity's "reply" is only the poster answering under a post
+  you commented on, not their friends.
 - **Accounts**: every library character has one. Handle (`handleFor`) and
   follower/following counts (`accountCounts`, seeded per life) are computed,
   never stored; bios reuse Spark's `dating_bios`, else `trimBio`. Contacts and

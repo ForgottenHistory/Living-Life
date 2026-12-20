@@ -197,6 +197,28 @@ export const STORY_HOURS = 24;
 /** Seconds a story stays up before the next one. */
 export const STORY_SECONDS = 5;
 
+// ── Characters among themselves ──
+
+/**
+ * Everyone in the library posts, not only the people you follow: their
+ * profiles fill up whether you're watching or not. Posts by people outside
+ * your feed are sent to the app for this many days back (Explore, tags and
+ * their profiles show what's recent).
+ */
+export const PUBLIC_POST_DAYS = 7;
+
+/** The chance two characters know each other on Lens (follow each other), seeded per life and pair. */
+export const NPC_MUTUAL_CHANCE = 0.3;
+/** A mutual likes a post at this chance, and comments at the next. */
+export const NPC_FRIEND_LIKE_CHANCE = 0.5;
+export const NPC_FRIEND_COMMENT_CHANCE = 0.15;
+
+/** Whether two characters follow each other, the same both ways and on every call. */
+export function areMutuals(gameId: number, a: number, b: number): boolean {
+	if (a === b) return false;
+	return seeded('lens-mutual', gameId, Math.min(a, b), Math.max(a, b))() < NPC_MUTUAL_CHANCE;
+}
+
 // ── Growth over time ──
 
 /**
