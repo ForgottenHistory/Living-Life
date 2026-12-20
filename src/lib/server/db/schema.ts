@@ -479,6 +479,14 @@ export const games = sqliteTable('games', {
 	financeWeek: integer('finance_week').notNull().default(0),
 	netWorthDay: integer('net_worth_day').notNull().default(0),
 
+	// The home computer ($lib/game/computer.ts, computerService): the one you
+	// own (null = none), the home it's set up in (it's boxed anywhere else),
+	// and the desktop's wallpaper (a location id whose art it shows; null =
+	// plain).
+	computerId: text('computer_id'),
+	computerHomeId: text('computer_home_id'),
+	computerWallpaper: text('computer_wallpaper'),
+
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -1130,6 +1138,25 @@ export const lifeChapters = sqliteTable('life_chapters', {
 });
 
 export type LifeChapter = typeof lifeChapters.$inferSelect;
+
+// Notes written in the home computer's Notes app (computerService), stamped
+// with the game time they were last saved.
+export const computerNotes = sqliteTable('computer_notes', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	title: text('title').notNull().default(''),
+	body: text('body').notNull().default(''),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type ComputerNote = typeof computerNotes.$inferSelect;
 
 // House parties you've thrown: when (start and end), where, who came (JSON
 // character ids), what it cost, and the guest who stayed behind, if any.

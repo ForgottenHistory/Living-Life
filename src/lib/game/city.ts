@@ -322,6 +322,21 @@ export const LOCATIONS: readonly Location[] = [
 			night: 'Closed. The street empty, only the window display glowing.'
 		}
 	},
+	{
+		id: 'electronics',
+		name: 'Circuit & Byte',
+		description:
+			'An electronics store in a converted cinema: laptops chained to long white tables, a wall of monitors all playing the same nature film, towers with glowing fans behind glass, and staff in black polo shirts who can talk about graphics cards for an hour.',
+		hours: { open: 10, close: 20 },
+		isPublic: true,
+		kind: 'services',
+		atPhase: {
+			morning: 'Just opened: staff wiping fingerprints off screens, the demo monitors waking up one by one, a delivery of boxes stacked by the tills.',
+			afternoon: 'Busy: students comparing laptops, someone testing every keyboard on the table, a queue at the repair desk.',
+			evening: 'Winding down before closing at eight: the last customers at the tills, staff powering the demo machines off row by row.',
+			night: 'Closed. Shutters down, the wall of monitors dark behind them.'
+		}
+	},
 
 	{
 		id: 'casino',

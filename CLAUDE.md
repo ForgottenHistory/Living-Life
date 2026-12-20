@@ -32,10 +32,11 @@ your routine** (coworkers, regulars, relationship levels, favours), **city
 life** (weekly events, daily news, transport, wardrobe, weekly recap),
 **stocks, a casino and a lottery**, a **bank, credit score and trading orders** in the Markets app, **owning a business**, **the darker
 side** (the fixer, heat and arrests, a heist, reputation, a rival), the
-**Spark** dating app and **Lens** social feed, and **life goals**, seasons, a
-roommate and house parties. Each has its section below. New places without
+**Spark** dating app and **Lens** social feed, **life goals**, seasons, a
+roommate and house parties, and **the home computer** (a desktop with
+windows, gigs, notes). Each has its section below. New places without
 art yet: `realty`, the four homes above the studio, `market`, `college`,
-`wheels`, `boutique`, `casino`, `station`. **Existing databases need
+`wheels`, `boutique`, `casino`, `station`, `electronics`. **Existing databases need
 `npm run db:push`** for the new columns and tables (all defaulted).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
@@ -1124,6 +1125,55 @@ story": chapters and every milestone reached).
   Y's roommate…", and a party of yours they came to in the last
   `PARTY_REMEMBER_DAYS` (or "stayed behind" right after it). The profile
   says you share your flat with a roommate.
+
+### The home computer (`$lib/game/computer.ts`, `computerService.ts`, `/computer`)
+
+A computer you buy, set up at home and sit down at: a desktop on the big
+screen, with some of the phone's apps laid out for it and a few only it has.
+A foundation: light on content, built to grow.
+
+- **Buying**: **Circuit & Byte** (`electronics`, services, 10-20; **no art
+  yet**) sells `COMPUTERS` (laptop $650, desktop $1,800, workstation
+  $4,800), each with a `power` 1-3. `BUY_COMPUTER_HOURS`, clock-moving like
+  buying a vehicle; one at a time, the old one traded in at
+  `COMPUTER_TRADE_IN_SHARE`. `ComputerPanel.svelte` in Do here (the shelf at
+  the store; at home Set up / Use computer). `games.computerId`.
+- **Set up where you live**: `games.computerHomeId` is the home it's set up
+  in; `computerReady(game)` is true only there, so moving or losing your
+  home leaves it boxed until set up again (`SETUP_MINUTES` through
+  `spendTime`, rolls at home like waiting, so the roommate can turn up;
+  passing out leaves it boxed).
+- **The desktop** (`/computer`, only at home with it ready; elsewhere it
+  redirects to the city; not in `GAME_PATHS`, so no phone over it): the
+  wallpaper (`games.computerWallpaper`, a place whose art it shows at the
+  current hour, from `WALLPAPER_PLACES`, or null for `.desktop-plain` in
+  `app.css`), icons down the left (double-click), windows
+  (`components/computer/Window.svelte`: drag by the title bar, resize from
+  the corner, minimise, maximise, stacking; placed with left/top, never a
+  transform, so the apps' fixed dialogs aren't trapped), and a taskbar
+  (Start menu with Shut down = back to the city, open windows, cash, the
+  clock in its phase colour). Notices and errors show bottom right; so does
+  someone at home with you. Window layout isn't kept between visits.
+- **The page lends `cityContext`** (`act`, `passTime` with `TimePassing`
+  over the home's art, `setNotice`), so apps act the way Do here panels do.
+- **Phone apps on the big screen**: **Messages** (`MessagesApp`: contacts
+  on the left, the open `TextThread embedded` on the right), **Markets**
+  (`MarketsApp wide` once its window is 900px or maximised: the tabs become
+  a sidebar with net worth and cash, the tab gets the width), **Lens**,
+  **Spark** (their phone layouts in a window, same `/api/phone-app/[app]`
+  data, refetched when the page's data changes) and **Activity** (`LifeFeed`).
+- **Only on the computer**: **Gigs** (`GIGS`, freelance work: a skill and
+  level to get picked, a `minPower`, minutes like a shift through
+  `spendTime`, pay `expectedGigPay` = (base + per level) × `POWER_PAY` ×
+  `GIG_LUCK`, skill XP; refused when starving; rolls at home like waiting;
+  `POST …/computer/gig` `{ gigId }`), **Notes** (`computer_notes`, saves
+  itself 0.8 s after typing, stamped in game time; `POST …/computer/notes`
+  `{ noteId?, title, body }`, `…/notes/delete` `{ noteId }`), **Terminal**
+  (reads your life back: `help`, `whoami`, `date`, `money`, `skills`,
+  `news`, `gigs`, `neofetch`, `clear`, `exit`; changes nothing) and
+  **System** (specs, the wallpaper picker, `POST …/computer/wallpaper`
+  `{ wallpaper }`, what an upgrade costs after trade-in).
+- Other endpoints: `POST …/computer/buy` (`{ computerId }`), `…/computer/setup`.
 
 ### Encounters (`encounterService.ts`)
 

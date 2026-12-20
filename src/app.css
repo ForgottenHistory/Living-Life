@@ -114,6 +114,19 @@ body {
 	animation: slide-up 0.3s ease-out;
 }
 
+/* The home computer's plain wallpaper: a soft light from the top over a faint grid */
+.desktop-plain {
+	background-color: var(--bg-primary);
+	background-image:
+		radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--accent-primary) 14%, transparent), transparent 60%),
+		linear-gradient(color-mix(in srgb, var(--border-primary) 55%, transparent) 1px, transparent 1px),
+		linear-gradient(90deg, color-mix(in srgb, var(--border-primary) 55%, transparent) 1px, transparent 1px);
+	background-size:
+		100% 100%,
+		48px 48px,
+		48px 48px;
+}
+
 /* Lens: the heart that pops over a photo on a double click, and a story's progress bar */
 @keyframes heart-pop {
 	0% {
