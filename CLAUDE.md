@@ -1781,7 +1781,10 @@ mutual (giving yours or getting theirs both count).
   Park]" + its summary where it happened (`recallMemoriesFor`, same budget as
   encounter recall; a reroll leaves out meetings after its reply). When your
   latest texts follow a gap or a meeting, `timePassedNote` closes the
-  transcript saying so (Cupid's closing TIME GAP reminder). Markers are role
+  transcript saying so (Cupid's closing TIME GAP reminder). **Gaps are normal**: the note and
+  `text_system.txt`'s TIME AWARENESS say to answer for the time it is now but
+  not to remark on how long a reply took or expect you to be online, unless
+  the gap matters (a promised reply, something urgent, a plan in between). Markers are role
   `system`, which `formatHistory` prints without a name. The summary prompt
   uses the same markers without meetings (`withTimeLines`). The page shows a
   time line in the thread at the same gaps. Tested: after a meeting in the

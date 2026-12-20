@@ -147,7 +147,9 @@ export function timePassedNote(history: Message[], inPerson: InPerson[], userNam
 		parts.push(`In between, they met in person (${where}): that happened, and the texts go on from there.`);
 	}
 	parts.push(
-		"Don't carry on the old topic as if no time had passed: react to the gap and whatever happened since, the way people do when they text again later.]"
+		"Answer for the time it is now, and don't carry on as if nothing could have changed. But gaps between texts are normal: " +
+			"don't comment on how long the reply took or act like they should have been online, unless the gap actually matters " +
+			"(they said they'd text back sooner, something was urgent, a plan fell in between).]"
 	);
 	return parts.join(' ');
 }
