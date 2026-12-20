@@ -777,7 +777,14 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
     unwatched is settled lazily (`rocketNow`, from `casinoData` and the
     next launch). Pay-outs settled late use an increment (`payOut`).
     `CRASH_ROUND_MINUTES` on launch. `…/casino/crash/launch`
-    (`{ bet, auto? }`), `/watch`, `/cashout`.
+    (`{ bet, auto? }`), `/watch`, `/cashout`. **After you cash out the
+    rocket flies on** (client only: the settled round already carries
+    `crashAt`) with a "You" marker where you got off, until it blows at
+    its crash point; launching again skips the rest. The Launch / Cash out
+    button has a fixed width, so the climbing amount doesn't resize it.
+  - **The games' settings stay on screen during a round** (bet chips,
+    Mines' mine count, Rocket's auto cash-out; disabled), never hidden:
+    hiding them shrank the page and threw the player's scroll position.
   - **VIP levels** (`VIP_LEVELS`, `vipStatus`): by the money staked in
     `casino_rounds` (every game, win or lose): Guest, then VIP 1 Bronze
     ($1k) up to VIP 6 Diamond Platinum ($1M). Badge only, no perks (not

@@ -63,9 +63,8 @@
 {/snippet}
 
 <div class="space-y-4">
-	{#if !inPlay}
-		<BetPicker kind="blackjack" bind:bet {money} disabled={busy} />
-	{/if}
+	<!-- Stays put during a hand (disabled), so the page doesn't jump -->
+	<BetPicker kind="blackjack" bind:bet {money} disabled={busy || inPlay} />
 
 	<div class="relative casino-felt p-5 space-y-5 overflow-hidden">
 		<p class="text-center text-xs font-black uppercase tracking-[0.25em] text-[var(--casino-gold-light)]/80">Blackjack pays 3 to 2 · Dealer stands on 17</p>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { formatMoney } from '$lib/game/money';
-	import { autoCashoutProblem, betProblem, crashMultiplierAt } from '$lib/game/casino';
+	import { autoCashoutProblem, betProblem, crashMsFor, crashMultiplierAt } from '$lib/game/casino';
 	import BetPicker from './BetPicker.svelte';
 	import WinBanner from './WinBanner.svelte';
 	import * as sound from './sounds.svelte';
@@ -34,6 +34,11 @@
 	let trail = $state<[number, number][]>([[0, 1]]);
 	let ended = $state(0);
 	let cashing = $state(false);
+	/** After you cash out the rocket flies on to where it would have blown (`coasting`), then blows (`blown`). */
+	let coasting = $state(false);
+	let blown = $state(false);
+	/** Where you got off, on the chart (ms after lift-off, multiplier). */
+	let cashPoint = $state<[number, number] | null>(null);
 
 	let frame: number | null = null;
 	let engine: ReturnType<typeof sound.engine> = null;
@@ -53,6 +58,9 @@
 	function fly(view: Rocket) {
 		stopFlight();
 		const id = ++flight;
+		coasting = false;
+		blown = false;
+		cashPoint = null;
 		liftedAt = performance.now() - view.elapsed;
 		trail = [[0, 1]];
 		engine = sound.engine();
@@ -92,16 +100,57 @@
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	function land(result: any, applied = false) {
 		const view: Rocket = result.rocket;
-		flight++;
-		stopFlight();
-		shown = view.outcome === 'cashed' ? (view.cashedAt ?? shown) : (view.crashAt ?? shown);
+		const id = ++flight;
+		const wasFlying = frame !== null;
 		if (!applied) apply(result);
 		ended++;
-		if (view.outcome === 'crashed') sound.boom();
-		else sound.result((view.returned ?? 0) - view.stake, view.stake);
+		if (view.outcome === 'crashed') {
+			stopFlight();
+			shown = view.crashAt ?? shown;
+			blown = true;
+			sound.boom();
+			return;
+		}
+		sound.result((view.returned ?? 0) - view.stake, view.stake);
+		const at = view.cashedAt ?? shown;
+		const crashAt = view.crashAt ?? at;
+		if (!wasFlying || crashAt <= at) {
+			stopFlight();
+			shown = at;
+			blown = crashAt <= at;
+			return;
+		}
+		// Got off in time: the rocket carries on without you until it blows
+		cashPoint = [crashMsFor(at), at];
+		coasting = true;
+		const blowAt = crashMsFor(crashAt);
+		if (frame !== null) cancelAnimationFrame(frame);
+		const step = () => {
+			if (id !== flight) return;
+			const ms = performance.now() - liftedAt;
+			if (ms >= blowAt) {
+				stopFlight();
+				shown = crashAt;
+				trail = [...trail, [blowAt, crashAt]];
+				coasting = false;
+				blown = true;
+				sound.boom();
+				return;
+			}
+			shown = crashMultiplierAt(ms);
+			engine?.set(shown);
+			const last = trail[trail.length - 1];
+			if (ms - last[0] > 80) trail = [...trail, [ms, shown]];
+			frame = requestAnimationFrame(step);
+		};
+		step();
 	}
 
 	async function launch() {
+		// Launching again skips the rest of the last flight
+		flight++;
+		stopFlight();
+		coasting = false;
 		sound.liftOff();
 		const done = await play('crash/launch', { bet, auto });
 		if (done?.rocket) {
@@ -122,6 +171,7 @@
 		if (rocket && !rocket.outcome) fly(rocket);
 	});
 	if (rocket?.outcome) shown = rocket.outcome === 'cashed' ? (rocket.cashedAt ?? 1) : (rocket.crashAt ?? 1);
+	blown = rocket?.outcome === 'crashed';
 
 	onDestroy(() => {
 		flight++;
@@ -135,16 +185,18 @@
 		const maxM = Math.max(2, end[1] * 1.6);
 		const pts = trail.map(([ms, m]) => [(ms / maxMs) * 100, 60 - ((m - 1) / (maxM - 1)) * 56] as const);
 		const tip = pts[pts.length - 1];
-		return { line: pts.map((p) => p.join(',')).join(' '), tip };
+		const cash = cashPoint ? [(cashPoint[0] / maxMs) * 100, 60 - ((cashPoint[1] - 1) / (maxM - 1)) * 56] : null;
+		return { line: pts.map((p) => p.join(',')).join(' '), tip, cash };
 	});
 
-	let crashed = $derived(rocket?.outcome === 'crashed');
+	/** The rocket has gone off (with you on it, or after you got off). */
+	let crashed = $derived(blown);
+	let cashedOut = $derived(rocket?.outcome === 'cashed');
 </script>
 
 <div class="space-y-4">
-	{#if !flying}
-		<BetPicker kind="crash" bind:bet {money} disabled={busy} />
-	{/if}
+	<!-- The settings stay put during a flight (disabled), so the page doesn't jump -->
+	<BetPicker kind="crash" bind:bet {money} disabled={busy || flying} />
 
 	<div class="relative casino-panel overflow-hidden">
 		<!-- Night sky -->
@@ -163,6 +215,15 @@
 					style="stroke-width: 3px"
 				/>
 			</svg>
+			{#if chart.cash}
+				<span
+					class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none"
+					style="left: {chart.cash[0]}%; top: {(chart.cash[1] / 60) * 100}%"
+				>
+					<span class="block w-3 h-3 rounded-full bg-[var(--casino-green)] border-2 border-[var(--casino-cream)]"></span>
+					<span class="mt-1 text-[10px] font-black uppercase tracking-wider casino-neon-green whitespace-nowrap">You · {cashPoint?.[1].toFixed(2)}×</span>
+				</span>
+			{/if}
 			{#if flying || rocket}
 				<span
 					class="absolute text-3xl @md:text-4xl -translate-x-1/2 -translate-y-1/2 transition-none"
@@ -174,7 +235,7 @@
 				<p
 					class="text-5xl @md:text-6xl font-black tabular-nums {crashed
 						? 'casino-neon-red'
-						: rocket?.outcome === 'cashed'
+						: cashedOut && !coasting
 							? 'casino-neon-green'
 							: 'casino-neon-gold'}"
 				>
@@ -185,6 +246,8 @@
 					{#if rocket.autoCashout}
 						<p class="text-xs font-bold text-[var(--casino-text-dim)]">Auto cash-out at {rocket.autoCashout}×</p>
 					{/if}
+				{:else if coasting && rocket}
+					<p class="mt-1 text-sm font-black uppercase tracking-widest casino-neon-green">You got off at {rocket.cashedAt}×</p>
 				{:else if crashed}
 					<p class="mt-1 text-sm font-black uppercase tracking-widest casino-neon-red">Blew up!</p>
 				{/if}
@@ -198,7 +261,11 @@
 						<WinBanner
 							net={(rocket.returned ?? 0) - rocket.stake}
 							stake={rocket.stake}
-							label={rocket.outcome === 'cashed' ? `Cashed out at ${rocket.cashedAt}× · it blew at ${rocket.crashAt}×` : `Blew up at ${rocket.crashAt}×`}
+							label={rocket.outcome === 'cashed'
+								? coasting
+									? `Cashed out at ${rocket.cashedAt}×`
+									: `Cashed out at ${rocket.cashedAt}× · it blew at ${rocket.crashAt}×`
+								: `Blew up at ${rocket.crashAt}×`}
 						/>
 					{/key}
 				{:else if flying}
@@ -208,32 +275,31 @@
 				{/if}
 			</div>
 
-			{#if !flying}
-				<div class="flex items-center gap-2 justify-center text-sm font-bold">
-					<label for="rocket-auto">Auto cash-out at</label>
-					<input
-						id="rocket-auto"
-						type="number"
-						min="1.01"
-						step="0.01"
-						placeholder="off"
-						bind:value={autoValue}
-						class="w-24 px-2 py-2 rounded-xl bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] text-[var(--casino-gold-light)] font-bold tabular-nums"
-					/>
-					<span>×</span>
-				</div>
-				{#if issue && !betProblem('crash', bet, money)}
-					<p class="text-center text-xs font-semibold casino-neon-red">{issue}</p>
-				{/if}
+			<div class="flex items-center gap-2 justify-center text-sm font-bold">
+				<label for="rocket-auto">Auto cash-out at</label>
+				<input
+					id="rocket-auto"
+					type="number"
+					min="1.01"
+					step="0.01"
+					placeholder="off"
+					bind:value={autoValue}
+					disabled={flying}
+					class="disabled:opacity-50 w-24 px-2 py-2 rounded-xl bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] text-[var(--casino-gold-light)] font-bold tabular-nums"
+				/>
+				<span>×</span>
+			</div>
+			{#if !flying && issue && !betProblem('crash', bet, money)}
+				<p class="text-center text-xs font-semibold casino-neon-red">{issue}</p>
 			{/if}
 
 			<div class="flex justify-center">
 				{#if flying && rocket}
-					<button type="button" onclick={cashOut} disabled={cashing} class="casino-btn casino-btn-pulse text-lg">
+					<button type="button" onclick={cashOut} disabled={cashing} class="casino-btn casino-btn-pulse text-lg w-80 max-w-full">
 						Cash out · {formatMoney(Math.round(rocket.stake * shown * 100) / 100)}
 					</button>
 				{:else}
-					<button type="button" onclick={launch} disabled={busy || issue !== null} class="casino-btn casino-btn-pulse text-lg">
+					<button type="button" onclick={launch} disabled={busy || issue !== null} class="casino-btn casino-btn-pulse text-lg w-80 max-w-full">
 						Launch · {formatMoney(bet)}
 					</button>
 				{/if}

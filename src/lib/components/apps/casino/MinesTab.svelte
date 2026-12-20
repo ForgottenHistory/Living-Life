@@ -71,48 +71,47 @@
 </script>
 
 <div class="space-y-4">
-	{#if !inPlay}
-		<BetPicker kind="mines" bind:bet {money} disabled={busy} />
-		<div class="casino-panel p-4">
-			<div class="flex items-baseline justify-between gap-3">
-				<p class="font-black uppercase tracking-widest casino-neon-gold">Mines on the board</p>
-				<p class="text-xs text-[var(--casino-text-dim)]">More mines, bigger payouts</p>
-			</div>
-			<div class="flex items-center gap-2 flex-wrap mt-3">
-				{#each MINE_PICKS as n (n)}
-					<button
-						type="button"
-						onclick={() => {
-							mines = n;
-							sound.click();
-						}}
-						disabled={busy}
-						aria-pressed={mines === n}
-						class="w-11 h-11 rounded-full font-black tabular-nums border-2 transition {mines === n
-							? 'bg-[var(--casino-red)] border-[var(--casino-gold-light)] scale-110'
-							: 'bg-[var(--casino-ink)] border-[var(--casino-red)] hover:brightness-150'}"
-					>
-						{n}
-					</button>
-				{/each}
-				<input
-					type="number"
-					min={MINES_MIN}
-					max={MINES_MAX}
-					step="1"
-					bind:value={mines}
-					disabled={busy}
-					aria-label="Mines"
-					class="w-20 px-2 py-2 rounded-xl bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] text-[var(--casino-gold-light)] font-bold text-sm tabular-nums"
-				/>
-			</div>
-			{#if !minesProblem(mines)}
-				<p class="text-xs text-[var(--casino-text-dim)] mt-2 tabular-nums">
-					First gem pays {minesMultiplier(mines, 1)}× · clear the board for {minesMultiplier(mines, MINES_TILES - mines)}×
-				</p>
-			{/if}
+	<!-- The settings stay put during a round (disabled), so the page doesn't jump -->
+	<BetPicker kind="mines" bind:bet {money} disabled={busy || inPlay} />
+	<div class="casino-panel p-4">
+		<div class="flex items-baseline justify-between gap-3">
+			<p class="font-black uppercase tracking-widest casino-neon-gold">Mines on the board</p>
+			<p class="text-xs text-[var(--casino-text-dim)]">More mines, bigger payouts</p>
 		</div>
-	{/if}
+		<div class="flex items-center gap-2 flex-wrap mt-3">
+			{#each MINE_PICKS as n (n)}
+				<button
+					type="button"
+					onclick={() => {
+						mines = n;
+						sound.click();
+					}}
+					disabled={busy || inPlay}
+					aria-pressed={mines === n}
+					class="w-11 h-11 rounded-full font-black tabular-nums border-2 transition disabled:opacity-50 {mines === n
+						? 'bg-[var(--casino-red)] border-[var(--casino-gold-light)] scale-110'
+						: 'bg-[var(--casino-ink)] border-[var(--casino-red)] hover:brightness-150'}"
+				>
+					{n}
+				</button>
+			{/each}
+			<input
+				type="number"
+				min={MINES_MIN}
+				max={MINES_MAX}
+				step="1"
+				bind:value={mines}
+				disabled={busy || inPlay}
+				aria-label="Mines"
+				class="disabled:opacity-50 w-20 px-2 py-2 rounded-xl bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] text-[var(--casino-gold-light)] font-bold text-sm tabular-nums"
+			/>
+		</div>
+		{#if !minesProblem(mines)}
+			<p class="text-xs text-[var(--casino-text-dim)] mt-2 tabular-nums">
+				First gem pays {minesMultiplier(mines, 1)}× · clear the board for {minesMultiplier(mines, MINES_TILES - mines)}×
+			</p>
+		{/if}
+	</div>
 
 	<div class="relative casino-felt p-4 space-y-4 overflow-hidden">
 		{#if board}
