@@ -15,7 +15,7 @@ skills and training, mini games, people from your routine, city life (events,
 news, transport, wardrobe), money (stocks, bank, credit, orders, lottery,
 casino, Hopium meme coins), businesses, the underworld, Spark and Lens, life
 goals and seasons, the home computer, random encounters with encounter chat,
-and the phone (contacts, texting, photos, texts from strangers).
+the arcade, and the phone (contacts, texting, photos, texts from strangers).
 
 Places without art yet: `realty`, the four homes above the studio, `market`,
 `college`, `wheels`, `boutique`, `casino`, `station`, `electronics`.
@@ -58,6 +58,9 @@ art carries the colour. **All colours go through custom properties in
   through `--casino-*` / `.casino-*` in `app.css`. Those classes are unlayered
   and beat Tailwind utilities on the same property. Glows stay faint; all
   animations stop with reduced motion.
+- **The arcade** on the home computer is colourful too, but quieter than the
+  casino: `--arcade-*` / `.arcade-*` in `app.css`. The game canvases read
+  those colours through `arcadeColors()` (`computer/arcade/draw.ts`).
 - `src/routes/hero/` is a standalone banner; ignore it for theming.
 
 ## Core rules of the game
@@ -153,6 +156,12 @@ Read the code for details; these are the entry points and the non-obvious bits.
   (`underworld.ts`, `underworldService.ts`, `reputationService.ts`,
   `rivalService.ts`), **goals/seasons/home life** (`goals.ts`, `seasons.ts`,
   `homeLife.ts`), **computer** (`computer.ts`, `/computer`).
+- **Arcade** (`arcade.ts`, `arcadeService.ts`, `ArcadeApp.svelte`,
+  `components/computer/arcade/`): five canvas games on the computer, scored in
+  the browser (the server only checks for a whole number). Each round is
+  `ARCADE_ROUND_MINUTES` through `spendTime`. Weekly boards against rivals
+  computed from the life, week and game; topping one when the week ends pays
+  `ARCADE_WEEKLY_PRIZE` (catch-up `arcade`, rows marked `settled`).
 - **Spark and Lens** (`apps.ts`, `spark.ts`, `lens.ts`, `datingService.ts`,
   `socialService.ts`): matches are contacts with a pseudo location
   (`'app:spark'`, `'app:lens'`; read through `metPlaceLabel`). Match chance is

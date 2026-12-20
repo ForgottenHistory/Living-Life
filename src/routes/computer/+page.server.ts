@@ -5,6 +5,7 @@ import { gameService } from '$lib/server/services/gameService';
 import { lifeService } from '$lib/server/services/lifeService';
 import { encounterService } from '$lib/server/services/encounterService';
 import { computerService } from '$lib/server/services/computerService';
+import { arcadeService } from '$lib/server/services/arcadeService';
 import { headlineText } from '$lib/game/news';
 import { computerReady } from '$lib/game/computer';
 import '$lib/server/services/catchUps';
@@ -30,6 +31,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		// Someone at home with you (the roommate), so the desktop can say so
 		encounter: await encounterService.getCurrent(game, user.id),
 		notes: await computerService.notes(game.id),
+		// The Arcade: your bests this week, last week and ever
+		arcade: await arcadeService.summary(game),
 		// The Activity app, and the terminal's `news`
 		lately: await lifeService.recent(game.id, 40),
 		headline: headlineText(game.id, game.day, game.cityName)

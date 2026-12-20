@@ -103,6 +103,38 @@
 	--casino-vip-diamond-platinum: #f5d0fe;
 	--casino-vip-diamond-platinum-deep: #6d28d9;
 
+	/* The arcade on the home computer: playful, but quieter than the casino.
+	   Only .arcade-* and the games' canvases (ArcadeApp, computer/arcade/) use these. */
+	--arcade-bg-from: #0b1030;
+	--arcade-bg-to: #1a0b2e;
+	--arcade-panel: rgba(14, 16, 44, 0.85);
+	--arcade-field: #070a1f;
+	--arcade-grid: #1b2150;
+	--arcade-text: #f8fafc;
+	--arcade-text-dim: #c7d2fe;
+	--arcade-pink: #f472b6;
+	--arcade-cyan: #22d3ee;
+	--arcade-lime: #a3e635;
+	--arcade-yellow: #facc15;
+	--arcade-orange: #fb923c;
+	--arcade-purple: #a78bfa;
+	--arcade-red: #f87171;
+	--arcade-blue: #60a5fa;
+	--arcade-green: #4ade80;
+	--arcade-ink: #0b1030;
+	/* The fruit in Orchard Drop, smallest to biggest */
+	--arcade-fruit-0: #f43f5e;
+	--arcade-fruit-1: #fb7185;
+	--arcade-fruit-2: #a855f7;
+	--arcade-fruit-3: #fb923c;
+	--arcade-fruit-4: #38bdf8;
+	--arcade-fruit-5: #ef4444;
+	--arcade-fruit-6: #fde047;
+	--arcade-fruit-7: #fda4af;
+	--arcade-fruit-8: #f59e0b;
+	--arcade-fruit-9: #86efac;
+	--arcade-fruit-10: #22c55e;
+
 	/* Sidebar */
 	--sidebar-bg: #000000;
 	--sidebar-hover: #141414;
@@ -473,4 +505,86 @@ body {
 	}
 	.casino-coin { display: none; }
 	.casino-ticker > span { padding-left: 0; }
+}
+
+/* ── The arcade on the home computer (ArcadeApp.svelte and computer/arcade/) ──
+   Colourful like the casino, toned down: no bulbs, faint glows. */
+.arcade-bg {
+	color: var(--arcade-text);
+	background:
+		radial-gradient(ellipse at 15% 0%, color-mix(in srgb, var(--arcade-pink) 18%, transparent), transparent 55%),
+		radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--arcade-cyan) 16%, transparent), transparent 55%),
+		linear-gradient(160deg, var(--arcade-bg-from), var(--arcade-bg-to));
+}
+.arcade-panel {
+	background: var(--arcade-panel);
+	border: 1px solid color-mix(in srgb, var(--arcade-purple) 35%, transparent);
+	border-radius: 1rem;
+}
+.arcade-title {
+	font-weight: 900;
+	letter-spacing: 0.02em;
+	background: linear-gradient(90deg, var(--arcade-pink), var(--arcade-yellow), var(--arcade-cyan));
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+.arcade-dim { color: var(--arcade-text-dim); }
+/* A game's card in the hub; its colour comes in as --tint */
+.arcade-card {
+	--tint: var(--arcade-cyan);
+	background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 22%, var(--arcade-panel)), var(--arcade-panel) 70%);
+	border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent);
+	border-radius: 1rem;
+	transition: transform 0.15s, box-shadow 0.15s;
+}
+.arcade-card:hover { transform: translateY(-2px); box-shadow: 0 0 12px color-mix(in srgb, var(--tint) 30%, transparent); }
+.arcade-tint { color: var(--tint); }
+.arcade-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 0.5rem 1.1rem;
+	border-radius: 999px;
+	font-weight: 800;
+	color: var(--arcade-ink);
+	background: linear-gradient(90deg, var(--arcade-yellow), var(--arcade-orange));
+	box-shadow: 0 3px 0 color-mix(in srgb, var(--arcade-orange) 55%, black);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	transition: transform 0.1s, opacity 0.15s;
+}
+.arcade-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.arcade-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--arcade-orange) 55%, black); }
+.arcade-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.arcade-btn-alt {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 0.45rem 1rem;
+	border-radius: 999px;
+	font-weight: 700;
+	color: var(--arcade-cyan);
+	border: 2px solid color-mix(in srgb, var(--arcade-cyan) 70%, transparent);
+	background: color-mix(in srgb, var(--arcade-cyan) 8%, transparent);
+	white-space: nowrap;
+	transition: background 0.15s;
+}
+.arcade-btn-alt:hover:not(:disabled) { background: color-mix(in srgb, var(--arcade-cyan) 20%, transparent); }
+.arcade-btn-alt:disabled { opacity: 0.45; cursor: not-allowed; }
+.arcade-gold { color: var(--arcade-yellow); }
+.arcade-pink { color: var(--arcade-pink); }
+.arcade-lime { color: var(--arcade-lime); }
+.arcade-you { background: color-mix(in srgb, var(--arcade-yellow) 16%, transparent); }
+.arcade-pop { animation: arcade-pop 0.35s ease-out; }
+@keyframes arcade-pop {
+	0% { transform: scale(0.85); opacity: 0; }
+	60% { transform: scale(1.05); opacity: 1; }
+	100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.arcade-pop { animation: none; }
+	.arcade-card, .arcade-card:hover, .arcade-btn:hover:not(:disabled) { transform: none; transition: none; }
 }

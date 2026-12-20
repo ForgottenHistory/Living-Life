@@ -41,7 +41,7 @@ export const NOTE_BODY_MAX = 20000;
  */
 class ComputerService {
 	/** At home with the computer set up there, or a 409 saying what's missing. */
-	private assertAtComputer(game: Game): void {
+	assertAtComputer(game: Game): void {
 		if (!getComputer(game.computerId)) throw new GameActionError("You don't have a computer", 409);
 		if (game.homeId === null || game.locationId !== game.homeId) throw new GameActionError('Your computer is at home', 409);
 		if (!computerReady(game)) throw new GameActionError('Set your computer up first', 409);

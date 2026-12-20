@@ -1450,3 +1450,29 @@ export const unknownTexts = sqliteTable('unknown_texts', {
 });
 
 export type UnknownText = typeof unknownTexts.$inferSelect;
+
+// Rounds played in the home computer's arcade ($lib/game/arcade.ts): the
+// score, the week it counts towards, and whether that week's boards have been
+// settled (the weekly prize paid, or not).
+export const arcadeScores = sqliteTable(
+	'arcade_scores',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		arcadeId: text('arcade_id').notNull(),
+		week: integer('week').notNull(),
+		score: integer('score').notNull(),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull(),
+		settled: integer('settled', { mode: 'boolean' }).notNull().default(false),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('arcade_scores_game_week').on(t.gameId, t.week)]
+);
+
+export type ArcadeScore = typeof arcadeScores.$inferSelect;
