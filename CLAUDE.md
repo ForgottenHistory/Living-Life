@@ -736,7 +736,12 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
   `missedMeetups`, `maybeTextFirst`, `catchUp`.
   - **Slots**: three reels weighted by `REEL`, `SLOT_TRIPLES` / two stars / one
     star (bet back). **Roulette**: European, one bet per spin: red/black,
-    odd/even, a dozen (2:1), a number (35:1). **Blackjack**: a fresh
+    odd/even, a dozen (2:1), a number (35:1). The app's wheel
+    (`RouletteWheel.svelte`) is a real one: 37 numbered pockets in
+    `WHEEL_ORDER` with the green zero; the server throws the number first,
+    then the wheel turns one way and the ball the other and drops into that
+    pocket (`spinTo`). The round is played with `hold` (`play(…, true)`,
+    then `release`), so the cash and history wait for the ball. **Blackjack**: a fresh
     `BLACKJACK_DECKS` shoe per hand, kept with both hands in `blackjack_hands`
     (one row per life; the dealer's hole card isn't sent until it's over,
     `blackjackView`). Deal / hit / stand / double (first two cards, takes the

@@ -18,7 +18,7 @@ export type Tally = CasinoTally;
  * result, or null when it was refused (the app shows why).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Play = (path: string, body?: object) => Promise<any | null>;
+export type Play = (path: string, body?: object, hold?: boolean) => Promise<any | null>;
 
 /** Takes in a result the app fetched itself (the rocket's watch): the life, the round, the board. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

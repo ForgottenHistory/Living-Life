@@ -105,6 +105,13 @@
 		}
 	}
 
+	/** Take in a result played with `hold`, once the game has shown it. */
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	function release(result: any) {
+		apply(result);
+		busy = false;
+	}
+
 	/** Take in what the server said after a round or a move. */
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	function apply(result: any) {
@@ -119,10 +126,16 @@
 		if (embedded) invalidateAll();
 	}
 
-	async function play(path: string, body: object = {}) {
+	/**
+	 * Play a round on the server. With `hold`, the result isn't taken in yet
+	 * and the app stays busy: the game shows it first (the roulette ball
+	 * landing), then hands it to `release`, so the cash doesn't give it away.
+	 */
+	async function play(path: string, body: object = {}, hold = false) {
 		if (busy) return null;
 		busy = true;
 		error = null;
+		let held = false;
 		try {
 			const res = await fetch(`/api/games/${game.id}/casino/${path}`, {
 				method: 'POST',
@@ -134,13 +147,14 @@
 				error = result.error ?? 'Something went wrong';
 				return null;
 			}
-			apply(result);
+			if (hold) held = true;
+			else apply(result);
 			return result;
 		} catch {
 			error = 'Could not reach the server';
 			return null;
 		} finally {
-			busy = false;
+			if (!held) busy = false;
 		}
 	}
 
@@ -276,7 +290,7 @@
 				{:else if screen === 'slots'}
 					<SlotsTab money={game.money} bind:bet={bets.slots} {busy} {play} />
 				{:else if screen === 'roulette'}
-					<RouletteTab money={game.money} bind:bet={bets.roulette} {busy} {play} />
+					<RouletteTab money={game.money} bind:bet={bets.roulette} {busy} {play} {release} />
 				{:else if screen === 'blackjack'}
 					<BlackjackTab money={game.money} bind:bet={bets.blackjack} {busy} {hand} {play} />
 				{:else if screen === 'mines'}

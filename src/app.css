@@ -406,18 +406,6 @@ body {
 }
 .casino-reel-blur { filter: blur(1.5px); }
 
-/* The roulette wheel: red and black pockets, one green, spinning while it's in the air */
-.casino-wheel {
-	border-radius: 999px;
-	background:
-		radial-gradient(circle, var(--casino-gold-deep) 0 22%, var(--casino-gold) 23% 25%, transparent 26%),
-		repeating-conic-gradient(var(--casino-red) 0deg 9.73deg, var(--casino-pocket-black) 9.73deg 19.46deg);
-	border: 6px solid var(--casino-gold);
-	box-shadow: 0 0 0 4px var(--casino-gold-deep), 0 0 12px color-mix(in srgb, var(--casino-gold) 25%, transparent), inset 0 0 18px rgba(0, 0, 0, 0.6);
-}
-.casino-wheel-spin { animation: casino-spin 0.6s linear infinite; }
-@keyframes casino-spin { to { transform: rotate(360deg); } }
-
 .casino-pocket-red { background: var(--casino-red); color: var(--casino-text); }
 .casino-pocket-black { background: var(--casino-pocket-black); color: var(--casino-text); }
 .casino-pocket-green { background: var(--casino-felt); color: var(--casino-text); }
@@ -477,7 +465,6 @@ body {
 	.casino-marquee,
 	.casino-bulbs,
 	.casino-btn.casino-btn-pulse,
-	.casino-wheel-spin,
 	.casino-win,
 	.casino-coin,
 	.casino-vip,

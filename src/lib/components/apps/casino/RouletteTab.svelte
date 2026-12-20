@@ -3,14 +3,19 @@
 	import { ROULETTE_NUMBERS, betProblem, rouletteBetLabel, rouletteColour, type RouletteBet } from '$lib/game/casino';
 	import BetPicker from './BetPicker.svelte';
 	import WinBanner from './WinBanner.svelte';
-	import { FRAME_MS, WHEEL_MS, reducedMotion, sleep, type Play } from './shared';
+	import RouletteWheel from './RouletteWheel.svelte';
+	import { onDestroy } from 'svelte';
+	import type { Apply, Play } from './shared';
 	import * as sound from './sounds.svelte';
 
 	/** European wheel, one bet a spin, on the baize. */
-	let { money, bet = $bindable(), busy, play }: { money: number; bet: number; busy: boolean; play: Play } = $props();
-
-	/** The ball bouncing into its pocket before the result shows (matches `ballDrop`). */
-	const BALL_SETTLE_MS = 350;
+	let {
+		money,
+		bet = $bindable(),
+		busy,
+		play,
+		release
+	}: { money: number; bet: number; busy: boolean; play: Play; release: Apply } = $props();
 
 	let pickKind = $state<RouletteBet['kind']>('red');
 	let pickDozen = $state<1 | 2 | 3>(1);
@@ -19,6 +24,16 @@
 		pickKind === 'dozen' ? { kind: 'dozen', dozen: pickDozen } : pickKind === 'number' ? { kind: 'number', number: pickNumber } : { kind: pickKind }
 	);
 	let wheel = $state<number | null>(null);
+	let wheelView = $state<RouletteWheel>();
+	/** A result shown on the wheel but not handed back to the app yet. */
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let pending: any = null;
+
+	// Leaving mid-spin still settles it
+	onDestroy(() => {
+		if (pending) release(pending);
+		pending = null;
+	});
 	let spinning = $state(false);
 	let result = $state<{ won: boolean; payout: number; net: number; stake: number } | null>(null);
 	let rounds = $state(0);
@@ -52,27 +67,19 @@
 		spinning = true;
 		result = null;
 		const stake = bet;
-		sound.ballLaunch();
-		const request = play('roulette', { bet, pick });
-		if (!reducedMotion()) {
-			const until = performance.now() + WHEEL_MS;
-			let delay = FRAME_MS;
-			while (performance.now() < until) {
-				wheel = Math.floor(Math.random() * ROULETTE_NUMBERS);
-				sound.ballTick();
-				await sleep(delay);
-				delay *= 1.08;
-			}
-		}
-		const done = await request;
+		// Held: the cash and history wait until the ball has landed
+		const done = await play('roulette', { bet, pick }, true);
 		if (done) {
+			pending = done;
+			// The server has thrown it; the wheel shows it landing
+			await wheelView?.spinTo(done.number);
+			if (pending) release(pending);
+			pending = null;
 			wheel = done.number;
-			sound.ballDrop();
-			if (!reducedMotion()) await sleep(BALL_SETTLE_MS);
 			result = { won: done.won, payout: done.payout, net: done.net, stake };
 			rounds++;
 			sound.result(done.net, stake);
-		} else wheel = null;
+		}
 		spinning = false;
 	}
 </script>
@@ -82,18 +89,18 @@
 
 	<div class="relative casino-felt p-5 space-y-5 overflow-hidden">
 		<div class="flex justify-center">
-			<div class="relative w-44 h-44">
-				<div class="casino-wheel absolute inset-0 {spinning ? 'casino-wheel-spin' : ''}"></div>
-				<div class="absolute inset-0 flex items-center justify-center">
+			<div class="relative">
+				<RouletteWheel bind:this={wheelView} />
+				{#if wheel !== null && !spinning}
+					<!-- The last number, in its pocket's colour -->
 					<div
-						class="w-16 h-16 rounded-full flex items-center justify-center text-3xl font-black tabular-nums border-2 border-[var(--casino-gold-light)] shadow-[0_0_8px_color-mix(in_srgb,var(--casino-gold)_45%,transparent)] {wheel ===
-						null
-							? 'bg-[var(--casino-ink)] text-[var(--casino-gold)]'
-							: POCKET[rouletteColour(wheel)]}"
+						class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black tabular-nums border-2 border-[var(--casino-gold-light)] shadow-[0_0_8px_color-mix(in_srgb,var(--casino-gold)_45%,transparent)] animate-slide-up {POCKET[
+							rouletteColour(wheel)
+						]}"
 					>
-						{wheel ?? '?'}
+						{wheel}
 					</div>
-				</div>
+				{/if}
 			</div>
 		</div>
 		<div class="min-h-16 flex items-center justify-center">
