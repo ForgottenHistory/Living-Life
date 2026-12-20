@@ -1,12 +1,14 @@
 <script lang="ts">
 	import type { User } from '$lib/server/db/schema';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { getEncountersCache, setEncountersCache, type EncounterList, type EncounterListItem } from '$lib/stores/encounters';
 	import { getContactsCache, setContactsCache, type ContactList, type ContactListItem } from '$lib/stores/contacts';
 	import { phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { parseSdImage } from '$lib/sdImage';
 	import { initSocket } from '$lib/stores/socket';
+	import { barsState, saveBars } from '$lib/stores/bars';
 	import Phone from '$lib/components/game/Phone.svelte';
 
 	interface Props {
@@ -31,8 +33,11 @@
 	const GAME_PATHS = ['/city', '/scene/', '/phone/', '/markets', '/apps/', '/casino', '/life'];
 	let inGame = $derived(GAME_PATHS.some((path) => currentPath.startsWith(path)));
 
-	let sidebarCollapsed = $state(false);
-	let topbarCollapsed = $state(false);
+	// Each page mounts its own MainLayout, so the bars start from what they were
+	// on the last page (bars.ts), or on a fresh load from the cookies the root
+	// layout reads: hidden bars are drawn hidden instead of animating away.
+	let sidebarCollapsed = $state(barsState(page.data.bars).sidebarCollapsed);
+	let topbarCollapsed = $state(barsState(page.data.bars).topbarCollapsed);
 	// The sidebar lists the active life's encounters (as Tenants lists the
 	// house's scenes): the last list at once, then refetched (see the store).
 	let list = $state<EncounterList>(getEncountersCache());
@@ -89,12 +94,11 @@
 	}
 
 	onMount(() => {
-		// Load sidebar collapsed state from localStorage
-		const savedState = localStorage.getItem('sidebarCollapsed');
-		if (savedState !== null) {
-			sidebarCollapsed = savedState === 'true';
+		// Saved before the cookies existed: once, from localStorage
+		if (!document.cookie.includes('sidebarCollapsed=')) {
+			sidebarCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
+			topbarCollapsed = localStorage.getItem('topbarCollapsed') === 'true';
 		}
-		topbarCollapsed = localStorage.getItem('topbarCollapsed') === 'true';
 
 		loadEncounters();
 		loadContacts();
@@ -131,12 +135,9 @@
 		}
 	}
 
-	// Save sidebar state when it changes
+	// Save the bars' state when it changes
 	$effect(() => {
-		localStorage.setItem('sidebarCollapsed', sidebarCollapsed.toString());
-	});
-	$effect(() => {
-		localStorage.setItem('topbarCollapsed', topbarCollapsed.toString());
+		saveBars({ sidebarCollapsed, topbarCollapsed });
 	});
 
 	async function loadEncounters() {
