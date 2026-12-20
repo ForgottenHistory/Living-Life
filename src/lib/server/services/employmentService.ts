@@ -291,8 +291,8 @@ class EmploymentService {
 
 	/**
 	 * A side hustle (`$lib/game/hustles.ts`): no job needed, just free time.
-	 * Courier runs start anywhere public (open, and still open when you're
-	 * back); busking only in its place. Pays on the spot, grants a little
+	 * Each starts at its own place (courier runs at Noodle Lantern,
+	 * busking in the park), while it's open. Pays on the spot, grants a little
 	 * skill, and rolls an encounter where you end up, like waiting.
 	 */
 	async hustle(gameId: number, userId: number, hustleId: string): Promise<HustleResult | null> {
@@ -302,7 +302,7 @@ class EmploymentService {
 		const hustle = getHustle(hustleId);
 		if (!hustle) throw new GameActionError('No such side hustle', 400);
 		const here = getLocation(game.locationId);
-		if (hustle.locationId !== null && game.locationId !== hustle.locationId) {
+		if (game.locationId !== hustle.locationId) {
 			throw new GameActionError(`You can only do that at ${getLocation(hustle.locationId).name}`, 400);
 		}
 		if (!here.isPublic) {

@@ -1,6 +1,6 @@
 /**
- * The city lottery: a ticket from any kiosk out in the city (public places),
- * a weekly draw. Shared by client and server; pure.
+ * The city lottery: a ticket from the till at FreshWay Supermarket, a weekly
+ * draw. Shared by client and server; pure.
  *
  * Tickets are quick picks, drawn on the server. The winning numbers of each
  * draw are seeded from the life and the draw day (`seeded` in stocks.ts), so
@@ -9,6 +9,8 @@
 import { DAYS_PER_WEEK, weekday } from './clock';
 import { seeded } from './stocks';
 
+/** Where tickets are sold (a location id): only there, while it's open. */
+export const LOTTERY_LOCATION_ID = 'market';
 export const LOTTERY_TICKET_PRICE = 2;
 /** Each ticket is LOTTERY_PICKS different numbers from 1 to LOTTERY_POOL. */
 export const LOTTERY_PICKS = 6;

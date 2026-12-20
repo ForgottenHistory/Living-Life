@@ -6,7 +6,7 @@ import type { Game, MarketOrder, StockHolding } from '../db/schema';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { formatMoney } from '$lib/game/money';
-import { getLocation } from '$lib/game/city';
+import { getLocation, isOpenAt } from '$lib/game/city';
 import { weekdayLabel, hourLabel } from '$lib/game/clock';
 import {
 	TRADE_FEED_THRESHOLD,
@@ -26,6 +26,7 @@ import {
 } from '$lib/game/stocks';
 import {
 	LOTTERY_DRAW_HOUR,
+	LOTTERY_LOCATION_ID,
 	LOTTERY_TICKET_PRICE,
 	countMatches,
 	isDrawn,
@@ -347,8 +348,8 @@ class MarketService {
 	}
 
 	/**
-	 * Buy `count` quick-pick tickets for the next draw, at any public place
-	 * (a kiosk on every corner). Takes no time.
+	 * Buy `count` quick-pick tickets for the next draw, at the supermarket's
+	 * till (`LOTTERY_LOCATION_ID`) while it's open. Takes no time.
 	 */
 	async buyTickets(gameId: number, userId: number, count: unknown) {
 		const game = await getGame(gameId, userId);
@@ -356,9 +357,11 @@ class MarketService {
 		if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
 			throw new GameActionError('Tickets come in whole numbers', 400);
 		}
-		if (!getLocation(game.locationId).isPublic) {
-			throw new GameActionError('Lottery tickets are sold out in the city, not at home', 400);
+		const shop = getLocation(LOTTERY_LOCATION_ID);
+		if (game.locationId !== shop.id) {
+			throw new GameActionError(`Lottery tickets are sold at ${shop.name}`, 400);
 		}
+		if (!isOpenAt(shop, game.hour)) throw new GameActionError(`${shop.name} is closed`, 409);
 		const total = cents(count * LOTTERY_TICKET_PRICE);
 		if (total > game.money) throw new GameActionError(`${count} tickets cost ${formatMoney(total)}`, 409);
 		const drawDay = nextDrawDay(game.day, game.hour);

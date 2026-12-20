@@ -51,7 +51,7 @@
 	let percent = $derived(Math.max(0, Math.min(100, (game.jobPerformance / PERFORMANCE_MAX) * 100)));
 	// Careers at this place you don't have: their ladders, to see where they go
 	let laddersHere = $derived(CAREERS.filter((c) => c.locationId === here.id && c.id !== game.jobId));
-	let hustlesHere = $derived(HUSTLES.filter((h) => (h.locationId === null ? here.isPublic : h.locationId === here.id)));
+	let hustlesHere = $derived(HUSTLES.filter((h) => h.locationId === here.id));
 	let levels = $derived(skillLevels(game.skills));
 
 	function top(c: Career) {

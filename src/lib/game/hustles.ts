@@ -2,8 +2,8 @@
  * Side hustles: money for free hours, no job needed. Shared by client and
  * server; `employmentService.hustle()` runs them.
  *
- * - **Courier**: pick up a delivery anywhere public, ride it across town and
- *   come back. Pays per run, plus a tip; a little fitness.
+ * - **Courier**: pick up a takeaway order at Noodle Lantern, ride it across
+ *   town and come back. Pays per run, plus a tip; a little fitness.
  * - **Busking** in the park: tips scale with creativity and charisma,
  *   randomised, better when the park is busy. Daytime and evening only.
  *
@@ -21,8 +21,8 @@ export interface Hustle {
 	description: string;
 	/** Minutes it takes. */
 	minutes: number;
-	/** Only here (a location id), or anywhere public when null. */
-	locationId: string | null;
+	/** Where it starts (a location id); it must be open. */
+	locationId: string;
 	/** Hours you can start, `[start, end)`, and it must be over by `end`. */
 	hours: { start: number; end: number };
 	/** Skill experience per run. */
@@ -37,10 +37,10 @@ export const HUSTLES: readonly Hustle[] = [
 	{
 		id: 'courier',
 		title: 'Courier run',
-		description: 'Grab a delivery off the app, ride it across town, and come back.',
+		description: 'Pick up a takeaway order at the counter, ride it across town, and come back.',
 		minutes: 60,
-		locationId: null,
-		hours: { start: 7, end: 23 },
+		locationId: 'ramen',
+		hours: { start: 10, end: 23 },
 		skillXp: { fitness: 5 },
 		activity: 'has just got back from a delivery run on a bike, still a bit out of breath',
 		label: 'Out on a delivery…'

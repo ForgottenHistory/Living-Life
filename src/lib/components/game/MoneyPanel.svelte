@@ -4,20 +4,21 @@
 	import { hourLabel, weekdayLabel } from '$lib/game/clock';
 	import { formatMoney } from '$lib/game/money';
 	import { CASINO_LOCATION_ID } from '$lib/game/casino';
-	import { LOTTERY_DRAW_HOUR, LOTTERY_TICKET_PRICE, LOTTERY_PRIZES, nextDrawDay } from '$lib/game/lottery';
+	import { LOTTERY_DRAW_HOUR, LOTTERY_LOCATION_ID, LOTTERY_TICKET_PRICE, LOTTERY_PRIZES, nextDrawDay } from '$lib/game/lottery';
 	import ActionRow from './ActionRow.svelte';
 	import { PRIMARY_BUTTON, SECONDARY_BUTTON } from './buttons';
 	import { getCityActions } from './cityContext';
 
 	/**
 	 * Money games in the city page's Do here: at the casino, the way to its
-	 * tables; anywhere public, a lottery ticket from the kiosk.
+	 * tables; at the supermarket, a lottery ticket from the till.
 	 */
 	let { game, pendingTickets }: { game: Game; pendingTickets: number } = $props();
 
 	const city = getCityActions();
 
-	let here = $derived(getLocation(game.locationId));
+	let atLottery = $derived(game.locationId === LOTTERY_LOCATION_ID);
+	let shopOpen = $derived(isOpenAt(getLocation(LOTTERY_LOCATION_ID), game.hour));
 	let casino = $derived(getLocation(CASINO_LOCATION_ID));
 	let atCasino = $derived(game.locationId === CASINO_LOCATION_ID);
 	let casinoOpen = $derived(isOpenAt(casino, game.hour));
@@ -46,27 +47,31 @@
 	</ActionRow>
 {/if}
 
-{#if here.isPublic}
+{#if atLottery}
 	<ActionRow
 		title="Lottery ticket"
 		detail="{formatMoney(LOTTERY_TICKET_PRICE)} each · drawn {weekdayLabel(drawDay)} at {hourLabel(LOTTERY_DRAW_HOUR)} · jackpot {formatMoney(LOTTERY_PRIZES[6])}{pendingTickets > 0
 			? ` · ${pendingTickets} waiting on a draw`
 			: ''}"
 	>
-		<input
-			type="number"
-			min="1"
-			step="1"
-			bind:value={count}
-			aria-label="How many tickets"
-			class="w-16 px-2 py-2 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-sm tabular-nums"
-		/>
-		<button
-			onclick={buyTickets}
-			disabled={city.busy() !== null || !(count >= 1) || cost > game.money}
-			class={SECONDARY_BUTTON}
-		>
-			{city.busy() === 'lottery' ? 'Buying…' : `Buy · ${formatMoney(cost)}`}
-		</button>
+		{#if shopOpen}
+			<input
+				type="number"
+				min="1"
+				step="1"
+				bind:value={count}
+				aria-label="How many tickets"
+				class="w-16 px-2 py-2 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-sm tabular-nums"
+			/>
+			<button
+				onclick={buyTickets}
+				disabled={city.busy() !== null || !(count >= 1) || cost > game.money}
+				class={SECONDARY_BUTTON}
+			>
+				{city.busy() === 'lottery' ? 'Buying…' : `Buy · ${formatMoney(cost)}`}
+			</button>
+		{:else}
+			<span class="text-xs text-[var(--text-muted)]">Closed</span>
+		{/if}
 	</ActionRow>
 {/if}

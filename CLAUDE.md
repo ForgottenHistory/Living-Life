@@ -488,7 +488,7 @@ shifts have no consequence".
   next rank, performance back to 50, logged and in the work notice
   (`careerNote`). Shifts grant the career's `skillXp` per hour worked.
 - **Side hustles** (`hustles.ts`, `POST /api/games/[gameId]/hustle`
-  `{ hustleId }`): **courier** (anywhere public and open, 1 hour, $12 + a
+  `{ hustleId }`): **courier** (at Noodle Lantern while open, 10-23, 1 hour, $12 + a
   random tip, fitness) and **busking** (City Park, 08-22, 2 hours, tips from
   creativity/charisma × crowd by phase × luck). Clock-moving like wait: roll an
   encounter (`hustled:<id>` activity, `activityLine` says what you were doing).
@@ -672,7 +672,7 @@ Things going on in the city, so walking around isn't only dice rolls.
 Ways to grow (or lose) money besides work. The city page has **Investments**
 (`PortfolioCard.svelte`, beside Lately: portfolio value, P/L per holding,
 tickets waiting on a draw, a link to Markets) and `MoneyPanel.svelte` in Do
-here (the lottery kiosk anywhere public; at the casino, Play at the tables).
+here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the tables).
 
 - **Stock market** (`$lib/game/stocks.ts`, `/markets`): seven authored
   companies (`STOCKS`: the café chain, the office-tower tech firm, the ramen
@@ -697,8 +697,8 @@ here (the lottery kiosk anywhere public; at the casino, Play at the tables).
   colours up/down), your shares and P/L, quantity with Max/All, Buy/Sell.
   `MoneyHeader.svelte` (back, title, cash, clock) is shared with the casino.
 - **Lottery** (`lottery.ts`): quick picks of `LOTTERY_PICKS` from
-  `LOTTERY_POOL` (6 of 40), `LOTTERY_TICKET_PRICE` each, bought at any public
-  place (no time); `POST /api/games/[gameId]/lottery` (`{ count }`). Drawn each
+  `LOTTERY_POOL` (6 of 40), `LOTTERY_TICKET_PRICE` each, bought at FreshWay
+  Supermarket while it's open (`LOTTERY_LOCATION_ID`, no time); `POST /api/games/[gameId]/lottery` (`{ count }`). Drawn each
   Sunday at `LOTTERY_DRAW_HOUR` (20:00); the winning numbers are seeded from the
   life and draw day (`winningNumbers`). Catch-up `lottery` settles tickets
   (`lottery_tickets.matches/prize`), pays, one feed line per draw.
