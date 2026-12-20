@@ -1403,7 +1403,9 @@ Ported from Tenants' scene flow, on the template's chat engine.
   handsome".) `chat_system.txt` has the same "Strangers are strangers"
   paragraph, `writing_style.txt`'s "Going for it" is with someone they've come
   to want, and `encounter_approach_intro.txt` gives strangers ordinary reasons
-  to come over (directions, a lighter, a free seat), attraction only rarely. Both intro prompts have a matching rule (no
+  to come over (directions, a lighter, a free seat), attraction only rarely. Both
+  prompts also say to **take the hint**: a question you skip or dodge isn't
+  asked again (Kimi kept repeating "when are you selling?"). Both intro prompts have a matching rule (no
   recognition; a stranger comes over for an ordinary reason). Later
   encounters drop the line and rely on memory.
 - **Narration in the history** appears in the transcript as `Narrator: …`
