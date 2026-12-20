@@ -41,7 +41,7 @@
 	// After you send, they don't start typing at once: the dots wait PICK_UP_MS
 	// (as if they hadn't picked up their phone yet), and once they show, the
 	// reply stays behind them for at least MIN_TYPING_MS, even if it came sooner.
-	const PICK_UP_MS = { min: 1200, max: 3500 };
+	const PICK_UP_MS = { min: 500, max: 1000 };
 	const MIN_TYPING_MS = 900;
 	let pickedUp = $state(false);
 	let error = $state<string | null>(null);

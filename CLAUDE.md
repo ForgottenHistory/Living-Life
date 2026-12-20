@@ -1839,7 +1839,7 @@ mutual (giving yours or getting theirs both count).
   lines in one row: still a bubble per line, edited and deleted together.
   Consecutive texts sent in the same minute show the time once, on the last.
   **They don't start typing at once** (the user found the instant dots
-  unreal): after you send, the dots wait `PICK_UP_MS` (1.2-3.5 s, as if
+  unreal): after you send, the dots wait `PICK_UP_MS` (0.5-1 s, as if
   they hadn't picked up their phone), and the reply stays behind them for at
   least `MIN_TYPING_MS` once they show. Rerolls show the dots at once.
   **Their texts arrive one at a time** (`showThread` on the page, after a
