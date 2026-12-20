@@ -49,6 +49,10 @@ import {
 	accountCounts,
 	followBackChance,
 	friendLikeChance,
+	NPC_FRIEND_COMMENT_CHANCE,
+	NPC_FRIEND_LIKE_CHANCE,
+	PUBLIC_POST_DAYS,
+	areMutuals,
 	growthShare,
 	handleFor,
 	postPhoto,
@@ -92,6 +96,8 @@ export interface FeedPost {
 	/** People you know who liked it (your posts): names, newest first. */
 	likedBy: { characterId: number; name: string }[];
 	followersGained: number;
+	/** In your home feed (yours, your contacts', people you follow); the rest show on profiles, Explore and tags. */
+	inFeed: boolean;
 	comments: FeedComment[];
 }
 
@@ -162,7 +168,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const nowOf = (game: Pick<Game, 'day' | 'hour' | 'minute'>): At => ({ day: game.day, hour: game.hour, minute: game.minute });
 /** A moment some way after now, when someone gets round to reacting (`reactionDelay`). */
-const later = (game: Pick<Game, 'day' | 'hour' | 'minute'>): At => addMinutes(game.day, game.hour, game.minute, reactionDelay(Math.random()));
+const later = (from: At): At => addMinutes(from.day, from.hour, from.minute, reactionDelay(Math.random()));
 const due = (at: At, now: number) => absMinutes(at.day, at.hour, at.minute) <= now;
 /** They follow you back as of `now` (a follow-back is stamped when it arrives, which can be later). */
 const followsYouBy = (f: Pick<SocialFollow, 'followsYou' | 'followedDay' | 'followedHour' | 'followedMinute'>, now: number) =>
@@ -227,7 +233,9 @@ class SocialService {
 			.from(socialPosts)
 			.where(eq(socialPosts.gameId, game.id))
 			.orderBy(desc(socialPosts.day), desc(socialPosts.hour), desc(socialPosts.minute), desc(socialPosts.id));
-		const visible = postRows.filter((p) => p.characterId === null || inFeed.has(p.characterId));
+		// Your feed, plus everyone else's recent posts for their profiles, Explore and tags
+		const feedOf = (p: SocialPost) => p.characterId === null || inFeed.has(p.characterId);
+		const visible = postRows.filter((p) => feedOf(p) || p.day > game.day - PUBLIC_POST_DAYS);
 		const postIds = visible.map((p) => p.id);
 		const commentRows = postIds.length
 			? (await db.select().from(socialComments).where(inArray(socialComments.postId, postIds)).orderBy(socialComments.id)).filter((c) => due(c, now))
@@ -249,8 +257,9 @@ class SocialService {
 			.slice(0, SUGGESTED_ACCOUNTS)
 			.map((c) => c.id);
 
-		// Every account the app might show: feed people, followers, commenters, likers, suggestions
+		// Every account the app might show: feed people, posters, followers, commenters, likers, suggestions
 		const accountIds = new Set<number>([...inFeed, ...follows.map((f) => f.characterId), ...suggested]);
+		for (const p of visible) if (p.characterId !== null) accountIds.add(p.characterId);
 		for (const c of commentRows) if (c.characterId !== null) accountIds.add(c.characterId);
 		for (const l of likeRows) accountIds.add(l.characterId);
 		const people = accountIds.size
@@ -312,6 +321,7 @@ class SocialService {
 				liked: post.liked,
 				likedBy: named.map((l) => ({ characterId: l.characterId, name: nameOf(l.characterId) })),
 				followersGained: post.followersGained,
+				inFeed: feedOf(post),
 				comments: commentRows
 					.filter((c) => c.postId === post.id)
 					.map((c) => ({
@@ -334,9 +344,11 @@ class SocialService {
 			notices.push({ kind: 'like', characterId: l.characterId, name: nameOf(l.characterId), image: imageOf(l.characterId), postId: l.postId, text: null, day: l.day, hour: l.hour, minute: l.minute });
 		}
 		const youCommented = new Set(commentRows.filter((c) => c.characterId === null).map((c) => c.postId));
+		const ownerOf = new Map(visible.map((p) => [p.id, p.characterId]));
 		for (const c of commentRows) {
 			if (c.characterId === null) continue;
-			const kind = mine.has(c.postId) ? 'comment' : youCommented.has(c.postId) ? 'reply' : null;
+			// A reply is the poster answering under a post you commented on (not their friends chiming in)
+			const kind = mine.has(c.postId) ? 'comment' : youCommented.has(c.postId) && ownerOf.get(c.postId) === c.characterId ? 'reply' : null;
 			if (!kind) continue;
 			notices.push({ kind, characterId: c.characterId, name: nameOf(c.characterId), image: imageOf(c.characterId), postId: c.postId, text: c.content, day: c.day, hour: c.hour, minute: c.minute });
 		}
@@ -394,11 +406,39 @@ class SocialService {
 				locationId: place.id,
 				content: tag ? `${line} ${tag}` : line,
 				...at,
-				likes: Math.floor(Math.random() * (NPC_POST_LIKES + 1)),
+				likesTarget: Math.floor(Math.random() * (NPC_POST_LIKES + 1)),
 				photo
 			})
 			.returning();
 		this.writePost(game, userId, character, post, tag).catch((error) => this.llmFailed('post', error));
+		await this.mutualsReact(game, userId, character, post);
+	}
+
+	/**
+	 * The poster's friends on Lens (`areMutuals`: other characters, seeded per
+	 * life) see the post: each may like it and a few comment, stamped over the
+	 * hours after it (`later`), so they turn up as the day goes on.
+	 */
+	private async mutualsReact(game: Game, userId: number, poster: Poster, post: SocialPost): Promise<void> {
+		const library = await db
+			.select({ id: characters.id })
+			.from(characters)
+			.where(eq(characters.userId, userId));
+		const commenters: number[] = [];
+		for (const { id } of library) {
+			if (!areMutuals(game.id, poster.id, id) || Math.random() >= NPC_FRIEND_LIKE_CHANCE) continue;
+			await db.insert(socialLikes).values({ postId: post.id, characterId: id, ...later(post) }).onConflictDoNothing();
+			if (Math.random() < NPC_FRIEND_COMMENT_CHANCE) commenters.push(id);
+		}
+		if (commenters.length === 0) return;
+		const people = await db.select().from(characters).where(inArray(characters.id, commenters));
+		for (const person of people) {
+			const [comment] = await db
+				.insert(socialComments)
+				.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(post) })
+				.returning();
+			this.writeComment(userId, poster.name, person, post, comment.id).catch((error) => this.llmFailed('comment', error));
+		}
 	}
 
 	private async writePost(game: Game, userId: number, character: Poster, post: SocialPost, tag: string): Promise<void> {
@@ -441,13 +481,11 @@ class SocialService {
 		if (game.feedCheckedTo === 0) {
 			set.feedCheckedTo = now;
 		} else if (now > game.feedCheckedTo) {
-			const ids = [...(await this.feedPeople(game.id))];
-			const people = ids.length
-				? await db
-						.select({ id: characters.id, name: characters.name, description: characters.description, cardData: characters.cardData })
-						.from(characters)
-						.where(inArray(characters.id, ids))
-				: [];
+			// Everyone in the library posts, so their profiles fill up whether you follow them or not
+			const people = await db
+				.select({ id: characters.id, name: characters.name, description: characters.description, cardData: characters.cardData })
+				.from(characters)
+				.where(eq(characters.userId, userId));
 			const postingHours = POSTING_HOURS.to - POSTING_HOURS.from;
 			const chance = POSTS_PER_CONTACT_PER_DAY / postingHours;
 			// Each whole hour that started after the last run, up to now
@@ -491,8 +529,8 @@ class SocialService {
 	}
 
 	/**
-	 * Bring each post of yours that's still growing up to where `growthShare`
-	 * says it should be by now. Returns your follower count after it, and logs
+	 * Bring each post that's still growing (anyone's likes, your followers) up
+	 * to where `growthShare` says it should be by now. Returns your follower count after it, and logs
 	 * crossing into an influencer tier.
 	 */
 	private async grow(game: Game, now: number): Promise<number> {
@@ -502,7 +540,6 @@ class SocialService {
 			.where(
 				and(
 					eq(socialPosts.gameId, game.id),
-					isNull(socialPosts.characterId),
 					or(gt(socialPosts.likesTarget, socialPosts.likes), gt(socialPosts.followersTarget, socialPosts.followersGained))
 				)
 			);
@@ -513,7 +550,7 @@ class SocialService {
 			const gained = Math.max(post.followersGained, Math.round(post.followersTarget * share));
 			if (likes === post.likes && gained === post.followersGained) continue;
 			await db.update(socialPosts).set({ likes, followersGained: gained }).where(eq(socialPosts.id, post.id));
-			followers += gained - post.followersGained;
+			if (post.characterId === null) followers += gained - post.followersGained;
 		}
 		const before = influencerTier(game.followers);
 		const after = influencerTier(followers);
@@ -592,7 +629,7 @@ class SocialService {
 		const commenters: number[] = [];
 		for (const [characterId, relationship] of audience) {
 			if (Math.random() >= friendLikeChance(relationship)) continue;
-			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(game) }).onConflictDoNothing();
+			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(nowOf(game)) }).onConflictDoNothing();
 			if (Math.random() < FRIEND_COMMENT_CHANCE) commenters.push(characterId);
 		}
 		if (commenters.length > 0) {
@@ -601,7 +638,7 @@ class SocialService {
 			for (const person of people) {
 				const [comment] = await db
 					.insert(socialComments)
-					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(game) })
+					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(nowOf(game)) })
 					.returning();
 				this.writeComment(userId, userName, person, post, comment.id).catch((error) => this.llmFailed('comment', error));
 			}
@@ -610,7 +647,7 @@ class SocialService {
 		const chance = this.followBack(game) * FOLLOW_BACK_ON_POST;
 		for (const f of follows) {
 			if (!f.youFollow || f.followsYou || Math.random() >= chance) continue;
-			const at = later(game);
+			const at = later(nowOf(game));
 			await db
 				.update(socialFollows)
 				.set({ followsYou: true, followedDay: at.day, followedHour: at.hour, followedMinute: at.minute })
@@ -740,7 +777,7 @@ class SocialService {
 			return { following: false, name: character.name };
 		}
 		const followsBack = !row?.followsYou && Math.random() < this.followBack(game);
-		const when = later(game);
+		const when = later(nowOf(game));
 		const back = followsBack ? { followsYou: true, followedDay: when.day, followedHour: when.hour, followedMinute: when.minute } : {};
 		if (row) {
 			await db.update(socialFollows).set({ youFollow: true, ...back }).where(eq(socialFollows.id, row.id));

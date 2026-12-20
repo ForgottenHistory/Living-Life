@@ -146,7 +146,7 @@
 
 	{#if posts.length === 0}
 		<p class="text-sm text-[var(--text-muted)] text-center py-6">
-			{#if mine}You haven't posted yet.{:else if account && !account.youFollow}Follow {account.name} to see their posts.{:else}No posts yet.{/if}
+			{#if mine}You haven't posted yet.{:else}No posts this week.{/if}
 		</p>
 	{:else if layout === 'grid'}
 		<div class="grid grid-cols-3 gap-0.5 rounded-xl overflow-hidden">

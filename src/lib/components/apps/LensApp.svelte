@@ -85,7 +85,7 @@
 
 	let now = $derived(stamp(game.day, game.hour, game.minute));
 	let storyGroups = $derived.by<StoryGroup[]>(() => {
-		const recent = data.posts.filter((p) => now - stamp(p.day, p.hour, p.minute) <= STORY_HOURS * 60);
+		const recent = data.posts.filter((p) => p.inFeed && now - stamp(p.day, p.hour, p.minute) <= STORY_HOURS * 60);
 		const byPerson = new Map<number | null, StoryGroup>();
 		for (const p of [...recent].reverse()) {
 			let group = byPerson.get(p.characterId);
@@ -214,6 +214,7 @@
 		account: (id) => accountsById.get(id)
 	});
 
+	let homeFeed = $derived(data.posts.filter((p) => p.inFeed));
 	let viewPost = $derived(view?.kind === 'post' ? data.posts.find((p) => p.id === view.id) : undefined);
 	let tagPosts = $derived(view?.kind === 'tag' ? data.posts.filter((p) => tagsIn(p.content).includes(view.tag.toLowerCase())) : []);
 	let viewTitle = $derived(
@@ -309,10 +310,10 @@
 				{:else}
 					<p class="mb-4 text-sm text-[var(--text-muted)]">
 						{#if tagTrend}Trending today: {tagTrend.why} · {countLabel(tagTrend.posts)} posts in the city.{:else}Not trending today.{/if}
-						{tagPosts.length} in your feed.
+						{tagPosts.length} this week.
 					</p>
 					{#if tagPosts.length === 0}
-						<p class="text-sm text-[var(--text-muted)]">Nobody you follow has used it yet. Be the first.</p>
+						<p class="text-sm text-[var(--text-muted)]">Nobody has used it lately. Be the first.</p>
 					{:else}
 						{@render feed(tagPosts)}
 					{/if}
@@ -334,12 +335,12 @@
 				<Composer {data} onPosted={() => scrollUp()} />
 
 				<div class="mt-5">
-					{#if data.posts.length === 0}
+					{#if homeFeed.length === 0}
 						<p class="text-sm text-[var(--text-muted)]">
 							Nothing yet. The people in your phone post as the day goes on; follow people on Explore, or post something yourself.
 						</p>
 					{:else}
-						{@render feed(data.posts)}
+						{@render feed(homeFeed)}
 					{/if}
 				</div>
 			{:else if tab === 'explore'}
