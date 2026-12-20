@@ -4,6 +4,10 @@
 	import BetPicker from './BetPicker.svelte';
 	import WinBanner from './WinBanner.svelte';
 	import { type Hand, type Play } from './shared';
+	import * as sound from './sounds.svelte';
+
+	/** Seconds between cards coming off the shoe. */
+	const CARD_GAP = 0.14;
 
 	/** One hand at a time against the dealer, on the baize; the hand stays on the table between visits. */
 	let {
@@ -16,6 +20,26 @@
 
 	let inPlay = $derived(hand !== null && hand.outcome === null);
 	let issue = $derived(betProblem('blackjack', bet, money));
+
+	/** Cards showing on the table (the hole card turning over counts as one). */
+	function shown(h: Hand | null): number {
+		return h ? h.player.length + h.dealer.filter((c) => c !== null).length : 0;
+	}
+
+	/** Play a move, with a card sound for each card that lands and the result once it's settled. */
+	async function move(path: string, body?: object) {
+		// A new deal starts from an empty table, whatever the last hand left on it
+		const before = path === 'blackjack/deal' ? 0 : shown(hand);
+		const done = await play(path, body);
+		if (!done?.hand) return;
+		const after: Hand = done.hand;
+		const cards = Math.max(0, shown(after) - before);
+		for (let i = 0; i < cards; i++) sound.card(i * CARD_GAP);
+		if (after.outcome) {
+			const net = (after.returned ?? 0) - after.stake;
+			setTimeout(() => sound.result(net, after.stake), cards * CARD_GAP * 1000 + 150);
+		}
+	}
 </script>
 
 {#snippet card(c: string | null)}
@@ -72,15 +96,15 @@
 		{/if}
 		<div class="flex gap-2 flex-wrap justify-center">
 			{#if inPlay && hand}
-				<button type="button" onclick={() => play('blackjack/hit')} disabled={busy} class="casino-btn">Hit</button>
-				<button type="button" onclick={() => play('blackjack/stand')} disabled={busy} class="casino-btn-alt">Stand</button>
+				<button type="button" onclick={() => move('blackjack/hit')} disabled={busy} class="casino-btn">Hit</button>
+				<button type="button" onclick={() => move('blackjack/stand')} disabled={busy} class="casino-btn-alt">Stand</button>
 				{#if hand.player.length === 2}
-					<button type="button" onclick={() => play('blackjack/double')} disabled={busy || money < hand.stake} class="casino-btn-alt">
+					<button type="button" onclick={() => move('blackjack/double')} disabled={busy || money < hand.stake} class="casino-btn-alt">
 						Double · {formatMoney(hand.stake)}
 					</button>
 				{/if}
 			{:else}
-				<button type="button" onclick={() => play('blackjack/deal', { bet })} disabled={busy || issue !== null} class="casino-btn casino-btn-pulse">
+				<button type="button" onclick={() => move('blackjack/deal', { bet })} disabled={busy || issue !== null} class="casino-btn casino-btn-pulse">
 					{busy ? 'Dealing…' : `Deal · ${formatMoney(bet)}`}
 				</button>
 			{/if}

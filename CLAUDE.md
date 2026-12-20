@@ -776,7 +776,15 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
     `games.casinoNet`, which they are in).
   - **Look:** see Theme (the casino exception). `WinBanner` (Winner! /
     Big win!! at 4× the stake / Jackpot!!! at 20×) and `CoinShower` show each
-    round's result; `BetPicker` is poker chips coloured by value.
+    round's result; `BetPicker` is poker chips coloured by value. Glows
+    are kept short and faint (the user found the first version
+    eye-straining): soft halos at under half strength, no stacked ones.
+  - **Sounds** (`casino/sounds.svelte.ts`): made with the Web Audio API,
+    no files. Chips, the lever, reels rattling and stopping one by one,
+    the roulette ball ticking and dropping, cards, a win arpeggio and
+    coins scaled to the win (as `WinBanner`), a loss and a push
+    (`result(net, stake)`). The speaker button on the sign mutes them
+    (`localStorage casinoMuted`).
   - Built to drop into another host (the home computer): it only needs
     `data` and `embedded`, and lays out by container queries.
 

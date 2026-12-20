@@ -41,7 +41,7 @@
 			blurb: 'Three reels. Line up the sevens. Stars pay on their own!',
 			minutes: SLOT_SPIN_MINUTES,
 			neon: 'casino-neon-pink',
-			ring: 'border-[var(--casino-pink)] shadow-[0_0_18px_var(--casino-pink)]'
+			ring: 'border-[var(--casino-pink)] shadow-[0_0_9px_color-mix(in_srgb,var(--casino-pink)_45%,transparent)]'
 		},
 		{
 			id: 'roulette',
@@ -50,7 +50,7 @@
 			blurb: 'Red or black? Odd or even? Or bet it all on one number.',
 			minutes: ROULETTE_SPIN_MINUTES,
 			neon: 'casino-neon-cyan',
-			ring: 'border-[var(--casino-cyan)] shadow-[0_0_18px_var(--casino-cyan)]'
+			ring: 'border-[var(--casino-cyan)] shadow-[0_0_9px_color-mix(in_srgb,var(--casino-cyan)_45%,transparent)]'
 		},
 		{
 			id: 'blackjack',
@@ -59,7 +59,7 @@
 			blurb: 'Beat the dealer to 21. Naturals pay 3 to 2.',
 			minutes: BLACKJACK_HAND_MINUTES,
 			neon: 'casino-neon-green',
-			ring: 'border-[var(--casino-green)] shadow-[0_0_18px_var(--casino-green)]'
+			ring: 'border-[var(--casino-green)] shadow-[0_0_9px_color-mix(in_srgb,var(--casino-green)_45%,transparent)]'
 		}
 	];
 </script>

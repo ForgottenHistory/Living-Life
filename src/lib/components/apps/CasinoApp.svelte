@@ -10,6 +10,7 @@
 	import RouletteTab from './casino/RouletteTab.svelte';
 	import BlackjackTab from './casino/BlackjackTab.svelte';
 	import HistoryTab from './casino/HistoryTab.svelte';
+	import { casinoSound, click, toggleMute } from './casino/sounds.svelte';
 	import { neonGain, signed, type CasinoData, type Hand, type Round, type Tally } from './casino/shared';
 
 	/**
@@ -67,6 +68,7 @@
 	let closed = $derived(!embedded && !atTables && !handInPlay);
 
 	function go(next: Tab) {
+		if (next !== tab) click();
 		tab = next;
 		error = null;
 	}
@@ -142,7 +144,24 @@
 
 {#snippet sign()}
 	<!-- The lit sign over the door -->
-	<div class="casino-panel px-4 pt-3 pb-2 mb-4 text-center overflow-hidden">
+	<div class="relative casino-panel px-4 pt-3 pb-2 mb-4 text-center overflow-hidden">
+		<button
+			type="button"
+			onclick={toggleMute}
+			aria-pressed={casinoSound.muted}
+			aria-label={casinoSound.muted ? 'Turn sound on' : 'Mute'}
+			title={casinoSound.muted ? 'Turn sound on' : 'Mute'}
+			class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] text-[var(--casino-gold-light)] hover:text-[var(--casino-pink)] shadow-[0_0_4px_color-mix(in_srgb,var(--casino-gold-deep)_45%,transparent)]"
+		>
+			<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" />
+				{#if casinoSound.muted}
+					<path d="m23 9-6 6M17 9l6 6" />
+				{:else}
+					<path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+				{/if}
+			</svg>
+		</button>
 		<div class="casino-bulbs rounded-full"></div>
 		<p class="casino-marquee text-3xl @md:text-4xl my-2">♠ {embedded && !atTables ? 'Gilded Ace' : casino.name} ♠</p>
 		{#if embedded && !atTables}
@@ -189,7 +208,7 @@
 					<a href="/city" class="casino-btn inline-block">Back to the city</a>
 				</div>
 			{:else}
-				<div class="grid grid-cols-5 gap-1 p-1 mb-5 rounded-full bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] shadow-[0_0_14px_var(--casino-gold-deep)]" role="tablist">
+				<div class="grid grid-cols-5 gap-1 p-1 mb-5 rounded-full bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] shadow-[0_0_7px_color-mix(in_srgb,var(--casino-gold-deep)_45%,transparent)]" role="tablist">
 					{#each TABS as t (t.id)}
 						<button
 							type="button"
@@ -197,7 +216,7 @@
 							aria-selected={tab === t.id}
 							disabled={busy || (handInPlay && (t.id === 'slots' || t.id === 'roulette'))}
 							class="py-2 px-0.5 rounded-full text-[0.6rem] @md:text-xs font-black uppercase tracking-tight truncate transition disabled:opacity-40 {tab === t.id
-								? 'bg-gradient-to-b from-[var(--casino-gold-light)] via-[var(--casino-gold)] to-[var(--casino-gold-deep)] text-[var(--casino-ink)] shadow-[0_0_12px_var(--casino-gold)]'
+								? 'bg-gradient-to-b from-[var(--casino-gold-light)] via-[var(--casino-gold)] to-[var(--casino-gold-deep)] text-[var(--casino-ink)] shadow-[0_0_6px_color-mix(in_srgb,var(--casino-gold)_45%,transparent)]'
 								: 'text-[var(--casino-gold-light)] hover:text-[var(--casino-pink)]'}"
 							onclick={() => go(t.id)}
 						>

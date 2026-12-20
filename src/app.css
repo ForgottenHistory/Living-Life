@@ -217,8 +217,7 @@ body {
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
-	filter: drop-shadow(0 0 6px color-mix(in srgb, var(--casino-gold) 80%, transparent))
-		drop-shadow(0 0 18px color-mix(in srgb, var(--casino-pink) 60%, transparent));
+	filter: drop-shadow(0 0 4px color-mix(in srgb, var(--casino-pink) 45%, transparent));
 	animation: casino-flicker 5s infinite;
 }
 
@@ -238,7 +237,7 @@ body {
 	background-size: 20px 10px;
 	background-position: 0 0, 10px 0;
 	background-repeat: repeat-x;
-	filter: drop-shadow(0 0 4px var(--casino-gold));
+	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--casino-gold) 60%, transparent));
 	animation: casino-chase 0.5s steps(1) infinite;
 }
 
@@ -254,15 +253,15 @@ body {
 	border-radius: 1rem;
 	box-shadow:
 		0 0 0 1px var(--casino-gold-deep),
-		0 0 18px color-mix(in srgb, var(--casino-gold) 35%, transparent),
+		0 0 10px color-mix(in srgb, var(--casino-gold) 18%, transparent),
 		inset 0 0 24px color-mix(in srgb, var(--casino-purple) 30%, transparent);
 }
 
-.casino-neon-pink { color: var(--casino-pink); text-shadow: 0 0 6px var(--casino-pink), 0 0 16px var(--casino-pink); }
-.casino-neon-cyan { color: var(--casino-cyan); text-shadow: 0 0 6px var(--casino-cyan), 0 0 16px var(--casino-cyan); }
-.casino-neon-green { color: var(--casino-green); text-shadow: 0 0 6px var(--casino-green), 0 0 16px var(--casino-green); }
-.casino-neon-red { color: var(--casino-red); text-shadow: 0 0 6px var(--casino-red), 0 0 14px var(--casino-red); }
-.casino-neon-gold { color: var(--casino-gold); text-shadow: 0 0 6px var(--casino-gold), 0 0 16px var(--casino-gold-deep); }
+.casino-neon-pink { color: var(--casino-pink); text-shadow: 0 0 5px color-mix(in srgb, var(--casino-pink) 40%, transparent); }
+.casino-neon-cyan { color: var(--casino-cyan); text-shadow: 0 0 5px color-mix(in srgb, var(--casino-cyan) 40%, transparent); }
+.casino-neon-green { color: var(--casino-green); text-shadow: 0 0 5px color-mix(in srgb, var(--casino-green) 40%, transparent); }
+.casino-neon-red { color: var(--casino-red); text-shadow: 0 0 5px color-mix(in srgb, var(--casino-red) 40%, transparent); }
+.casino-neon-gold { color: var(--casino-gold); text-shadow: 0 0 5px color-mix(in srgb, var(--casino-gold) 40%, transparent); }
 
 /* The big gold button */
 .casino-btn {
@@ -274,13 +273,13 @@ body {
 	color: var(--casino-ink);
 	background: linear-gradient(180deg, var(--casino-gold-light), var(--casino-gold) 50%, var(--casino-gold-deep));
 	border: 2px solid var(--casino-gold-light);
-	box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 22px color-mix(in srgb, var(--casino-gold) 70%, transparent);
+	box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 10px color-mix(in srgb, var(--casino-gold) 35%, transparent);
 	transition: transform 0.1s, box-shadow 0.1s, filter 0.2s;
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
 .casino-btn:hover:not(:disabled) { filter: brightness(1.12); }
-.casino-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--casino-gold-deep), 0 0 12px var(--casino-gold); }
+.casino-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--casino-gold-deep), 0 0 8px color-mix(in srgb, var(--casino-gold) 40%, transparent); }
 .casino-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .casino-btn.casino-btn-pulse:not(:disabled) { animation: casino-pulse 1.4s ease-in-out infinite; }
 
@@ -294,7 +293,7 @@ body {
 	color: var(--casino-cyan);
 	border: 2px solid var(--casino-cyan);
 	background: color-mix(in srgb, var(--casino-cyan) 10%, transparent);
-	box-shadow: 0 0 12px color-mix(in srgb, var(--casino-cyan) 50%, transparent), inset 0 0 10px color-mix(in srgb, var(--casino-cyan) 30%, transparent);
+	box-shadow: 0 0 6px color-mix(in srgb, var(--casino-cyan) 30%, transparent), inset 0 0 8px color-mix(in srgb, var(--casino-cyan) 20%, transparent);
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
@@ -302,8 +301,8 @@ body {
 .casino-btn-alt:disabled { opacity: 0.45; cursor: not-allowed; }
 
 @keyframes casino-pulse {
-	0%, 100% { box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 16px color-mix(in srgb, var(--casino-gold) 50%, transparent); }
-	50% { box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 34px var(--casino-gold), 0 0 60px color-mix(in srgb, var(--casino-pink) 50%, transparent); }
+	0%, 100% { box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 8px color-mix(in srgb, var(--casino-gold) 30%, transparent); }
+	50% { box-shadow: 0 4px 0 var(--casino-gold-deep), 0 0 16px color-mix(in srgb, var(--casino-gold) 55%, transparent); }
 }
 
 /* A poker chip; its colour comes in as --chip */
@@ -326,7 +325,7 @@ body {
 .casino-chip:hover:not(:disabled) { transform: translateY(-3px) rotate(-8deg); }
 .casino-chip[aria-pressed='true'] {
 	transform: translateY(-4px) scale(1.08);
-	box-shadow: 0 0 0 2px var(--chip), 0 0 0 4px var(--casino-gold), 0 0 18px var(--casino-gold);
+	box-shadow: 0 0 0 2px var(--chip), 0 0 0 4px var(--casino-gold), 0 0 8px color-mix(in srgb, var(--casino-gold) 50%, transparent);
 }
 .casino-chip:disabled { opacity: 0.5; }
 
@@ -336,7 +335,7 @@ body {
 		radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--casino-felt) 100%, white 8%), var(--casino-felt) 45%, var(--casino-felt-deep));
 	border: 3px solid var(--casino-gold);
 	border-radius: 1.25rem;
-	box-shadow: 0 0 0 4px var(--casino-red-deep), 0 0 0 6px var(--casino-gold-deep), 0 0 24px color-mix(in srgb, var(--casino-gold) 30%, transparent),
+	box-shadow: 0 0 0 4px var(--casino-red-deep), 0 0 0 6px var(--casino-gold-deep), 0 0 12px color-mix(in srgb, var(--casino-gold) 18%, transparent),
 		inset 0 0 40px rgba(0, 0, 0, 0.55);
 }
 
@@ -345,7 +344,7 @@ body {
 	background: linear-gradient(180deg, var(--casino-red), var(--casino-red-deep));
 	border: 4px solid var(--casino-gold);
 	border-radius: 1.5rem;
-	box-shadow: 0 0 0 3px var(--casino-gold-deep), 0 0 30px color-mix(in srgb, var(--casino-red) 60%, transparent),
+	box-shadow: 0 0 0 3px var(--casino-gold-deep), 0 0 14px color-mix(in srgb, var(--casino-red) 35%, transparent),
 		inset 0 2px 0 color-mix(in srgb, white 30%, transparent);
 }
 .casino-reel {
@@ -363,7 +362,7 @@ body {
 		radial-gradient(circle, var(--casino-gold-deep) 0 22%, var(--casino-gold) 23% 25%, transparent 26%),
 		repeating-conic-gradient(var(--casino-red) 0deg 9.73deg, var(--casino-pocket-black) 9.73deg 19.46deg);
 	border: 6px solid var(--casino-gold);
-	box-shadow: 0 0 0 4px var(--casino-gold-deep), 0 0 28px color-mix(in srgb, var(--casino-gold) 50%, transparent), inset 0 0 18px rgba(0, 0, 0, 0.6);
+	box-shadow: 0 0 0 4px var(--casino-gold-deep), 0 0 12px color-mix(in srgb, var(--casino-gold) 25%, transparent), inset 0 0 18px rgba(0, 0, 0, 0.6);
 }
 .casino-wheel-spin { animation: casino-spin 0.6s linear infinite; }
 @keyframes casino-spin { to { transform: rotate(360deg); } }
@@ -381,8 +380,8 @@ body {
 }
 @keyframes casino-win-in { from { transform: scale(0.2) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 @keyframes casino-win-flash {
-	0% { color: var(--casino-gold); text-shadow: 0 0 10px var(--casino-gold), 0 0 24px var(--casino-pink); }
-	50% { color: var(--casino-pink); text-shadow: 0 0 10px var(--casino-pink), 0 0 24px var(--casino-gold); }
+	0% { color: var(--casino-gold); text-shadow: 0 0 6px color-mix(in srgb, var(--casino-gold) 50%, transparent); }
+	50% { color: var(--casino-pink); text-shadow: 0 0 6px color-mix(in srgb, var(--casino-pink) 50%, transparent); }
 }
 
 /* Coins raining down after a win (CoinShower.svelte) */
@@ -394,7 +393,7 @@ body {
 	border-radius: 999px;
 	background: radial-gradient(circle at 35% 35%, var(--casino-gold-light), var(--casino-gold) 45%, var(--casino-gold-deep));
 	border: 2px solid var(--casino-gold-deep);
-	box-shadow: 0 0 8px var(--casino-gold);
+	box-shadow: 0 0 4px color-mix(in srgb, var(--casino-gold) 50%, transparent);
 	animation: casino-coin-fall 1.6s ease-in forwards;
 }
 @keyframes casino-coin-fall {
