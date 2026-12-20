@@ -26,7 +26,7 @@ import {
 	firstPayment,
 	getPack,
 	isPlanWeeks,
-	minutesUntilLikesReset,
+	minutesUntilSwipesReset,
 	planPrice,
 	sparkMatchChance,
 	sparkTier,
@@ -66,10 +66,10 @@ export interface SparkStatus {
 	renewDay: number | null;
 	autoRenew: boolean;
 	introUsed: boolean;
-	/** Likes left today (null = unlimited). */
-	likesLeft: number | null;
-	/** Minutes until the daily likes come back. */
-	likesResetIn: number;
+	/** Swipes left today (null = unlimited). */
+	swipesLeft: number | null;
+	/** Minutes until the daily swipes come back. */
+	swipesResetIn: number;
 	/** Super Likes you can use now: the week's left plus bought ones. */
 	superLikesLeft: number;
 	boosts: number;
@@ -203,12 +203,12 @@ class DatingService {
 		};
 	}
 
-	/** Likes used today (Super Likes aren't counted) and Super Likes used this week. */
+	/** Swipes made today, likes and passes (Super Likes aren't counted), and Super Likes used this week. */
 	private async usage(game: Game) {
 		const [likes] = await db
 			.select({ n: count() })
 			.from(datingSwipes)
-			.where(and(eq(datingSwipes.gameId, game.id), eq(datingSwipes.liked, true), eq(datingSwipes.superLike, false), eq(datingSwipes.day, game.day)));
+			.where(and(eq(datingSwipes.gameId, game.id), eq(datingSwipes.superLike, false), eq(datingSwipes.day, game.day)));
 		const week = sparkWeek(game.day);
 		const [supers] = await db
 			.select({ n: count() })
@@ -223,7 +223,7 @@ class DatingService {
 			);
 		const tier = sparkTier(game.sparkTier);
 		return {
-			likesToday: likes.n,
+			swipesToday: likes.n,
 			/** The plan's Super Likes left this week (bought ones are on the game). */
 			weeklySuperLeft: Math.max(0, tier.superLikesPerWeek - supers.n)
 		};
@@ -232,7 +232,7 @@ class DatingService {
 	/** Where your account stands, for the app. */
 	async status(game: Game, likesYouCount: number): Promise<SparkStatus> {
 		const tier = sparkTier(game.sparkTier);
-		const { likesToday, weeklySuperLeft } = await this.usage(game);
+		const { swipesToday, weeklySuperLeft } = await this.usage(game);
 		const [last] = await db
 			.select({ liked: datingSwipes.liked })
 			.from(datingSwipes)
@@ -246,8 +246,8 @@ class DatingService {
 			renewDay: tier.id === 'free' ? null : game.sparkRenewDay,
 			autoRenew: game.sparkAutoRenew,
 			introUsed: game.sparkIntroUsed,
-			likesLeft: tier.dailyLikes === null ? null : Math.max(0, tier.dailyLikes - likesToday),
-			likesResetIn: minutesUntilLikesReset(game.hour, game.minute),
+			swipesLeft: tier.dailySwipes === null ? null : Math.max(0, tier.dailySwipes - swipesToday),
+			swipesResetIn: minutesUntilSwipesReset(game.hour, game.minute),
 			superLikesLeft: weeklySuperLeft + game.sparkSuperLikes,
 			boosts: game.sparkBoosts,
 			boostMinutesLeft: boostMinutesLeft(game),
@@ -308,7 +308,7 @@ class DatingService {
 
 	/**
 	 * Like, Super Like or pass on a profile. Takes no time. A free account's
-	 * likes run out for the day; a Super Like uses the week's or a bought
+	 * swipes run out for the day; a Super Like uses the week's or a bought
 	 * one. Someone who already liked you always matches; otherwise a like
 	 * matches at `sparkMatchChance`. A match goes into your phone, with a
 	 * notice in the thread and a Lately line.
@@ -323,9 +323,9 @@ class DatingService {
 		if (!profile) throw new GameActionError("That profile isn't in your deck", 409);
 
 		const tier = sparkTier(game.sparkTier);
-		const { likesToday, weeklySuperLeft } = await this.usage(game);
-		if (like && !superLike && tier.dailyLikes !== null && likesToday >= tier.dailyLikes) {
-			throw new GameActionError("You're out of likes for today. Get unlimited likes with Spark Plus.", 409);
+		const { swipesToday, weeklySuperLeft } = await this.usage(game);
+		if (!superLike && tier.dailySwipes !== null && swipesToday >= tier.dailySwipes) {
+			throw new GameActionError("You're out of swipes for today. Get unlimited swipes with Spark Plus.", 409);
 		}
 		if (superLike && weeklySuperLeft === 0 && game.sparkSuperLikes <= 0) {
 			throw new GameActionError('No Super Likes left. Buy more, or wait for next week.', 409);

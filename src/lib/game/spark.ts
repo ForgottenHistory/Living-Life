@@ -1,6 +1,6 @@
 /**
  * Spark's business model: everything a real dating app does to get your
- * money. A free tier with a daily like limit and ads, three paid tiers that
+ * money. A free tier with a daily swipe limit and ads, three paid tiers that
  * renew by themselves every week (or every four), Super Likes, Boosts,
  * Rewind, and a Likes You list you can only see if you pay. Tunables and pure
  * helpers, shared by client and server; the service is `datingService`.
@@ -19,8 +19,8 @@ export interface SparkTier {
 	name: string;
 	/** Price per week of the 1-week plan (0 = free). */
 	weekly: number;
-	/** Likes a day (null = unlimited). Super Likes don't count. */
-	dailyLikes: number | null;
+	/** Swipes a day, likes and passes alike (null = unlimited). Super Likes don't count. */
+	dailySwipes: number | null;
 	/** Super Likes that come with the plan each week. */
 	superLikesPerWeek: number;
 	/** Boosts added each week paid for. */
@@ -41,7 +41,7 @@ export const FREE_TIER: SparkTier = {
 	id: 'free',
 	name: 'Spark Free',
 	weekly: 0,
-	dailyLikes: 8,
+	dailySwipes: 20,
 	superLikesPerWeek: 1,
 	boostsPerWeek: 0,
 	rewind: false,
@@ -57,20 +57,20 @@ export const SPARK_TIERS: readonly SparkTier[] = [
 		id: 'plus',
 		name: 'Spark Plus',
 		weekly: 15,
-		dailyLikes: null,
+		dailySwipes: null,
 		superLikesPerWeek: 3,
 		boostsPerWeek: 0,
 		rewind: true,
 		likesYou: false,
 		priority: false,
 		ads: false,
-		perks: ['Unlimited likes', 'Rewind your last pass', '3 Super Likes a week', 'No ads']
+		perks: ['Unlimited swipes', 'Rewind your last pass', '3 Super Likes a week', 'No ads']
 	},
 	{
 		id: 'gold',
 		name: 'Spark Gold',
 		weekly: 30,
-		dailyLikes: null,
+		dailySwipes: null,
 		superLikesPerWeek: 5,
 		boostsPerWeek: 1,
 		rewind: true,
@@ -83,7 +83,7 @@ export const SPARK_TIERS: readonly SparkTier[] = [
 		id: 'platinum',
 		name: 'Spark Platinum',
 		weekly: 50,
-		dailyLikes: null,
+		dailySwipes: null,
 		superLikesPerWeek: 5,
 		boostsPerWeek: 1,
 		rewind: true,
@@ -175,8 +175,8 @@ export function sparkWeek(day: number): number {
 	return Math.floor((day - 1) / DAYS_PER_WEEK) + 1;
 }
 
-/** Minutes until the daily likes come back (midnight). */
-export function minutesUntilLikesReset(hour: number, minute: number): number {
+/** Minutes until the daily swipes come back (midnight). */
+export function minutesUntilSwipesReset(hour: number, minute: number): number {
 	return MINUTES_PER_DAY - (hour * MINUTES_PER_HOUR + minute);
 }
 
