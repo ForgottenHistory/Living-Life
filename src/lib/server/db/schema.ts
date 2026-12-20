@@ -793,6 +793,31 @@ export const marketOrders = sqliteTable('market_orders', {
 
 export type MarketOrder = typeof marketOrders.$inferSelect;
 
+// Hopium: your bag of each meme coin (`$lib/game/memecoins.ts`). The coins
+// themselves are computed from the life, never stored; only what you did is.
+// Kept after you sell out (tokens 0), so the app can show what each trade made.
+export const memecoinBags = sqliteTable(
+	'memecoin_bags',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		// The coin's launch slot (`coinAt`)
+		coinId: integer('coin_id').notNull(),
+		tokens: real('tokens').notNull().default(0),
+		// Dollars put in and taken out, fees included
+		invested: real('invested').notNull().default(0),
+		returned: real('returned').notNull().default(0),
+		// Hopium minute of the first buy, and how far its news has been checked
+		firstBought: integer('first_bought').notNull(),
+		checkedTo: integer('checked_to').notNull()
+	},
+	(table) => [uniqueIndex('memecoin_bags_game_coin').on(table.gameId, table.coinId)]
+);
+
+export type MemecoinBag = typeof memecoinBags.$inferSelect;
+
 /**
  * What you were worth, one row a day you were around for (the `finance`
  * catch-up, `games.netWorthDay`): the money app's net worth chart.

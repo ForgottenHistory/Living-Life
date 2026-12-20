@@ -32,7 +32,7 @@ your routine** (coworkers, regulars, relationship levels, favours), **city
 life** (weekly events, daily news, transport, wardrobe, weekly recap),
 **stocks, a casino and a lottery**, a **bank, credit score and trading orders** in the Markets app, **owning a business**, **the darker
 side** (the fixer, heat and arrests, a heist, reputation, a rival), the
-**Spark** dating app and **Lens** social feed, and **life goals**, seasons, a
+**Spark** dating app, **Lens** social feed and **Hopium** meme coins, and **life goals**, seasons, a
 roommate and house parties. Each has its section below. New places without
 art yet: `realty`, the four homes above the studio, `market`, `college`,
 `wheels`, `boutique`, `casino`, `station`. **Existing databases need
@@ -788,6 +788,57 @@ Markets grew into the whole money app: four tabs, all in
   which starts from the current week instead of paying back weeks. It's
   imported last in `catchUps.ts`, so Monday's income has arrived first.
 - The phone's Wallet shows savings and credit owed, linking to Markets.
+
+### Hopium: meme coins (`$lib/game/memecoins.ts`, `memecoinService.ts`, `HopiumApp.svelte`)
+
+A pump.fun-style launchpad as a phone app (grid, after Markets) and
+`/apps/hopium`. Coins launch every few minutes; most rug or fizzle, a few
+pump, some ascend off the bonding curve, and rare ones go 1000x+. **Nothing
+in it takes time**; prices move by the **game minute**, so the board shifts as
+the clock does (texts, chat, waiting).
+
+- **Coins are computed, never stored**, like stocks. Time is the Hopium minute
+  (`hopiumMinute`: minutes since `HOPIUM_HISTORY_DAYS` before day 1). Every
+  `LAUNCH_SLOT_MINUTES` slot launches a coin at `LAUNCH_CHANCE`; the slot index
+  is the coin id (`coinAt(gameId, id, cityName)`). Name, ticker, emoji, blurb,
+  dev handle and dev share come from seeds; so does its **fate**
+  (`FATE_WEIGHTS`: rug, fizzle, pump, ascend, legend), which sets keypoints
+  for its chart (`shapeFor`, log multiples of the launch cap). `mcapAt` = shape
+  + value noise (`OCTAVES`), so any minute is O(1), no walk. Rugs keep a big
+  dev share (a tell); `rugAge` is the one-minute dump. Ascension
+  (`ASCEND_MCAP`, $100K) is worked out from the shape.
+- **Trading** (`POST /api/games/[gameId]/hopium/buy` `{ coinId, amount }`
+  dollars, `/sell` `{ coinId, percent }`): any launched coin, any time,
+  `HOPIUM_FEE_RATE` each way, filled against a constant-product pool of
+  `LIQUIDITY_SHARE` × market cap (`buyQuote`/`sellQuote`), so a big order in a
+  tiny coin fills far worse: that's what caps the gains, not a limit. Your
+  trade doesn't move the chart. `memecoin_bags` (one row per coin, kept at 0
+  tokens after selling out: `invested`/`returned` give each bag's P/L).
+  Selling out with `HOPIUM_FEED_THRESHOLD`+ either way logs a `hopium` line
+  (a `MONEY_KINDS` kind, so it's on the statement).
+- **Catch-up `hopium`**: a held coin rugging or ascending since the bag's
+  `checkedTo` gets a feed line stamped when it happened.
+- Bags count in net worth's investments at their sell-now value.
+- **The app** works the board out on the client (`boardCoins`); `hopiumData`
+  only sends your bags. Tabs New / Hot (last hour, not rugged) / Ascended /
+  Bags; a coin's page (`hopium/CoinDetail.svelte`): chart by market cap
+  (30m/2h/12h/All), curve progress, the ticket with price impact shown first,
+  your bag, stats (ATH, liquidity, made-up holders, dev share), and the
+  trades and replies under it (`recentTrades`/`recentReplies`, seeded
+  chatter by the coin's mood; the dev's dump shows as a trade).
+- Returns sim: `npx esbuild` a script importing `memecoins.ts` (perfect-timing
+  best exits on $100 in: fizzle ~1.3x, rug ~3x, pump ~8x, ascend ~80x,
+  legend ~8,700x).
+
+### Candlestick charts (`CandleChart.svelte`, `$lib/game/candles.ts`)
+
+Markets' stock pages and Hopium's coin pages have a **Candles** chip beside
+the ranges: one choice for both apps, kept in `localStorage chartStyle`
+(`chartStyle.svelte.ts`). `toCandles(points, size)` cuts the same points the
+line chart uses into buckets (each opening at the last close), `bucketFor`
+aims at ~40 candles. Hourly stock prices only get wicks once a bucket holds
+several hours (1M, All); Hopium samples by the minute, so its candles have
+them at every range. Green/red are the status colours, as in `PriceChart`.
 
 ### Owning a business (`business.ts`, `businessService.ts`, `businessStaff.ts`, `BusinessPanel.svelte`)
 

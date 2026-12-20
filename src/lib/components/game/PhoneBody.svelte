@@ -5,6 +5,7 @@
 	import { durationLabel } from '$lib/game/clock';
 	import { getCityActions, setCityActions } from './cityContext';
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
+	import HopiumApp from '$lib/components/apps/HopiumApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import TextThread from '$lib/components/apps/TextThread.svelte';
@@ -63,7 +64,7 @@
 	let wallpaper = $derived(sceneImage(getLocation(game.locationId), game.hour));
 
 	// The bigger apps fetch their own data when opened (what their pages load)
-	const BIG_APPS = ['markets', 'spark', 'lens'] as const;
+	const BIG_APPS = ['markets', 'hopium', 'spark', 'lens'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let appData = $state<Partial<Record<BigApp, any>>>({});
@@ -190,6 +191,8 @@
 		skills: ['M13 10V3L4 14h7v7l9-11h-7z'],
 		people: ['M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
 		markets: ['M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'],
+		// A pill: Hopium
+		hopium: ['M10.5 20.5l10-10a4.95 4.95 0 10-7-7l-10 10a4.95 4.95 0 107 7z', 'M8.5 8.5l7 7'],
 		business: ['M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
 		reputation: ['M15 12a3 3 0 11-6 0 3 3 0 016 0z', 'M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'],
 		goals: ['M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9'],
@@ -209,6 +212,7 @@
 		{ id: 'skills', label: 'Skills', icon: [...ICONS.skills] },
 		{ id: 'people', label: 'People', icon: [...ICONS.people], badge: data.favours.length },
 		{ id: 'markets', label: 'Markets', icon: [...ICONS.markets] },
+		{ id: 'hopium', label: 'Hopium', icon: [...ICONS.hopium] },
 		{ id: 'business', label: 'Business', icon: [...ICONS.business], badge: raisesAsked },
 		{ id: 'reputation', label: 'Reputation', icon: [...ICONS.reputation] },
 		{ id: 'goals', label: 'Goals', icon: [...ICONS.goals] },
@@ -585,6 +589,8 @@
 									</div>
 								{:else if app === 'markets'}
 									<MarketsApp data={appData.markets} embedded />
+								{:else if app === 'hopium'}
+									<HopiumApp data={appData.hopium} embedded />
 								{:else if app === 'spark'}
 									<SparkApp data={appData.spark} embedded />
 								{:else}

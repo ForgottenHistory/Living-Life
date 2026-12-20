@@ -15,6 +15,7 @@ import { trainingService } from './services/trainingService';
 import { cityLifeService } from './services/cityLifeService';
 import { marketService } from './services/marketService';
 import { financeService } from './services/financeService';
+import { memecoinService } from './services/memecoinService';
 import { personaService } from './services/personaService';
 import { textService } from './services/textService';
 import { peopleService } from './services/peopleService';
@@ -101,6 +102,14 @@ export async function marketsData(game: Game) {
 		})),
 		statement: await financeService.statement(game.id)
 	};
+}
+
+/**
+ * Hopium, the meme coin launchpad: the coins themselves are worked out on the
+ * client from the life (`$lib/game/memecoins.ts`); this is your bags.
+ */
+export async function hopiumData(game: Game) {
+	return { game, ...(await memecoinService.view(game)) };
 }
 
 /** Spark, the dating app: the deck of people you haven't met, and your matches. */
