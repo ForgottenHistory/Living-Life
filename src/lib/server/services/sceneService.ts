@@ -30,6 +30,7 @@ import { profileBlock } from '$lib/game/profile';
 import { lifeService } from './lifeService';
 import { CHAT_CHARISMA_XP } from '$lib/game/training';
 import { firstDateLine } from './matchScenario';
+import { fillSituation, getSituation, situationIdOf } from '$lib/game/situations';
 
 // You spot them / they come over to you
 const INTRO_PROMPT_KEY = 'encounter_intro';
@@ -39,6 +40,9 @@ const PLANNED_INTRO_PROMPT_KEY = 'encounter_planned_intro';
 /** A meetup at their own place: you arriving at their door */
 const VISIT_INTRO_PROMPT_KEY = 'encounter_visit_intro';
 const STAYED_INTRO_PROMPT_KEY = 'encounter_stayed_intro';
+const SITUATION_INTRO_PROMPT_KEY = 'encounter_situation_intro';
+/** In a situation nobody made a move, so either may speak first: the share where they do. */
+const SITUATION_THEY_OPEN_CHANCE = 0.5;
 
 export interface Scene {
 	conversation: Conversation;
@@ -109,6 +113,9 @@ class SceneService {
 					.limit(1)
 			: [];
 		const moved = !!began?.locationId && began.locationId !== game.locationId;
+		// Nobody made a move: the place put them side by side (situations.ts)
+		const situationId = situationIdOf(game.encounterApproach);
+		const situation = situationId ? getSituation(situationId) : null;
 		// Who made the move, and what you were doing when it happened (ate, arrived,
 		// finished a shift…): the narrator, the character and the World panel use it.
 		const meeting = moved
@@ -124,6 +131,10 @@ class SceneService {
 					(game.encounterActivity === 'arrived'
 						? `${character.name} got there first and has been waiting; ${userName} has just arrived.`
 						: `${userName} got there first; ${character.name} has just arrived.`)
+				: situation
+				? `${userName} and ${character.name} are both at ${place.name}, in the city of ${game.cityName}, and neither came looking for the other. ` +
+					fillSituation(situation.line, { user: userName, char: character.name }) +
+					` Whatever gets said comes out of that moment, not because either of them set out to talk to the other.`
 				: game.encounterApproach === 'character'
 				? `${character.name} came over to ${userName} at ${place.name}, in the city of ${game.cityName}.`
 				: `${userName} has run into ${character.name} at ${place.name}, in the city of ${game.cityName}.`;
@@ -134,8 +145,9 @@ class SceneService {
 				place.description,
 				placeAt(place, game.hour),
 				cityLifeLine(game.id, game.locationId, game.day, game.hour),
-				// What you were doing when you met belongs to the first place
-				moved ? '' : activityLine(game.encounterActivity, userName)
+				// What you were doing when you met belongs to the first place; a
+				// situation already says what you're both doing
+				moved || situation ? '' : activityLine(game.encounterActivity, userName)
 			]
 				.filter(Boolean)
 				.join(' ')
@@ -150,7 +162,12 @@ class SceneService {
 				`This is the first time ${character.name} and ${userName} have met: they are strangers. ` +
 					`${character.name} doesn't know ${userName}, and doesn't know their name unless ${userName} says it. ` +
 					`Anything in ${character.name}'s own background that describes a history or relationship with ` +
-					`${userName} does not apply here.`
+					`${userName} does not apply here. ` +
+					`${character.name} has no feelings about ${userName} yet: no crush, no attraction, no special interest. ` +
+					`Like most people with a stranger, they start out neutral, polite at best and indifferent or busy just as often, ` +
+					`and they don't comment on ${userName}'s looks or use pet names like "handsome" or "gorgeous". ` +
+					`Any interest has to come from how this conversation actually goes. A flirty or forward ${character.name} ` +
+					`can still be that way, as their manner with everyone, not as a sign they're already into ${userName}.`
 			);
 		}
 
@@ -319,9 +336,12 @@ class SceneService {
 			.set({ encounterConversationId: conversation.id, updatedAt: new Date() })
 			.where(eq(games.id, game.id));
 
-		// They came over, or came to meet you: either way they open
+		// They came over, or came to meet you: either way they open. In a situation
+		// nobody made a move, so it's either of you.
 		const approach = game.encounterApproach ?? 'player';
-		const theyApproach = approach !== 'player';
+		const theyApproach = situationIdOf(approach)
+			? Math.random() < SITUATION_THEY_OPEN_CHANCE
+			: approach !== 'player';
 		// What failed on the way in (intro, opener), for the scene page to say once:
 		// a missing opener otherwise just looks like they're taking their time.
 		const problems: string[] = [];
@@ -385,6 +405,8 @@ class SceneService {
 				? VISIT_INTRO_PROMPT_KEY
 				: approach === 'stayed'
 				? STAYED_INTRO_PROMPT_KEY
+				: situationIdOf(approach)
+				? SITUATION_INTRO_PROMPT_KEY
 				: approach === 'called'
 					? CALLED_INTRO_PROMPT_KEY
 					: approach === 'planned'

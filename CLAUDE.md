@@ -1319,8 +1319,20 @@ player choosing it, except the setting below.
 - **An encounter belongs to a moment.** Every action that moves the clock
   clears it (they've moved on) — travel/wait/work then roll a fresh one; sleep
   and job applications just clear. Quit (no time) leaves it.
-- **Two kinds, 50/50** (`CHARACTER_APPROACH_CHANCE`), rolled with who it is
-  and stored in `games.encounterApproach`:
+- **Three kinds**, rolled with who it is (`rollApproach`) and stored in
+  `games.encounterApproach`. Where the place has situations, `SITUATION_CHANCE`
+  (0.4) of them are a situation; the rest split 50/50
+  (`CHARACTER_APPROACH_CHANCE`):
+  - **Thrown together** (`'situation:<id>'`, `$lib/game/situations.ts`):
+    nobody walks up; the place puts you side by side (stuck in the café queue,
+    one machine left at the gym, the lift stopping, the wrong ramen bowl).
+    Authored per location (`SITUATIONS`, optional `phases`), a few each. Card
+    is the situation's `label` / `title`; the scenario says neither came looking
+    for the other and gives the situation's `line` (it replaces the activity
+    line); the narrator uses `encounter_situation_intro.txt` (attention on the
+    situation, nothing that reads as interest). Either of you speaks first,
+    50/50 (`SITUATION_THEY_OPEN_CHANCE`). **A new public location gets a few
+    situations.**
   - **You spot them** (`'player'`): card "Mara is here."; the narrator
     (`encounter_intro.txt`) sets the scene and you speak first.
   - **They come over** (`'character'`): card "Mara comes over to you."; the
@@ -1384,7 +1396,14 @@ Ported from Tenants' scene flow, on the template's chat engine.
   player. So when `encounterService.hasMet()` finds no earlier encounter with
   them in this life, `buildScenario` adds a line: first meeting, strangers,
   they don't know your name unless you say it, and their background's history
-  with you doesn't apply. Both intro prompts have a matching rule (no
+  with you doesn't apply. It also says they **start neutral**: no crush, no
+  comments on your looks or pet names ("handsome"), interest has to come from
+  the conversation; a flirty character is that way with everyone, not into
+  you. (Models, Kimi especially, had every stranger open with "hey
+  handsome".) `chat_system.txt` has the same "Strangers are strangers"
+  paragraph, `writing_style.txt`'s "Going for it" is with someone they've come
+  to want, and `encounter_approach_intro.txt` gives strangers ordinary reasons
+  to come over (directions, a lighter, a free seat), attraction only rarely. Both intro prompts have a matching rule (no
   recognition; a stranger comes over for an ordinary reason). Later
   encounters drop the line and rely on memory.
 - **Narration in the history** appears in the transcript as `Narrator: …`

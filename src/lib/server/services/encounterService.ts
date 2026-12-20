@@ -12,6 +12,7 @@ import { getHustle } from '$lib/game/hustles';
 import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
 import { peopleService } from './peopleService';
 import { roommateService } from './roommateService';
+import { situationsAt } from '$lib/game/situations';
 
 /**
  * Chance that arriving somewhere public, waiting there, or finishing a shift
@@ -23,12 +24,29 @@ export const ENCOUNTER_CHANCE = 0.33;
 export const CHARACTER_APPROACH_CHANCE = 0.5;
 
 /**
- * Who made the move: you spotted them ('player'), they came over ('character'),
- * you called them over and they came to meet you ('called'), they stayed the
- * night at your place ('stayed'), or you'd planned to meet here by text
- * ('planned').
+ * Of chance encounters at a place with situations (situations.ts), the share
+ * where nobody makes a move: the place throws you together (a queue, the last
+ * gym machine). The rest split by CHARACTER_APPROACH_CHANCE as before.
  */
-export type EncounterApproach = 'player' | 'character' | 'called' | 'stayed' | 'planned';
+export const SITUATION_CHANCE = 0.4;
+
+/**
+ * Who made the move: you spotted them ('player'), they came over ('character'),
+ * nobody did and the place put you side by side ('situation:<id>', see
+ * situations.ts), you called them over and they came to meet you ('called'),
+ * they stayed the night at your place ('stayed'), or you'd planned to meet here
+ * by text ('planned').
+ */
+export type EncounterApproach = 'player' | 'character' | `situation:${string}` | 'called' | 'stayed' | 'planned';
+
+/** How a chance encounter (a coworker, a regular, anyone) happens at a place and hour. */
+export function rollApproach(locationId: string, hour: number): EncounterApproach {
+	const situations = situationsAt(locationId, hour);
+	if (situations.length > 0 && Math.random() < SITUATION_CHANCE) {
+		return `situation:${situations[Math.floor(Math.random() * situations.length)].id}`;
+	}
+	return Math.random() < CHARACTER_APPROACH_CHANCE ? 'character' : 'player';
+}
 
 /**
  * What you were doing when the encounter rolled, stored with it
@@ -93,7 +111,7 @@ export interface Encounter {
 	name: string | null;
 	/** Null with no portrait, and while they're a stranger. */
 	image: string | null;
-	/** 'player': you spot them. 'character': they come over to you. 'called': you asked them over. 'stayed': they spent the night. 'planned': a meetup you planned by text. */
+	/** 'player': you spot them. 'character': they come over to you. 'situation:<id>': the place puts you side by side. 'called': you asked them over. 'stayed': they spent the night. 'planned': a meetup you planned by text. */
 	approach: EncounterApproach;
 }
 
@@ -136,7 +154,7 @@ class EncounterService {
 		if (tied !== null) {
 			return {
 				encounterCharacterId: tied,
-				encounterApproach: (Math.random() < CHARACTER_APPROACH_CHANCE ? 'character' : 'player') as EncounterApproach,
+				encounterApproach: rollApproach(locationId, at.hour),
 				encounterActivity: activity,
 				encounterConversationId: null
 			};
@@ -150,7 +168,7 @@ class EncounterService {
 			.where(eq(characters.userId, userId));
 		if (pool.length === 0) return NO_ENCOUNTER;
 
-		const approach: EncounterApproach = Math.random() < CHARACTER_APPROACH_CHANCE ? 'character' : 'player';
+		const approach = rollApproach(locationId, at.hour);
 		return {
 			encounterCharacterId: pool[Math.floor(Math.random() * pool.length)].id,
 			encounterApproach: approach,

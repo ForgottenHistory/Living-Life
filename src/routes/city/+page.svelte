@@ -67,6 +67,7 @@
 		workdaysLabel
 	} from '$lib/game/jobs';
 	import { formatMoney } from '$lib/game/money';
+	import { fillSituation, getSituation, situationIdOf } from '$lib/game/situations';
 	import { MEAL_MINUTES, mealsAt } from '$lib/game/meals';
 	import { STARVING_AT, fatigueLevel, hungerLevel } from '$lib/game/needs';
 
@@ -87,9 +88,19 @@
 	// What the card says: once you're talking it's simply who's with you (after
 	// going somewhere together, "here to meet you" no longer fits); before that,
 	// how they came to be here.
+	// Nobody made a move: the place put you side by side (situations.ts)
+	let encounterSituation = $derived.by(() => {
+		const id = situationIdOf(encounter?.approach);
+		return id ? getSituation(id) : null;
+	});
 	let encounterCard = $derived.by(() => {
 		if (game.encounterConversationId !== null) {
 			return { label: 'With you', title: `${encounterName} is with you.` };
+		}
+		if (encounterSituation) {
+			// "someone" mid-sentence while they're a stranger, capitalised if it opens the line
+			const title = fillSituation(encounterSituation.title, { name: encounter?.name ?? 'someone' });
+			return { label: encounterSituation.label, title: title.charAt(0).toUpperCase() + title.slice(1) };
 		}
 		switch (encounter?.approach) {
 			case 'stayed':
@@ -387,6 +398,8 @@
 					: `Meeting ${encounterName}…`
 				: encounter?.approach === 'character'
 				? `${encounterName} comes over to you…`
+				: encounterSituation
+				? `${encounterSituation.label}…`
 				: `You go over to ${encounterName}…`;
 		entering = true;
 		const result = await act('engage', `/api/games/${game.id}/encounter/engage`);
