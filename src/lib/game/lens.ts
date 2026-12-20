@@ -197,6 +197,26 @@ export const STORY_HOURS = 24;
 /** Seconds a story stays up before the next one. */
 export const STORY_SECONDS = 5;
 
+// ── Growth over time ──
+
+/**
+ * A post of yours doesn't land all at once: its likes and new followers come
+ * in over the hours after it, fast at first and tailing off, half of them in
+ * this many game minutes. Likes and comments from people you know, and
+ * follow-backs, arrive on the same curve.
+ */
+export const POST_GROWTH_HALF_LIFE = 180;
+
+/** Share of a post's eventual likes and followers that has come in `minutes` after posting. */
+export function growthShare(minutes: number): number {
+	return minutes <= 0 ? 0 : 1 - Math.pow(0.5, minutes / POST_GROWTH_HALF_LIFE);
+}
+
+/** How many minutes after a post (or a follow) one person gets round to it, on the same curve; `random` in [0, 1). */
+export function reactionDelay(random: number): number {
+	return Math.max(1, Math.round(-POST_GROWTH_HALF_LIFE * Math.log2(1 - random)));
+}
+
 // ── Notifications ──
 
 export type LensNoticeKind = 'like' | 'comment' | 'reply' | 'follow';

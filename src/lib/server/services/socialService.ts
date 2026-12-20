@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
-import type { Character, Game, SocialPost } from '../db/schema';
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { gameService } from './gameService';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
@@ -14,7 +14,7 @@ import { callLlm } from './llmCallService';
 import { processConditionals } from '../llm';
 import { readPrompt } from '../prompts';
 import { absMinutes } from '$lib/game/jobs';
-import { DAYS_PER_WEEK, MINUTES_PER_DAY, MINUTES_PER_HOUR, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+import { DAYS_PER_WEEK, MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
 import { formatMoney } from '$lib/game/money';
 import { seeded } from '$lib/game/news';
@@ -49,8 +49,10 @@ import {
 	accountCounts,
 	followBackChance,
 	friendLikeChance,
+	growthShare,
 	handleFor,
 	postPhoto,
+	reactionDelay,
 	stamp,
 	trendIn,
 	trendingTags,
@@ -159,6 +161,12 @@ function fillPrompt(template: string, vars: Record<string, string>): string {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const nowOf = (game: Pick<Game, 'day' | 'hour' | 'minute'>): At => ({ day: game.day, hour: game.hour, minute: game.minute });
+/** A moment some way after now, when someone gets round to reacting (`reactionDelay`). */
+const later = (game: Pick<Game, 'day' | 'hour' | 'minute'>): At => addMinutes(game.day, game.hour, game.minute, reactionDelay(Math.random()));
+const due = (at: At, now: number) => absMinutes(at.day, at.hour, at.minute) <= now;
+/** They follow you back as of `now` (a follow-back is stamped when it arrives, which can be later). */
+const followsYouBy = (f: Pick<SocialFollow, 'followsYou' | 'followedDay' | 'followedHour' | 'followedMinute'>, now: number) =>
+	f.followsYou && (f.followedDay === null || absMinutes(f.followedDay, f.followedHour ?? 0, f.followedMinute ?? 0) <= now);
 
 /**
  * Lens, the social app: a feed of photo and text posts, people to follow,
@@ -205,6 +213,7 @@ class SocialService {
 	/** Everything the app shows, in one go. */
 	async view(game: Game, userId: number): Promise<LensView> {
 		const user = await personaService.getActiveUserInfo(userId);
+		const now = absMinutes(game.day, game.hour, game.minute);
 		const contactList = await this.contactRows(game.id);
 		const follows = await this.followRows(game.id);
 		const contactIds = new Map(contactList.map((c) => [c.characterId, c.relationship]));
@@ -221,10 +230,11 @@ class SocialService {
 		const visible = postRows.filter((p) => p.characterId === null || inFeed.has(p.characterId));
 		const postIds = visible.map((p) => p.id);
 		const commentRows = postIds.length
-			? await db.select().from(socialComments).where(inArray(socialComments.postId, postIds)).orderBy(socialComments.id)
+			? (await db.select().from(socialComments).where(inArray(socialComments.postId, postIds)).orderBy(socialComments.id)).filter((c) => due(c, now))
 			: [];
+		// Likes and comments still on their way (stamped later than now) don't show yet
 		const likeRows = postIds.length
-			? await db.select().from(socialLikes).where(inArray(socialLikes.postId, postIds)).orderBy(desc(socialLikes.id))
+			? (await db.select().from(socialLikes).where(inArray(socialLikes.postId, postIds)).orderBy(desc(socialLikes.id))).filter((l) => due(l, now))
 			: [];
 
 		// Suggestions: library characters not in your phone and not followed, in a fresh order each day
@@ -272,11 +282,11 @@ class SocialService {
 				handle: handleFor(p.name, p.id),
 				bio: bios.get(p.id) ?? trimBio(descriptionOf(p), p.name),
 				followers: counts.followers + (youFollow ? 1 : 0),
-				following: counts.following + (isContact || follow?.followsYou ? 1 : 0),
+				following: counts.following + (isContact || (follow && followsYouBy(follow, now)) ? 1 : 0),
 				isContact,
 				closeness: isContact ? relationshipLevel(contactIds.get(p.id) ?? 0).label : null,
 				youFollow,
-				followsYou: isContact || !!follow?.followsYou
+				followsYou: isContact || (!!follow && followsYouBy(follow, now))
 			};
 		});
 
@@ -331,7 +341,7 @@ class SocialService {
 			notices.push({ kind, characterId: c.characterId, name: nameOf(c.characterId), image: imageOf(c.characterId), postId: c.postId, text: c.content, day: c.day, hour: c.hour, minute: c.minute });
 		}
 		for (const f of follows) {
-			if (!f.followsYou || f.followedDay === null) continue;
+			if (!followsYouBy(f, now) || f.followedDay === null) continue;
 			notices.push({ kind: 'follow', characterId: f.characterId, name: nameOf(f.characterId), image: imageOf(f.characterId), postId: null, text: null, day: f.followedDay, hour: f.followedHour ?? 0, minute: f.followedMinute ?? 0 });
 		}
 		notices.sort((a, b) => stamp(b.day, b.hour, b.minute) - stamp(a.day, a.hour, a.minute));
@@ -454,18 +464,22 @@ class SocialService {
 			set.feedCheckedTo = now;
 		}
 
+		// Your posts' likes and followers come in over the hours after them
+		const followers = await this.grow(game, now);
+		if (followers !== game.followers) set.followers = followers;
+
 		// Influencer income for each week finished (paid on the followers you have now)
 		const week = Math.floor((game.day - 1) / DAYS_PER_WEEK) + 1;
 		if (game.influencerPaidWeek < week - 1) {
 			let money = game.money;
 			for (let w = game.influencerPaidWeek + 1; w <= week - 1; w++) {
-				const tier = influencerTier(game.followers);
+				const tier = influencerTier(followers);
 				if (!tier) continue;
 				money = round2(money + tier.weekly);
 				await lifeService.log(
 					game,
 					'social',
-					`${SOCIAL_APP_NAME} paid you ${formatMoney(tier.weekly)} for week ${w}: sponsored posts as a ${tier.label.toLowerCase()} (${game.followers.toLocaleString()} followers).`,
+					`${SOCIAL_APP_NAME} paid you ${formatMoney(tier.weekly)} for week ${w}: sponsored posts as a ${tier.label.toLowerCase()} (${followers.toLocaleString()} followers).`,
 					'good',
 					{ day: w * DAYS_PER_WEEK + 1, hour: 0, minute: 0 }
 				);
@@ -476,6 +490,44 @@ class SocialService {
 		if (Object.keys(set).length > 0) return set;
 	}
 
+	/**
+	 * Bring each post of yours that's still growing up to where `growthShare`
+	 * says it should be by now. Returns your follower count after it, and logs
+	 * crossing into an influencer tier.
+	 */
+	private async grow(game: Game, now: number): Promise<number> {
+		const growing = await db
+			.select()
+			.from(socialPosts)
+			.where(
+				and(
+					eq(socialPosts.gameId, game.id),
+					isNull(socialPosts.characterId),
+					or(gt(socialPosts.likesTarget, socialPosts.likes), gt(socialPosts.followersTarget, socialPosts.followersGained))
+				)
+			);
+		let followers = game.followers;
+		for (const post of growing) {
+			const share = growthShare(now - absMinutes(post.day, post.hour, post.minute));
+			const likes = Math.max(post.likes, Math.round(post.likesTarget * share));
+			const gained = Math.max(post.followersGained, Math.round(post.followersTarget * share));
+			if (likes === post.likes && gained === post.followersGained) continue;
+			await db.update(socialPosts).set({ likes, followersGained: gained }).where(eq(socialPosts.id, post.id));
+			followers += gained - post.followersGained;
+		}
+		const before = influencerTier(game.followers);
+		const after = influencerTier(followers);
+		if (after && after !== before) {
+			await lifeService.log(
+				game,
+				'social',
+				`${followers.toLocaleString()} followers on ${SOCIAL_APP_NAME}: you're a ${after.label.toLowerCase()} now. Sponsors pay ${formatMoney(after.weekly)} a week.`,
+				'good'
+			);
+		}
+		return followers;
+	}
+
 	/** The chance a follow of yours is returned, from your tier and charisma. */
 	private followBack(game: Game): number {
 		const tierIndex = INFLUENCER_TIERS.findIndex((t) => t === influencerTier(game.followers)) + 1;
@@ -484,9 +536,10 @@ class SocialService {
 
 	/**
 	 * Post a caption of your own from where you are, with a photo of the place
-	 * if you like. Takes no time. A photo and a trending tag add reach; the
-	 * people who know you (contacts, and anyone following you back) may like
-	 * and comment.
+	 * if you like. Takes no time. A photo and a trending tag add reach. What it
+	 * will reach is decided now, but the likes and followers come in over the
+	 * hours after (`grow`, in the catch-up), and so do the people who know you
+	 * (contacts, and anyone following you back) liking and commenting.
 	 */
 	async post(gameId: number, userId: number, caption: unknown, withPhoto: unknown) {
 		const game = await gameService.getGameById(gameId, userId);
@@ -512,47 +565,34 @@ class SocialService {
 				locationId: game.locationId,
 				content,
 				...nowOf(game),
-				likes,
-				followersGained: gained,
+				likesTarget: likes,
+				followersTarget: gained,
 				photo
 			})
 			.returning();
-		const followers = game.followers + gained;
-		const [updated] = await db.update(games).set({ followers, updatedAt: new Date() }).where(eq(games.id, gameId)).returning();
-		const before = influencerTier(game.followers);
-		const after = influencerTier(followers);
-		if (after && after !== before) {
-			await lifeService.log(
-				game,
-				'social',
-				`${followers.toLocaleString()} followers on ${SOCIAL_APP_NAME}: you're a ${after.label.toLowerCase()} now. Sponsors pay ${formatMoney(after.weekly)} a week.`,
-				'good'
-			);
-		}
-		const reactions = await this.react(updated, userId, post);
-		return { game: updated, gained, likes: likes + reactions.likes, comments: reactions.comments, followBacks: reactions.followBacks, trend: trend?.tag ?? null };
+		await this.react(game, userId, post);
+		return { trend: trend?.tag ?? null };
 	}
 
 	/**
 	 * The people who know you see your post: each contact (more likely the
 	 * closer you are) and each account following you back may like it, a few
 	 * comment (a templated line now, the Content LLM's in the background), and
-	 * anyone you follow who doesn't follow you back gets another look.
+	 * anyone you follow who doesn't follow you back gets another look. Each is
+	 * stamped when they get round to it (`later`), so they turn up over time.
 	 */
-	private async react(game: Game, userId: number, post: SocialPost) {
-		const at = nowOf(game);
+	private async react(game: Game, userId: number, post: SocialPost): Promise<void> {
+		const now = absMinutes(game.day, game.hour, game.minute);
 		const audience = new Map((await this.contactRows(game.id)).map((c) => [c.characterId, c.relationship]));
 		const follows = await this.followRows(game.id);
-		for (const f of follows) if (f.followsYou && !audience.has(f.characterId)) audience.set(f.characterId, 0);
+		for (const f of follows) if (followsYouBy(f, now) && !audience.has(f.characterId)) audience.set(f.characterId, 0);
 		// Someone right here with you sees it in person, not on the app
 		if (game.encounterCharacterId !== null) audience.delete(game.encounterCharacterId);
 
-		let likes = 0;
 		const commenters: number[] = [];
 		for (const [characterId, relationship] of audience) {
 			if (Math.random() >= friendLikeChance(relationship)) continue;
-			await db.insert(socialLikes).values({ postId: post.id, characterId, ...at }).onConflictDoNothing();
-			likes++;
+			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(game) }).onConflictDoNothing();
 			if (Math.random() < FRIEND_COMMENT_CHANCE) commenters.push(characterId);
 		}
 		if (commenters.length > 0) {
@@ -561,23 +601,21 @@ class SocialService {
 			for (const person of people) {
 				const [comment] = await db
 					.insert(socialComments)
-					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...at })
+					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(game) })
 					.returning();
 				this.writeComment(userId, userName, person, post, comment.id).catch((error) => this.llmFailed('comment', error));
 			}
 		}
 
-		let followBacks = 0;
 		const chance = this.followBack(game) * FOLLOW_BACK_ON_POST;
 		for (const f of follows) {
 			if (!f.youFollow || f.followsYou || Math.random() >= chance) continue;
+			const at = later(game);
 			await db
 				.update(socialFollows)
 				.set({ followsYou: true, followedDay: at.day, followedHour: at.hour, followedMinute: at.minute })
 				.where(eq(socialFollows.id, f.id));
-			followBacks++;
 		}
-		return { likes, comments: commenters.length, followBacks };
 	}
 
 	/** Rewrite a templated comment on your post in the commenter's voice (`content_social_comment.txt`). */
@@ -685,8 +723,8 @@ class SocialService {
 
 	/**
 	 * Follow or unfollow someone who isn't in your phone. Takes no time. A new
-	 * follow may be returned straight away (`followBackChance`); unfollowing
-	 * doesn't make them unfollow you.
+	 * follow may be returned (`followBackChance`), some time later (`later`);
+	 * unfollowing doesn't make them unfollow you.
 	 */
 	async follow(gameId: number, userId: number, characterId: unknown) {
 		const game = await gameService.getGameById(gameId, userId);
@@ -699,16 +737,17 @@ class SocialService {
 			.limit(1);
 		if (row?.youFollow) {
 			await db.update(socialFollows).set({ youFollow: false }).where(eq(socialFollows.id, row.id));
-			return { following: false, followsYou: row.followsYou, followedBack: false, name: character.name };
+			return { following: false, name: character.name };
 		}
-		const followedBack = !row?.followsYou && Math.random() < this.followBack(game);
-		const back = followedBack ? { followsYou: true, followedDay: game.day, followedHour: game.hour, followedMinute: game.minute } : {};
+		const followsBack = !row?.followsYou && Math.random() < this.followBack(game);
+		const when = later(game);
+		const back = followsBack ? { followsYou: true, followedDay: when.day, followedHour: when.hour, followedMinute: when.minute } : {};
 		if (row) {
 			await db.update(socialFollows).set({ youFollow: true, ...back }).where(eq(socialFollows.id, row.id));
 		} else {
 			await db.insert(socialFollows).values({ gameId, characterId: character.id, youFollow: true, ...back });
 		}
-		return { following: true, followsYou: followedBack || !!row?.followsYou, followedBack, name: character.name };
+		return { following: true, name: character.name };
 	}
 
 	/**
@@ -723,9 +762,9 @@ class SocialService {
 		const [row] = await db
 			.select()
 			.from(socialFollows)
-			.where(and(eq(socialFollows.gameId, gameId), eq(socialFollows.characterId, character.id), eq(socialFollows.followsYou, true)))
+			.where(and(eq(socialFollows.gameId, gameId), eq(socialFollows.characterId, character.id)))
 			.limit(1);
-		if (!row) throw new GameActionError(`${character.name} doesn't follow you, so they won't see a message`, 409);
+		if (!row || !followsYouBy(row, absMinutes(game.day, game.hour, game.minute))) throw new GameActionError(`${character.name} doesn't follow you, so they won't see a message`, 409);
 		await contactService.addMatch(game, character.id, LENS_LOCATION_ID);
 		const userName = (await personaService.getActiveUserInfo(userId)).name;
 		await textService.notice(userId, character.id, `[${userName} and ${character.name} follow each other on ${SOCIAL_APP_NAME} and started talking there]`);

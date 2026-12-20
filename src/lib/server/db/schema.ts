@@ -1021,6 +1021,10 @@ export const socialPosts = sqliteTable('social_posts', {
 	liked: integer('liked', { mode: 'boolean' }).notNull().default(false),
 	// Your posts: followers it brought in
 	followersGained: integer('followers_gained').notNull().default(0),
+	// What your post will reach in the end: likes and followersGained grow
+	// toward these over the hours after it (growthShare in lens.ts)
+	likesTarget: integer('likes_target').notNull().default(0),
+	followersTarget: integer('followers_target').notNull().default(0),
 	// Comes with a photo: the place's art at that hour (postPhoto in lens.ts)
 	photo: integer('photo', { mode: 'boolean' }).notNull().default(false)
 });

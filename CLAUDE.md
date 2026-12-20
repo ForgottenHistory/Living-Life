@@ -1020,7 +1020,7 @@ pure helpers are in `apps.ts`.
 - **Following strangers** (`/social/follow` `{ characterId }`, a toggle; not
   for contacts): `social_follows` (`youFollow`, `followsYou` + when). A new
   follow is returned at `followBackChance` (base + influencer tier +
-  charisma); each post of yours gives the rest another roll at
+  charisma), stamped a while later (`reactionDelay`); each post of yours gives the rest another roll at
   `FOLLOW_BACK_ON_POST` of it. Explore suggests `SUGGESTED_ACCOUNTS`, a fresh
   seeded set each day. **Message** someone who follows you back
   (`/social/message`): they become a contact with `locationId`
@@ -1044,11 +1044,18 @@ pure helpers are in `apps.ts`.
   charisma + creativity, an event on here, a night out, **a photo**
   `PHOTO_REACH`, **a trending tag** `TREND_REACH`, `POST_NETWORK_SHARE` of your
   followers) × luck 0.5-1.5 × `SAME_DAY_FALLOFF` per earlier post today.
-  Then **the people who know you react**
+  **That's where it ends up, not what you get at once**: stored as
+  `likesTarget` / `followersTarget`, and the `social` catch-up (`grow`)
+  brings `likes`, `followersGained` and `games.followers` up to
+  `growthShare` of it (half in `POST_GROWTH_HALF_LIFE`, 3 game hours, then
+  tailing off; tier crossings are logged there). Then **the people who know you react**
   (`react`): each contact (`friendLikeChance`, up with relationship) and each
   account following you back may like it (`social_likes`, "Liked by Mara and
   23 others"), `FRIEND_COMMENT_CHANCE` of those comment (`TEMPLATE_COMMENTS`,
-  rewritten in the background with `content_social_comment.txt`). Not your
+  rewritten in the background with `content_social_comment.txt`). These
+  likes, comments and follow-backs are stamped `reactionDelay` minutes
+  ahead on the same curve, and nothing shows (or counts, e.g. for Message)
+  until the clock reaches its stamp (`due`, `followsYouBy`). Not your
   encounter: they're right there. `games.followers`; your bio is
   `games.lensBio` (`/social/bio`, `BIO_MAX`).
 - **Stories**: anyone's posts from the last `STORY_HOURS`, as rings at the top

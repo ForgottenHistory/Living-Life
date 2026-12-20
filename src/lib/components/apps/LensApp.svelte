@@ -153,15 +153,11 @@
 	/** What the server did, in words (likes and comments speak for themselves). */
 	function describe(path: string, result: Record<string, unknown>): typeof notice {
 		switch (path) {
-			case 'post': {
-				const bits = [`${countLabel(result.likes as number)} likes`, `${countLabel(result.gained as number)} new followers`];
-				if ((result.comments as number) > 0) bits.push(`${result.comments} ${result.comments === 1 ? 'comment' : 'comments'}`);
-				if ((result.followBacks as number) > 0) bits.push(`${result.followBacks} followed you back`);
-				return { text: `Posted${result.trend ? ` with ${result.trend} (trending)` : ''}. ${bits.join(', ')}.` };
-			}
+			case 'post':
+				return { text: `Posted${result.trend ? ` with ${result.trend} (trending)` : ''}. Likes and followers will come in over the next few hours.` };
 			case 'follow':
 				if (!result.following) return { text: `You unfollowed ${result.name}.` };
-				return { text: result.followedBack ? `You follow ${result.name}, and they followed you back. You can message them now.` : `You follow ${result.name}. Their posts will show in your feed.` };
+				return { text: `You follow ${result.name}. Their posts will show in your feed, and if they follow you back you'll see it in Activity.` };
 			case 'message':
 				return { text: `You and ${result.name} got talking. They're in your phone now.`, href: `/phone/${result.characterId}`, link: 'Open the chat' };
 			case 'bio':
