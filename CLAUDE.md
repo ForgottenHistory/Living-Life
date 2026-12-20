@@ -2116,6 +2116,9 @@ transcript via `{{history}}`, not as separate chat messages.
   `chat_system.txt`'s checklist and `text_system.txt`) is against the
   sitcom register Kimi fell into: a zinger every line, clever metaphors, the
   same nickname and running gag every reply, ending on deals, speeches.
+  They also say most replies have no question and never two in a row
+  ending on one (Kimi asked something every reply; `text_system`'s BE
+  CURIOUS used to say "most of the time, ask something back").
 - **Default prompts carry no NSFW content** — the user's call. Tenants' NSFW
   writing-style section and the description prompt's KINKS section were left out
   of the defaults, and live in the user's **personal prompts** instead.
