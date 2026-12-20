@@ -1043,8 +1043,8 @@ pure helpers are in `apps.ts`.
   followers stay): followers = `postReach` (base, home/outfit/job rank tiers,
   charisma + creativity, an event on here, a night out, **a photo**
   `PHOTO_REACH`, **a trending tag** `TREND_REACH`, `POST_NETWORK_SHARE` of your
-  followers) × luck 0.5-1.5 × `SAME_DAY_FALLOFF` per earlier post today; the
-  composer shows it live. Then **the people who know you react**
+  followers) × luck 0.5-1.5 × `SAME_DAY_FALLOFF` per earlier post today.
+  Then **the people who know you react**
   (`react`): each contact (`friendLikeChance`, up with relationship) and each
   account following you back may like it (`social_likes`, "Liked by Mara and
   23 others"), `FRIEND_COMMENT_CHANCE` of those comment (`TEMPLATE_COMMENTS`,

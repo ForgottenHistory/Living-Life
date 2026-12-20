@@ -49,7 +49,7 @@
 					{#if n.text}<span class="text-[var(--text-primary)]">{n.text}</span>{/if}
 					<span class="text-xs text-[var(--text-muted)] tabular-nums">{agoLabel(n.day, n.hour, n.minute, data.game)}</span>
 				</button>
-				{#if n.kind === 'follow' && account}
+				{#if n.kind === 'follow' && account && !account.isContact}
 					<FollowButton {account} />
 				{:else if thumb(n.postId)}
 					<img src={thumb(n.postId)} alt="" class="w-11 h-11 rounded-md object-cover flex-shrink-0" />

@@ -12,13 +12,13 @@
 </script>
 
 {#if account.isContact}
-	<span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-tertiary)] text-[var(--text-secondary)] text-center {wide ? 'flex-1' : ''}">
+	<span class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 bg-[var(--bg-tertiary)] text-[var(--text-secondary)] text-center {wide ? 'flex-1' : ''}">
 		{account.closeness ?? 'In your phone'}
 	</span>
 {:else}
 	<button
 		type="button"
-		class="px-3 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-50 {wide ? 'flex-1' : ''} {account.youFollow
+		class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 transition disabled:opacity-50 {wide ? 'flex-1' : ''} {account.youFollow
 			? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] hover:border-[var(--border-secondary)]'
 			: 'bg-[var(--accent-primary)] text-[var(--on-accent)] hover:opacity-90'}"
 		disabled={lens.busy() !== null}

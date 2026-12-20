@@ -1,15 +1,14 @@
 <script lang="ts">
 	import Avatar from './Avatar.svelte';
 	import { PRIMARY_BUTTON } from '$lib/components/game/buttons';
-	import { CAPTION_MAX, postReach } from '$lib/game/apps';
+	import { CAPTION_MAX } from '$lib/game/apps';
 	import { getLocation } from '$lib/game/city';
 	import { postPhoto, trendIn } from '$lib/game/lens';
 	import { CARD, getLens, type LensData } from './shared';
 
 	/**
 	 * Posting, from where you are: a caption, a photo of the place if there's
-	 * one to take, today's trending tags to drop in, and what the post is
-	 * worth in reach as you write it. Folded to one line until you start.
+	 * one to take, and today's trending tags to drop in. Folded to one line until you start.
 	 */
 	let { data, onPosted }: { data: LensData; onPosted: (result: Record<string, unknown>) => void } = $props();
 
@@ -25,8 +24,6 @@
 
 	let photo = $derived(withPhoto && photoUrl !== null);
 	let trend = $derived(trendIn(caption, data.trends));
-	let reach = $derived(postReach(game, { photo, trending: !!trend }));
-	let reachTotal = $derived(reach.reduce((sum, r) => sum + r.value, 0));
 
 	function start() {
 		open = true;
@@ -101,18 +98,11 @@
 					</div>
 				{/if}
 
-				<div class="mt-3 pt-3 border-t border-[var(--border-primary)] flex items-center justify-between gap-3">
-					<p class="text-xs text-[var(--text-muted)] min-w-0" title={reach.map((r) => `${r.label} ${r.value}`).join(' · ')}>
-						Reach about <span class="text-[var(--text-primary)] tabular-nums">{reachTotal}</span>
-						· {reach.map((r) => r.label).join(', ')}
-					</p>
-					<div class="flex items-center gap-3 flex-shrink-0">
-						<span class="text-xs tabular-nums {CAPTION_MAX - caption.length < 20 ? 'text-[var(--warning)]' : 'text-[var(--text-muted)]'}">{CAPTION_MAX - caption.length}</span>
-						<button type="button" class="text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)]" onclick={() => (open = false)}>Cancel</button>
-						<button type="button" class={PRIMARY_BUTTON} disabled={lens.busy() !== null || !caption.trim()} onclick={post}>
-							{lens.busy() === 'post' ? 'Posting…' : 'Post'}
-						</button>
-					</div>
+				<div class="mt-3 pt-3 border-t border-[var(--border-primary)] flex items-center justify-end gap-3">
+					<button type="button" class="text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)]" onclick={() => (open = false)}>Cancel</button>
+					<button type="button" class={PRIMARY_BUTTON} disabled={lens.busy() !== null || !caption.trim()} onclick={post}>
+						{lens.busy() === 'post' ? 'Posting…' : 'Post'}
+					</button>
 				</div>
 			</div>
 		{/if}
