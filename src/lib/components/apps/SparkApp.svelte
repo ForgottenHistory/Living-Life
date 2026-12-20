@@ -55,7 +55,7 @@
 	let showAd = $derived(tier.ads && status.swipes > 0 && status.swipes % AD_EVERY === 0 && adSeen !== status.swipes);
 	const ADS = [
 		{ title: 'See who likes you', body: 'Stop guessing. Spark Gold shows you everyone who already swiped right.' },
-		{ title: 'Never run out of likes', body: 'Spark Plus: unlimited likes, Rewind, and no more of these.' },
+		{ title: 'Never run out of swipes', body: 'Spark Plus: unlimited swipes, Rewind, and no more of these.' },
 		{ title: 'Be seen first', body: 'Spark Platinum puts your likes at the top of their stack.' }
 	];
 	let ad = $derived(ADS[Math.floor(status.swipes / AD_EVERY) % ADS.length]);
@@ -65,7 +65,7 @@
 		localStorage.setItem(`sparkAdSeen:${game.id}`, String(status.swipes));
 	}
 
-	let outOfLikes = $derived(status.likesLeft === 0);
+	let outOfSwipes = $derived(status.swipesLeft === 0);
 
 	async function post(path: string, body?: object) {
 		if (busy) return null;
@@ -110,7 +110,7 @@
 	}
 
 	function swipeCard(like: boolean, superLike = false) {
-		if (!profile || busy || showAd || (outOfLikes && like && !superLike)) return;
+		if (!profile || busy || showAd || (outOfSwipes && !superLike)) return;
 		swipe(profile.characterId, like, superLike);
 	}
 
@@ -236,10 +236,10 @@
 				<!-- What you have left -->
 				<div class="max-w-md mx-auto mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--text-secondary)]">
 					<span class="tabular-nums">
-						{#if status.likesLeft === null}
-							Unlimited likes
+						{#if status.swipesLeft === null}
+							Unlimited swipes
 						{:else}
-							{status.likesLeft} of {tier.dailyLikes} likes left today
+							{status.swipesLeft} of {tier.dailySwipes} swipes left today
 						{/if}
 					</span>
 					<span class="flex items-center gap-1 tabular-nums" title="Super Likes">{@render star('w-4 h-4')} {status.superLikesLeft}</span>
@@ -275,11 +275,11 @@
 							<button class="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] py-1" onclick={dismissAd}>No thanks</button>
 						</div>
 					</div>
-				{:else if profile && outOfLikes}
+				{:else if profile && outOfSwipes}
 					<div class="max-w-md mx-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-6 text-center">
-						<p class="text-2xl font-bold text-[var(--text-primary)]">You're out of likes</p>
+						<p class="text-2xl font-bold text-[var(--text-primary)]">You're out of swipes</p>
 						<p class="mt-2 text-sm text-[var(--text-secondary)]">
-							More in {durationLabel(status.likesResetIn)}. Or don't wait: Spark Plus means you never run out.
+							More in {durationLabel(status.swipesResetIn)}. Or don't wait: Spark Plus means you never run out.
 						</p>
 						<button class="{PRIMARY_BUTTON} mt-5 w-full" onclick={() => (tab = 'premium')}>
 							{#if !status.introUsed}

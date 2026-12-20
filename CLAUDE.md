@@ -1089,18 +1089,19 @@ pure helpers are in `apps.ts`.
   swiped, not your encounter), one card at a time in a fixed per-life order
   (`seeded`). Pass / Like (buttons or ←/→), `POST /api/games/[gameId]/dating/swipe`
   (`{ characterId, like, superLike? }`), one swipe per profile (`dating_swipes`).
-  Daily like limit on the free plan (see Spark premium). A like matches at `matchChance(game)`: `MATCH_BASE_CHANCE` plus
+  Daily swipe limit on the free plan (see Spark premium). A like matches at `matchChance(game)`: `MATCH_BASE_CHANCE` plus
   charisma, outfit tier, home tier and job rank (`matchFactors`; the chance is
   never shown to the player, by the user's choice),
   capped at `MATCH_MAX_CHANCE`.
 - **Spark premium** (`$lib/game/spark.ts`, all in `datingService`; the user
-  asked for "all the bullshit real dating apps got"). **Free**: `dailyLikes`
-  (8) a game day, reset at midnight (`minutesUntilLikesReset`), then a paywall
-  card (even Pass is blocked; a Super Like still works); 1 Super Like a week;
+  asked for "all the bullshit real dating apps got"). **Free**: `dailySwipes`
+  (20, likes and passes alike; the user asked to limit swipes, not likes) a
+  game day, reset at midnight (`minutesUntilSwipesReset`), then a paywall
+  card (passes count too; a Super Like still works); 1 Super Like a week;
   an ad card every `AD_EVERY` swipes (dismissal in `localStorage
   sparkAdSeen:<gameId>`); Likes You as a count and blurred "?" cards (names and
   faces **not sent**, as anonymous strangers). **Plus / Gold / Platinum**
-  (`SPARK_TIERS`, $15/$30/$50 a week): unlimited likes, Rewind, more weekly
+  (`SPARK_TIERS`, $15/$30/$50 a week): unlimited swipes, Rewind, more weekly
   Super Likes, no ads; Gold adds Likes You and a Boost a week; Platinum adds
   `PRIORITY_BONUS`. Plans of 1 or 4 weeks (`SPARK_PLANS`, 4 = 25% off), the
   first payment ever `INTRO_DISCOUNT` off (`games.sparkIntroUsed`). **They
