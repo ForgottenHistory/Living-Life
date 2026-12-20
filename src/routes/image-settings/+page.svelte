@@ -20,7 +20,10 @@
 		hrCfg: 5.0,
 		denoisingStrength: 0.7,
 		enableAdetailer: false,
-		adetailerModel: 'face_yolov8n.pt'
+		adetailerModel: 'face_yolov8n.pt',
+		width: 832,
+		height: 1216,
+		randomizeOrientation: false
 	});
 
 	let loading = $state(true);
@@ -100,7 +103,10 @@
 			hrCfg: 5.0,
 			denoisingStrength: 0.7,
 			enableAdetailer: false,
-			adetailerModel: 'face_yolov8n.pt'
+			adetailerModel: 'face_yolov8n.pt',
+			width: 832,
+			height: 1216,
+			randomizeOrientation: false
 		};
 		message = { type: 'success', text: 'Reset to defaults (not saved yet)' };
 		setTimeout(() => (message = null), 3000);
@@ -274,6 +280,51 @@
 										class="w-full px-4 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 									/>
 								</div>
+							</div>
+
+							<div class="grid grid-cols-2 gap-4">
+								<div>
+									<label for="sd-width" class="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+										Width
+									</label>
+									<input
+										id="sd-width"
+										type="number"
+										bind:value={settings.width}
+										min={64}
+										step={8}
+										class="w-full px-4 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+									/>
+								</div>
+
+								<div>
+									<label for="sd-height" class="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+										Height
+									</label>
+									<input
+										id="sd-height"
+										type="number"
+										bind:value={settings.height}
+										min={64}
+										step={8}
+										class="w-full px-4 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+									/>
+								</div>
+							</div>
+
+							<div class="flex items-center justify-between">
+								<div>
+									<p class="text-sm font-medium text-[var(--text-secondary)]">Randomize Orientation</p>
+									<p class="text-xs text-[var(--text-muted)]">Swap width and height half the time, so some images come out landscape</p>
+								</div>
+								<label class="relative inline-flex items-center cursor-pointer">
+									<input
+										type="checkbox"
+										bind:checked={settings.randomizeOrientation}
+										class="sr-only peer"
+									/>
+									<div class="w-11 h-6 bg-[var(--bg-tertiary)] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[var(--accent-primary)]/30 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--border-primary)] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--accent-primary)]"></div>
+								</label>
 							</div>
 						</div>
 

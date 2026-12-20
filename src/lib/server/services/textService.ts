@@ -807,7 +807,10 @@ class TextService {
 				adetailerModel: sd.adetailerModel,
 				mainPrompt: sd.mainPrompt,
 				negativePrompt: sd.negativePrompt,
-				model: sd.model
+				model: sd.model,
+				width: sd.width,
+				height: sd.height,
+				randomizeOrientation: sd.randomizeOrientation
 			},
 			mainPromptOverride: character.mainPromptOverride || undefined,
 			negativePromptOverride: character.negativePromptOverride || undefined

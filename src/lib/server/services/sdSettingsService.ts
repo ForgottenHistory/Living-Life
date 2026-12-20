@@ -18,7 +18,10 @@ const DEFAULT_SETTINGS = {
 	hrCfg: 5.0,
 	denoisingStrength: 0.7,
 	enableAdetailer: false,
-	adetailerModel: 'face_yolov8n.pt'
+	adetailerModel: 'face_yolov8n.pt',
+	width: 832,
+	height: 1216,
+	randomizeOrientation: false
 };
 
 class SdSettingsService {

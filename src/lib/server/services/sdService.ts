@@ -7,6 +7,7 @@ interface SDSettings {
 	scheduler: string;
 	width: number;
 	height: number;
+	randomizeOrientation: boolean;
 	enableHr: boolean;
 	hrScale: number;
 	hrUpscaler: string;
@@ -47,6 +48,7 @@ const DEFAULT_SETTINGS: SDSettings = {
 	scheduler: 'Karras',
 	width: 832,
 	height: 1216,
+	randomizeOrientation: false,
 	enableHr: true,
 	hrScale: 1.5,
 	hrUpscaler: 'Latent',
@@ -122,11 +124,15 @@ class SDService {
 
 			// Build payload - use explicit random seed to ensure different results each time
 			const randomSeed = Math.floor(Math.random() * 2147483647);
+			let { width, height } = mergedSettings;
+			if (mergedSettings.randomizeOrientation && Math.random() < 0.5) {
+				[width, height] = [height, width];
+			}
 			const payload: any = {
 				prompt: fullPrompt,
 				negative_prompt: fullNegative,
-				width: mergedSettings.width,
-				height: mergedSettings.height,
+				width,
+				height,
 				steps: mergedSettings.steps,
 				cfg_scale: mergedSettings.cfgScale,
 				sampler_name: mergedSettings.sampler,

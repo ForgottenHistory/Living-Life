@@ -81,7 +81,10 @@ export const POST: RequestHandler = async ({ params, cookies, request }) => {
 				adetailerModel: userSettings.adetailerModel,
 				mainPrompt: userSettings.mainPrompt,
 				negativePrompt: userSettings.negativePrompt,
-				model: userSettings.model
+				model: userSettings.model,
+				width: userSettings.width,
+				height: userSettings.height,
+				randomizeOrientation: userSettings.randomizeOrientation
 			},
 			// Character-specific overrides take precedence
 			mainPromptOverride: character.mainPromptOverride || undefined,

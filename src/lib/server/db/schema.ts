@@ -145,7 +145,11 @@ export const sdSettings = sqliteTable('sd_settings', {
 	hrCfg: real('hr_cfg').notNull().default(5.0),
 	denoisingStrength: real('denoising_strength').notNull().default(0.7),
 	enableAdetailer: integer('enable_adetailer', { mode: 'boolean' }).notNull().default(false),
-	adetailerModel: text('adetailer_model').notNull().default('face_yolov8n.pt')
+	adetailerModel: text('adetailer_model').notNull().default('face_yolov8n.pt'),
+	width: integer('width').notNull().default(832),
+	height: integer('height').notNull().default(1216),
+	// Swap width and height half the time (portrait or landscape at random)
+	randomizeOrientation: integer('randomize_orientation', { mode: 'boolean' }).notNull().default(false)
 });
 
 export const llmPresets = sqliteTable('llm_presets', {

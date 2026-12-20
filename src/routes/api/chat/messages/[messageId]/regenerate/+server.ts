@@ -114,7 +114,10 @@ export const POST: RequestHandler = async ({ params, cookies }) => {
 					adetailerModel: userSettings.adetailerModel,
 					mainPrompt: '',  // Already in originalPrompt
 					negativePrompt: userSettings.negativePrompt,
-					model: userSettings.model
+					model: userSettings.model,
+					width: userSettings.width,
+					height: userSettings.height,
+					randomizeOrientation: userSettings.randomizeOrientation
 				}
 				// No overrides - prompt is already complete
 			});
