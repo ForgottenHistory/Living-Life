@@ -139,7 +139,15 @@
 			</div>
 			<div class="flex-1 min-h-0">
 				{#key thread.conversationId}
-					<TextThread data={thread} embedded />
+					<TextThread
+						data={thread}
+						embedded
+						onRemoved={() => {
+							threadId = null;
+							thread = null;
+							loadContacts();
+						}}
+					/>
 				{/key}
 			</div>
 		{/if}

@@ -128,6 +128,22 @@
 	let contacts = $derived(contactList.contacts);
 	// Texts from numbers you don't have (wrong numbers, scammers)
 	let unknown = $derived(contactList.unknown ?? []);
+	let blocked = $derived(contactList.blocked ?? []);
+	let unblocking = $state<number | null>(null);
+	async function unblock(characterId: number) {
+		unblocking = characterId;
+		problem = null;
+		try {
+			const response = await fetch(`/api/phone/${characterId}/unblock`, { method: 'POST' });
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) problem = result.error ?? 'Failed to unblock them';
+			await loadContacts();
+		} catch {
+			problem = 'Failed to unblock them';
+		} finally {
+			unblocking = null;
+		}
+	}
 	let unread = $derived(
 		contacts.reduce((sum, c) => sum + (c.nearby ? 0 : c.unread), 0) +
 			unknown.reduce((sum, u) => sum + (u.state === 'blocked' ? 0 : u.unread), 0)
@@ -138,7 +154,7 @@
 			const response = await fetch('/api/contacts');
 			if (!response.ok) return;
 			const result = await response.json();
-			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [], unknown: result.unknown ?? [] };
+			contactList = { hasLife: result.hasLife ?? false, contacts: result.contacts ?? [], unknown: result.unknown ?? [], blocked: result.blocked ?? [] };
 			setContactsCache(contactList);
 		} catch (error) {
 			console.error('Failed to load contacts:', error);
@@ -764,7 +780,7 @@
 								</div>
 							{:else}
 								{#key thread.conversationId}
-									<TextThread data={thread} embedded />
+									<TextThread data={thread} embedded onRemoved={closeThread} />
 								{/key}
 							{/if}
 						</div>
@@ -899,6 +915,33 @@
 											</svelte:element>
 										{/each}
 									</div>
+								{/if}
+								{#if blocked.length > 0}
+									<section>
+										<h2 class={HEADING}>Blocked</h2>
+										<div class={LIST}>
+											{#each blocked as person (person.characterId)}
+												<div class="flex items-center gap-3 px-3 py-2.5 border-b border-[var(--border-primary)] last:border-b-0">
+													{#if person.image}
+														<img src={person.image} alt="" class="w-9 h-9 rounded-full object-cover object-top flex-shrink-0 opacity-60" />
+													{:else}
+														<div class="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--bg-tertiary)] text-[var(--text-muted)] font-bold flex-shrink-0">
+															{person.name.charAt(0).toUpperCase()}
+														</div>
+													{/if}
+													<p class="min-w-0 flex-1 text-sm text-[var(--text-secondary)] truncate">{person.name}</p>
+													<button
+														type="button"
+														onclick={() => unblock(person.characterId)}
+														disabled={unblocking !== null}
+														class="px-3 py-1 rounded-full text-xs text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] disabled:opacity-40 transition flex-shrink-0"
+													>
+														{unblocking === person.characterId ? 'Unblocking…' : 'Unblock'}
+													</button>
+												</div>
+											{/each}
+										</div>
+									</section>
 								{/if}
 							{:else if app === 'activity'}
 								{#if data.lately.length === 0}

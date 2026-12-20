@@ -19,7 +19,9 @@
 		onImpersonate,
 		onPlanMeetup,
 		onMeetAtTheirPlace,
+		onRemove,
 		onBlock,
+		blockLabel = 'Block this number',
 		roomy = false
 	}: {
 		disabled: boolean;
@@ -33,8 +35,11 @@
 		onImpersonate?: (style: ImpersonateStyle) => void;
 		onPlanMeetup?: () => void;
 		onMeetAtTheirPlace?: () => void;
-		/** A number you don't have: block it. */
+		/** Someone in your phone: take them out of it. */
+		onRemove?: () => void;
+		/** Block them (a number you don't have, or someone in your phone). */
 		onBlock?: () => void;
+		blockLabel?: string;
 		/** The thread's page: a little more room around it than inside the phone. */
 		roomy?: boolean;
 	} = $props();
@@ -177,12 +182,23 @@
 						Rewrite {characterName}'s reply
 					</button>
 				{/if}
+				{#if (onRemove || onBlock) && (onPlanMeetup || onMeetAtTheirPlace || onImpersonate || onRegenerate)}
+					<div class="my-1.5 border-t border-[var(--border-primary)]"></div>
+				{/if}
+				{#if onRemove}
+					<button type="button" role="menuitem" class={ITEM} onclick={() => choose(onRemove)}>
+						<svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6" />
+						</svg>
+						Remove from contacts
+					</button>
+				{/if}
 				{#if onBlock}
 					<button type="button" role="menuitem" class="w-full flex items-center gap-3 px-3.5 py-2.5 text-left text-sm text-[var(--error)] hover:bg-[var(--bg-secondary)] transition" onclick={() => choose(onBlock)}>
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
 						</svg>
-						Block this number
+						{blockLabel}
 					</button>
 				{/if}
 			</div>

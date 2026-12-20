@@ -792,6 +792,7 @@ class SocialService {
 			.where(and(eq(socialFollows.gameId, gameId), eq(socialFollows.characterId, character.id)))
 			.limit(1);
 		if (!row || !followsYouBy(row, absMinutes(game.day, game.hour, game.minute))) throw new GameActionError(`${character.name} doesn't follow you, so they won't see a message`, 409);
+		if (await contactService.isBlocked(game.id, character.id)) throw new GameActionError(`You've blocked ${character.name}`, 409);
 		await contactService.addMatch(game, character.id, LENS_LOCATION_ID);
 		const userName = (await personaService.getActiveUserInfo(userId)).name;
 		await textService.notice(userId, character.id, `[${userName} and ${character.name} follow each other on ${SOCIAL_APP_NAME} and started talking there]`);

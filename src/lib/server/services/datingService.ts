@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, contacts, conversations, datingAdmirers, datingBios, datingSwipes, games } from '../db/schema';
+import { blockedContacts, characters, contacts, conversations, datingAdmirers, datingBios, datingSwipes, games } from '../db/schema';
 import type { Game } from '../db/schema';
 import { and, count, desc, eq, gt, gte, inArray, lte } from 'drizzle-orm';
 import { gameService } from './gameService';
@@ -137,6 +137,7 @@ class DatingService {
 		const exclude = new Set<number>();
 		for (const row of await db.select({ id: contacts.characterId }).from(contacts).where(eq(contacts.gameId, game.id))) exclude.add(row.id);
 		for (const row of await db.select({ id: datingSwipes.characterId }).from(datingSwipes).where(eq(datingSwipes.gameId, game.id))) exclude.add(row.id);
+		for (const row of await db.select({ id: blockedContacts.characterId }).from(blockedContacts).where(eq(blockedContacts.gameId, game.id))) exclude.add(row.id);
 		// Any conversation with them in this life (an encounter) is having met
 		for (const row of await db.select({ id: conversations.characterId }).from(conversations).where(eq(conversations.gameId, game.id))) {
 			if (row.id !== null) exclude.add(row.id);

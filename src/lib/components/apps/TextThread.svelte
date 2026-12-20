@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from '../../../routes/phone/[characterId]/$types';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import type { Message } from '$lib/server/db/schema';
 	import TextComposer from './TextComposer.svelte';
 	import { relationshipLevel } from '$lib/game/people';
@@ -23,12 +23,15 @@
 	 */
 	let {
 		data,
-		embedded = false
+		embedded = false,
+		onRemoved
 	}: {
 		/** What the page's load returns (the phone fetches the same from /api/phone-app/thread). */
 		data: Omit<PageData, 'user'>;
 		/** Inside the phone: the phone has the header and the clock. */
 		embedded?: boolean;
+		/** They've been removed or blocked: the host closes the thread (the page goes back to the city). */
+		onRemoved?: () => void;
 	} = $props();
 
 	const character = data.character;
@@ -47,6 +50,31 @@
 		meetupOpen = true;
 	}
 	let scroller = $state<HTMLDivElement | null>(null);
+
+	// Remove from contacts or Block, asked once more before it's done
+	let confirming = $state<'remove' | 'block' | null>(null);
+	let removing = $state(false);
+	async function removeContact(action: 'remove' | 'block') {
+		if (removing) return;
+		removing = true;
+		error = null;
+		try {
+			const response = await fetch(`/api/phone/${character.id}/${action}`, { method: 'POST' });
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || `Failed to ${action === 'block' ? 'block them' : 'remove the contact'}`;
+				return;
+			}
+			confirming = null;
+			window.dispatchEvent(new Event('contactsUpdated'));
+			if (onRemoved) onRemoved();
+			else await goto('/city');
+		} catch {
+			error = `Failed to ${action === 'block' ? 'block them' : 'remove the contact'}`;
+		} finally {
+			removing = false;
+		}
+	}
 
 	function outOfPhone(node: HTMLElement) {
 		if (!embedded) return;
@@ -635,6 +663,36 @@
 {/snippet}
 
 {#snippet input()}
+		{#if confirming}
+			<div class="mx-3 mb-1 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex-shrink-0 {embedded ? '' : 'w-full max-w-4xl self-center'}" role="alertdialog" aria-label={confirming === 'block' ? `Block ${character.name}?` : `Remove ${character.name}?`}>
+				<p class="text-sm font-medium text-[var(--text-primary)]">
+					{confirming === 'block' ? `Block ${character.name}?` : `Remove ${character.name} from your contacts?`}
+				</p>
+				<p class="text-xs text-[var(--text-secondary)] mt-0.5">
+					{confirming === 'block'
+						? `They leave your phone and won't swap numbers with you again, in person or on an app, until you unblock them in Messages.`
+						: `They leave your phone, and how close you are goes with them. You can still run into them, and swap numbers again.`}
+				</p>
+				<div class="mt-2.5 flex gap-2">
+					<button
+						type="button"
+						onclick={() => removeContact(confirming!)}
+						disabled={removing}
+						class="flex-1 px-3 py-2 rounded-full text-sm font-medium text-[var(--error)] border border-[var(--error)]/40 hover:bg-[var(--error)]/10 disabled:opacity-40 transition"
+					>
+						{removing ? 'Working…' : confirming === 'block' ? 'Block' : 'Remove'}
+					</button>
+					<button
+						type="button"
+						onclick={() => (confirming = null)}
+						disabled={removing}
+						class="px-4 py-2 rounded-full text-sm text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] disabled:opacity-40 transition"
+					>
+						Cancel
+					</button>
+				</div>
+			</div>
+		{/if}
 		<TextComposer
 			bind:this={chatInput}
 			disabled={busy || data.inEncounter}
@@ -647,6 +705,9 @@
 			onImpersonate={impersonate}
 			onPlanMeetup={() => openMeetup(false)}
 			onMeetAtTheirPlace={() => openMeetup(true)}
+			onRemove={() => (confirming = 'remove')}
+			onBlock={() => (confirming = 'block')}
+			blockLabel="Block {character.name}"
 			roomy={!embedded}
 		/>
 {/snippet}

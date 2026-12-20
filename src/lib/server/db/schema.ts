@@ -1308,6 +1308,29 @@ export const contacts = sqliteTable(
 	(t) => [uniqueIndex('contacts_game_character').on(t.gameId, t.characterId)]
 );
 
+// People you've blocked in a life: out of your phone, and they won't swap
+// numbers with you again (in an encounter, a Spark match, Lens) until you
+// unblock them. The text thread is kept, out of sight (contactService.block).
+export const blockedContacts = sqliteTable(
+	'blocked_contacts',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		characterId: integer('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('blocked_contacts_game_character').on(t.gameId, t.characterId)]
+);
+
 export type Contact = typeof contacts.$inferSelect;
 
 // What a text thread covered, one row per batch of texts: a thread never ends,

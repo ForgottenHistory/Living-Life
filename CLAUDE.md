@@ -1715,6 +1715,20 @@ mutual (giving yours or getting theirs both count).
   on the encounter where you got it (`EncounterListItem.gotNumber`).
 - **Known gap:** rerolling the reply that swapped keeps the contact even if the
   new version says no.
+- **Remove and block** (`contactService.remove` / `block` / `unblock`, no
+  time): the thread's **+** menu (`TextComposer` `onRemove`, `onBlock` with
+  `blockLabel`) asks once more in a card over the composer, then
+  `POST /api/phone/[characterId]/remove|block|unblock` (`contactAction` in
+  `$lib/server/contactEndpoint.ts`) and the host closes the thread
+  (`TextThread`'s `onRemoved`; the page goes to the city). Removing deletes
+  the contact row (relationship and any meetup go with it; a favour still
+  asked lapses as ignored); the text thread is kept out of sight and carries
+  on if you swap again. Not your roommate (409: ask them to move out).
+  **Block** also adds a `blocked_contacts` row: `add`/`addMatch` do nothing
+  for them, the encounter reply isn't given `number_exchange.txt`, the Spark
+  deck and wrong-number picks leave them out, and Lens' Message is a 409.
+  You still run into them. The phone's Messages lists them under
+  **Blocked** with Unblock (`/api/contacts` returns `blocked`).
 - **Phone: the left sidebar's second view** (Encounters | Phone; the user
   didn't want a page of its own in the top bar). `GET /api/contacts` →
   `contactService.list`: latest texts first, then the untexted by name. Each

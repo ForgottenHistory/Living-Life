@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, contacts, conversations, games, messages, unknownTexts, unknownThreads } from '../db/schema';
+import { blockedContacts, characters, contacts, conversations, games, messages, unknownTexts, unknownThreads } from '../db/schema';
 import type { Character, Game, Message, UnknownText, UnknownThread } from '../db/schema';
 import { and, asc, desc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
@@ -128,6 +128,7 @@ class UnknownNumberService {
 		if (library.length === 0) return null;
 		const exclude = new Set<number>();
 		for (const row of await db.select({ id: contacts.characterId }).from(contacts).where(eq(contacts.gameId, game.id))) exclude.add(row.id);
+		for (const row of await db.select({ id: blockedContacts.characterId }).from(blockedContacts).where(eq(blockedContacts.gameId, game.id))) exclude.add(row.id);
 		for (const row of await db.select({ id: conversations.characterId }).from(conversations).where(eq(conversations.gameId, game.id))) exclude.add(row.id);
 		for (const row of await db
 			.select({ id: unknownThreads.characterId })

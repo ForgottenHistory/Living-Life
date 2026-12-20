@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, contacts, conversations, messages } from '../db/schema';
+import { blockedContacts, characters, contacts, conversations, favours, messages } from '../db/schema';
 import type { Contact, Game } from '../db/schema';
 import { and, asc, count, desc, eq, gt, ne } from 'drizzle-orm';
 import { getLocation, isKnownLocation } from '$lib/game/city';
@@ -17,6 +17,13 @@ export interface LastText {
 	day: number | null;
 	hour: number | null;
 	minute: number | null;
+}
+
+/** Someone you've blocked, for the Messages app's Blocked list. */
+export interface BlockedListItem {
+	characterId: number;
+	name: string;
+	image: string | null;
 }
 
 /** One row of the phone's contact list. */
@@ -173,6 +180,7 @@ class ContactService {
 
 	/** Swapped in this encounter, at the game's place and time. Does nothing if you already have them. */
 	async add(game: Game, characterId: number, conversationId: number): Promise<void> {
+		if (await this.isBlocked(game.id, characterId)) return;
 		await db
 			.insert(contacts)
 			.values({
@@ -199,6 +207,7 @@ class ContactService {
 		via: typeof APP_LOCATION_ID | typeof LENS_LOCATION_ID | typeof WRONG_NUMBER_LOCATION_ID = APP_LOCATION_ID,
 		at: { day: number; hour: number; minute: number } = game
 	): Promise<void> {
+		if (await this.isBlocked(game.id, characterId)) return;
 		await db
 			.insert(contacts)
 			.values({
@@ -211,6 +220,66 @@ class ContactService {
 				minute: at.minute
 			})
 			.onConflictDoNothing();
+	}
+
+	/**
+	 * Take them out of your phone. No time. Their thread is kept, out of
+	 * sight, so it carries on if you swap numbers again; how close you were
+	 * goes with the contact, and so does any meetup planned with them. A
+	 * favour they've asked and you haven't answered lapses as ignored. Not
+	 * your roommate: they live with you, so ask them to move out first.
+	 */
+	async remove(game: Game, characterId: number): Promise<void> {
+		const contact = await this.get(game.id, characterId);
+		if (!contact) throw new GameActionError("They're not in your phone", 404);
+		if (game.roommateCharacterId === characterId) {
+			throw new GameActionError('They live with you: ask them to move out first', 409);
+		}
+		await db.delete(contacts).where(eq(contacts.id, contact.id));
+		await db
+			.update(favours)
+			.set({ state: 'ignored' })
+			.where(and(eq(favours.gameId, game.id), eq(favours.characterId, characterId), eq(favours.state, 'asked')));
+	}
+
+	/**
+	 * Remove them (as `remove`) and keep them from swapping numbers with you
+	 * again, in person or on an app, until you unblock them. Works on someone
+	 * who isn't in your phone too. No time.
+	 */
+	async block(game: Game, characterId: number): Promise<void> {
+		if (await this.get(game.id, characterId)) await this.remove(game, characterId);
+		await db
+			.insert(blockedContacts)
+			.values({ gameId: game.id, characterId, day: game.day, hour: game.hour, minute: game.minute })
+			.onConflictDoNothing();
+	}
+
+	/** They can swap numbers with you again. They don't come back into your phone by themselves. */
+	async unblock(game: Game, characterId: number): Promise<void> {
+		await db
+			.delete(blockedContacts)
+			.where(and(eq(blockedContacts.gameId, game.id), eq(blockedContacts.characterId, characterId)));
+	}
+
+	async isBlocked(gameId: number, characterId: number): Promise<boolean> {
+		const [row] = await db
+			.select({ id: blockedContacts.id })
+			.from(blockedContacts)
+			.where(and(eq(blockedContacts.gameId, gameId), eq(blockedContacts.characterId, characterId)))
+			.limit(1);
+		return !!row;
+	}
+
+	/** Everyone you've blocked in this life, by name. */
+	async blocked(gameId: number): Promise<BlockedListItem[]> {
+		const rows = await db
+			.select({ characterId: blockedContacts.characterId, name: characters.name, thumbnail: characters.thumbnailData, image: characters.imageData })
+			.from(blockedContacts)
+			.innerJoin(characters, eq(blockedContacts.characterId, characters.id))
+			.where(eq(blockedContacts.gameId, gameId))
+			.orderBy(asc(characters.name));
+		return rows.map(({ thumbnail, image, ...row }) => ({ ...row, image: thumbnail || image }));
 	}
 
 	/**

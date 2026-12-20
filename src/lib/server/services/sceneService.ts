@@ -501,7 +501,9 @@ class SceneService {
 		// tag the one where it happens. Only for this reply, never stored in the
 		// scenario: impersonate, the World panel and rerolls don't need it.
 		const hadNumber = (await contactService.get(game.id, character.id)) !== null;
-		const replyScenario = hadNumber
+		// Someone you've blocked isn't told how swapping works: it can't happen
+		const canSwap = !hadNumber && !(await contactService.isBlocked(game.id, character.id));
+		const replyScenario = !canSwap
 			? scenario
 			: `${scenario}\n\n${await contactService.rule(character.name, userInfo.name)}`;
 
@@ -519,7 +521,7 @@ class SceneService {
 
 		// Stripped whether or not it counts: the tag is never part of what they said.
 		const { content, swapped } = contactService.takeTag(reply.content);
-		const newContact = swapped && !hadNumber;
+		const newContact = swapped && canSwap;
 		if (newContact) await contactService.add(updatedGame, character.id, conversationId);
 
 		const [assistantMessage] = await db
