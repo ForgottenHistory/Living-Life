@@ -185,8 +185,8 @@ const followsYouBy = (f: Pick<SocialFollow, 'followsYou' | 'followedDay' | 'foll
  * today's trending tags, notifications and profiles.
  *
  * Your contacts and the strangers you follow post about their day (the
- * `social` catch-up, written by the Content LLM in the background over a
- * templated line, so the feed works offline); you like and comment, follow
+ * `social` catch-up, written by the Content LLM in the background and hidden
+ * until it's done; one it can't write is dropped); you like and comment, follow
  * people you haven't met, and once someone follows you back you can message
  * them, which puts them in your phone. Your own posts gain followers from what
  * shows about your life (`postReach`, plus a photo and a trending tag), and
@@ -202,13 +202,14 @@ class SocialService {
 	private llmFailed(what: string, error: unknown): void {
 		if (this.loggedLlmFailure) return;
 		this.loggedLlmFailure = true;
-		console.error(`📸 Lens ${what}: the Content LLM failed, using templated lines:`, error instanceof Error ? error.message : error);
+		console.error(`📸 Lens ${what}: the Content LLM failed, dropping what it couldn't write:`, error instanceof Error ? error.message : error);
 	}
 
 	/**
 	 * Have the Content LLM write something that's hidden until it's done
-	 * (`pending`): up to WRITE_TRIES tries, then the templated line it was
-	 * saved with shows instead. Once at a time per item.
+	 * (`pending`): up to WRITE_TRIES tries, then it's dropped. The templated
+	 * line it was saved with never shows: shared by everyone, it read as
+	 * copy-paste. Once at a time per item.
 	 */
 	private write(key: string, what: string, run: () => Promise<void>, giveUp: () => Promise<unknown>): void {
 		if (this.writing.has(key)) return;
@@ -235,7 +236,7 @@ class SocialService {
 			`post:${post.id}`,
 			'post',
 			() => this.writePost(game, userId, character, post, tag, kind, other),
-			() => db.update(socialPosts).set({ pending: false }).where(eq(socialPosts.id, post.id))
+			() => db.delete(socialPosts).where(eq(socialPosts.id, post.id))
 		);
 	}
 
@@ -244,7 +245,7 @@ class SocialService {
 			`comment:${commentId}`,
 			'comment',
 			() => this.writeComment(userId, posterName, character, post, commentId),
-			() => db.update(socialComments).set({ pending: false }).where(eq(socialComments.id, commentId))
+			() => db.delete(socialComments).where(eq(socialComments.id, commentId))
 		);
 	}
 

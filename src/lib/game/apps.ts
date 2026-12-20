@@ -117,7 +117,7 @@ export function trimBio(text: string, name: string, max = BIO_CHARS): string {
 // ── Lens ──
 
 /** Posts each character makes in an average day, spread over POSTING_HOURS. */
-export const POSTS_PER_CONTACT_PER_DAY = 2;
+export const POSTS_PER_CONTACT_PER_DAY = 1;
 /** Hours people post in (from, to: 08:00 up to midnight). */
 export const POSTING_HOURS = { from: 8, to: 24 } as const;
 /** Likes a contact's post gets from their own followers: a random number up to this. */
@@ -205,8 +205,8 @@ export function postingPlaces(hour: number): Location[] {
 }
 
 /**
- * Offline posts, used when the Content LLM can't write one: a line per phase,
- * `{place}` filled with where they are.
+ * Placeholder posts, saved hidden while the Content LLM writes the real one
+ * (dropped if it can't): a line per phase, `{place}` filled with where they are.
  */
 export const TEMPLATE_POSTS: Record<PhaseId, readonly string[]> = {
 	morning: [

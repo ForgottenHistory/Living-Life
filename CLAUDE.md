@@ -1163,14 +1163,15 @@ pure helpers are in `apps.ts`.
   `socialService.view()` builds all of it in one go (`lensData`).
 - **Who posts**: the `social` catch-up posts for **every character in the
   library** in each hour passed since `games.feedCheckedTo` (inside
-  `POSTING_HOURS`, each at `POSTS_PER_CONTACT_PER_DAY` (2); the first run only
+  `POSTING_HOURS`, each at `POSTS_PER_CONTACT_PER_DAY` (1); the first run only
   starts the clock), from a random public place open then. A **templated
   line** (`TEMPLATE_POSTS` per phase) at once, rewritten in the background by
   the Content LLM (`content_social_post.txt`, told whether it's a photo and
-  which tag to use), so the feed works offline. **A post (and a templated
+  which tag to use), saved hidden. **A post (and a templated
   comment) stays hidden while the LLM writes it** (`pending`, `WRITE_TRIES`
-  tries, then the templated line shows); the `social` catch-up restarts any
-  left pending (`retryPending`). Before this, posts still being written (a
+  tries, then it's **dropped**: the templated lines are shared by everyone,
+  so showing them read as copy-paste); the `social` catch-up restarts any
+  left pending (`retryPending`). The feed is empty without a Content LLM. Before this, posts still being written (a
   reasoning model takes ~20 s each, many at once after a wait) showed their
   templates, which repeat. **Each post has a kind**
   (`POST_KINDS` in `lens.ts`, `pickPostKind` by weight; the user found the
