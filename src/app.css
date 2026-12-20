@@ -87,6 +87,21 @@
 	--casino-chip-black: #18181b;
 	--casino-chip-purple: #9333ea;
 	--casino-chip-orange: #ea580c;
+	/* VIP levels: each a metal (light and dark for a sheen) */
+	--casino-vip-guest: #a78bfa;
+	--casino-vip-guest-deep: #4c1d95;
+	--casino-vip-bronze: #f0a35e;
+	--casino-vip-bronze-deep: #7c3a10;
+	--casino-vip-silver: #e5e7eb;
+	--casino-vip-silver-deep: #6b7280;
+	--casino-vip-gold: #fde047;
+	--casino-vip-gold-deep: #a16207;
+	--casino-vip-platinum: #e0f2fe;
+	--casino-vip-platinum-deep: #64748b;
+	--casino-vip-diamond: #a5f3fc;
+	--casino-vip-diamond-deep: #0e7490;
+	--casino-vip-diamond-platinum: #f5d0fe;
+	--casino-vip-diamond-platinum-deep: #6d28d9;
 
 	/* Sidebar */
 	--sidebar-bg: #000000;
@@ -401,6 +416,22 @@ body {
 	100% { transform: translateY(var(--fall, 30rem)) rotateY(720deg); opacity: 0; }
 }
 
+/* A VIP badge: the level's metal, set with style="--vip: var(--casino-vip-<tier>); --vip-deep: …" */
+.casino-vip {
+	background: linear-gradient(135deg, var(--vip-deep), var(--vip) 45%, var(--casino-cream) 52%, var(--vip) 60%, var(--vip-deep));
+	background-size: 250% 100%;
+	color: var(--casino-ink);
+	border: 2px solid var(--vip);
+	box-shadow: 0 0 8px color-mix(in srgb, var(--vip) 40%, transparent);
+	animation: casino-vip-shine 4s linear infinite;
+}
+/* The top level shimmers through every colour */
+.casino-vip-rainbow {
+	background: linear-gradient(135deg, var(--casino-vip-diamond), var(--casino-vip-diamond-platinum), var(--casino-vip-gold), var(--casino-vip-platinum), var(--casino-vip-diamond));
+	background-size: 300% 100%;
+}
+@keyframes casino-vip-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+
 /* The ticker under the sign */
 .casino-ticker { overflow: hidden; white-space: nowrap; }
 .casino-ticker > span { display: inline-block; padding-left: 100%; animation: casino-ticker 18s linear infinite; }
@@ -413,6 +444,7 @@ body {
 	.casino-wheel-spin,
 	.casino-win,
 	.casino-coin,
+	.casino-vip,
 	.casino-ticker > span {
 		animation: none;
 	}

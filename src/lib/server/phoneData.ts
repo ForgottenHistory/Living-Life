@@ -19,7 +19,7 @@ import { memecoinService } from './services/memecoinService';
 import { personaService } from './services/personaService';
 import { textService } from './services/textService';
 import { peopleService } from './services/peopleService';
-import { casinoService, blackjackView, atTables } from './services/casinoService';
+import { casinoService, blackjackView, minesView, rocketView, atTables } from './services/casinoService';
 import { loadCharacterStates } from './characterStates';
 import './services/catchUps';
 
@@ -110,10 +110,15 @@ export async function marketsData(game: Game) {
  * Ace's tables or online), your latest rounds and the life's totals.
  */
 export async function casinoData(game: Game) {
+	// A rocket left flying settles first (it blew up, or reached its auto cash-out)
+	const rocket = await casinoService.rocketNow(game.id);
+	if (rocket.settled) game = rocket.settled.game;
 	return {
 		game,
 		atTables: atTables(game),
 		hand: blackjackView(await casinoService.currentHand(game.id)),
+		board: minesView(await casinoService.currentMines(game.id)),
+		rocket: rocketView(rocket.row),
 		history: await casinoService.history(game.id),
 		stats: await casinoService.stats(game.id)
 	};

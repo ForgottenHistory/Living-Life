@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { db } from '../db';
-import { games, blackjackHands, casinoRounds } from '../db/schema';
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
-import type { BlackjackHand, CasinoRound, Game } from '../db/schema';
+import { games, blackjackHands, casinoRounds, minesRounds, crashRounds } from '../db/schema';
+import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+import type { BlackjackHand, CasinoRound, CrashRound, Game, MinesRound } from '../db/schema';
 import { gameService, GameActionError, type ActionResult } from './gameService';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
@@ -15,9 +15,13 @@ import {
 	BLACKJACK_DECKS,
 	BLACKJACK_HAND_MINUTES,
 	CASINO_FEED_THRESHOLD,
+	CASINO_GAMES,
 	CASINO_LOCATION_ID,
+	CRASH_ROUND_MINUTES,
 	DEALER_STANDS_ON,
 	HISTORY_PAGE,
+	MINES_ROUND_MINUTES,
+	MINES_TILES,
 	ONLINE_CASINO_NAME,
 	OUTCOME_LABEL,
 	RANKS,
@@ -27,11 +31,17 @@ import {
 	SLOT_SPIN_MINUTES,
 	SLOT_TRIPLES,
 	SUITS,
+	autoCashoutProblem,
 	betProblem,
 	blackjackReturn,
+	crashMsFor,
+	crashMultiplierAt,
+	crashPointFor,
 	glyphOf,
 	handValue,
 	isBlackjack,
+	minesMultiplier,
+	minesProblem,
 	parseRouletteBet,
 	rouletteBetLabel,
 	rouletteColour,
@@ -39,6 +49,8 @@ import {
 	rouletteWins,
 	slotMultiplier,
 	symbolAtStop,
+	vipStatus,
+	vipTitle,
 	type BlackjackOutcome,
 	type Card,
 	type CasinoGame,
@@ -70,6 +82,70 @@ export function blackjackView(hand: BlackjackHand | null): BlackjackView | null 
 		returned: hand.returned
 	};
 }
+
+/** A Mines board as the page sees it: where the mines are only once it's over. */
+export interface MinesView {
+	stake: number;
+	mines: number;
+	revealed: number[];
+	/** Mine tiles, once it's over; null while you play. */
+	layout: number[] | null;
+	outcome: 'cashed' | 'boom' | null;
+	returned: number | null;
+	/** What cashing out pays now, and after one more safe tile (times the stake). */
+	multiplier: number;
+	next: number;
+}
+
+export function minesView(row: MinesRound | null): MinesView | null {
+	if (!row) return null;
+	const revealed: number[] = JSON.parse(row.revealed);
+	return {
+		stake: row.stake,
+		mines: row.mines,
+		revealed,
+		layout: row.outcome ? JSON.parse(row.layout) : null,
+		outcome: row.outcome,
+		returned: row.returned,
+		multiplier: minesMultiplier(row.mines, revealed.length),
+		next: minesMultiplier(row.mines, revealed.length + 1)
+	};
+}
+
+/** The rocket as the page sees it: where it blows up only once it's over. */
+export interface RocketView {
+	stake: number;
+	autoCashout: number | null;
+	/** Milliseconds since lift-off, by the server's clock when this was made. */
+	elapsed: number;
+	outcome: 'cashed' | 'crashed' | null;
+	cashedAt: number | null;
+	returned: number | null;
+	/** Where it blew up, once it's over. */
+	crashAt: number | null;
+}
+
+export function rocketView(row: CrashRound | null): RocketView | null {
+	if (!row) return null;
+	return {
+		stake: row.stake,
+		autoCashout: row.autoCashout,
+		elapsed: Date.now() - row.startedAt,
+		outcome: row.outcome,
+		cashedAt: row.cashedAt,
+		returned: row.returned,
+		crashAt: row.outcome ? row.crashAt : null
+	};
+}
+
+/** When a flying rocket's round ends by itself (ms after lift-off): the auto cash-out if it comes first, else the blast. */
+function rocketEndsAt(row: CrashRound): { ms: number; cashed: boolean } {
+	if (row.autoCashout !== null && row.autoCashout <= row.crashAt) return { ms: crashMsFor(row.autoCashout), cashed: true };
+	return { ms: crashMsFor(row.crashAt), cashed: false };
+}
+
+/** The longest one watch request waits before answering "still flying" (the page asks again). */
+const WATCH_MAX_MS = 25_000;
 
 /** A fresh shoe, shuffled with the server's RNG (Fisher-Yates). */
 function shuffledShoe(): Card[] {
@@ -121,6 +197,7 @@ class CasinoService {
 
 	/** Keep a finished round for the app's history, stamped at the game's time now. */
 	private async record(game: Game, online: boolean, kind: CasinoGame, stake: number, returned: number, detail: string): Promise<CasinoRound> {
+		const before = await this.wagered(game.id);
 		const [round] = await db
 			.insert(casinoRounds)
 			.values({
@@ -135,7 +212,20 @@ class CasinoService {
 				minute: game.minute
 			})
 			.returning();
+		const reached = vipStatus(before + stake).current;
+		if (reached.level > vipStatus(before).current.level) {
+			await lifeService.log(game, 'casino', `Made ${vipTitle(reached)} at ${getLocation(CASINO_LOCATION_ID).name}.`, 'good');
+		}
 		return round;
+	}
+
+	/** Everything staked in the kept rounds: what VIP levels go by. */
+	private async wagered(gameId: number): Promise<number> {
+		const [row] = await db
+			.select({ staked: sql<number>`coalesce(sum(${casinoRounds.stake}), 0)` })
+			.from(casinoRounds)
+			.where(eq(casinoRounds.gameId, gameId));
+		return row?.staked ?? 0;
 	}
 
 	/** The latest rounds, newest first; `before` (a round id) for the page after. */
@@ -179,12 +269,7 @@ class CasinoService {
 			net: 0,
 			best: 0
 		});
-		const out: Record<CasinoGame | 'all', CasinoTally> = {
-			slots: empty(),
-			roulette: empty(),
-			blackjack: empty(),
-			all: empty()
-		};
+		const out = Object.fromEntries([...CASINO_GAMES, 'all'].map((k) => [k, empty()])) as Record<CasinoGame | 'all', CasinoTally>;
 		for (const row of rows) {
 			const tally = {
 				rounds: row.rounds,
@@ -476,6 +561,227 @@ class CasinoService {
 			hand: blackjackView(await this.currentHand(game.id)),
 			round
 		};
+	}
+
+	/** Pay `returned` into the life (an increment, so a round settled late doesn't overwrite what changed since). */
+	private async payOut(gameId: number, returned: number): Promise<Game> {
+		const [updated] = await db
+			.update(games)
+			.set({
+				money: sql`round(${games.money} + ${returned}, 2)`,
+				casinoNet: sql`round(${games.casinoNet} + ${returned}, 2)`,
+				updatedAt: new Date()
+			})
+			.where(eq(games.id, gameId))
+			.returning();
+		return updated;
+	}
+
+	// ── Mines ──
+
+	async currentMines(gameId: number): Promise<MinesRound | null> {
+		const [row] = await db.select().from(minesRounds).where(eq(minesRounds.gameId, gameId));
+		return row ?? null;
+	}
+
+	/** A new board: the stake is taken, MINES_ROUND_MINUTES pass, and the mines are hidden. */
+	async startMines(gameId: number, userId: number, bet: unknown, mines: unknown) {
+		const game = await this.atTable(gameId, userId);
+		if (!game) return null;
+		const existing = await this.currentMines(gameId);
+		if (existing && !existing.outcome) throw new GameActionError('Finish the board you have first', 409);
+		const problem = minesProblem(mines);
+		if (problem) throw new GameActionError(problem, 400);
+		const stake = this.checkBet(game, 'mines', bet);
+		const tiles = Array.from({ length: MINES_TILES }, (_, i) => i);
+		for (let i = tiles.length - 1; i > 0; i--) {
+			const j = randomInt(0, i + 1);
+			[tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+		}
+		await db.delete(minesRounds).where(eq(minesRounds.gameId, gameId));
+		await db.insert(minesRounds).values({
+			gameId,
+			stake,
+			mines: mines as number,
+			layout: JSON.stringify(tiles.slice(0, mines as number).sort((a, b) => a - b)),
+			revealed: '[]'
+		});
+		const result = await this.round(game, userId, MINES_ROUND_MINUTES, -stake, -stake);
+		return { ...result, board: minesView(await this.currentMines(gameId)) };
+	}
+
+	/** The board being played, or a 409. Turning tiles takes no time: the round's minutes were spent starting it. */
+	private async openBoard(gameId: number, userId: number) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const row = await this.currentMines(gameId);
+		if (!row || row.outcome) throw new GameActionError('No board in play: start one first', 409);
+		return { game, row, revealed: JSON.parse(row.revealed) as number[], layout: JSON.parse(row.layout) as number[] };
+	}
+
+	/** Turn a tile: a mine ends it, a gem raises the payout. Clearing every gem cashes out by itself. */
+	async revealMine(gameId: number, userId: number, tile: unknown) {
+		const board = await this.openBoard(gameId, userId);
+		if (!board) return null;
+		const { game, row, revealed, layout } = board;
+		if (typeof tile !== 'number' || !Number.isInteger(tile) || tile < 0 || tile >= MINES_TILES) throw new GameActionError('No such tile', 400);
+		if (revealed.includes(tile)) throw new GameActionError('Already turned over', 409);
+		if (layout.includes(tile)) return this.settleMines(game, row, revealed, tile);
+		revealed.push(tile);
+		if (revealed.length === MINES_TILES - row.mines) return this.settleMines(game, row, revealed, null);
+		await db
+			.update(minesRounds)
+			.set({ revealed: JSON.stringify(revealed) })
+			.where(eq(minesRounds.gameId, gameId));
+		return { game, passedOut: null, board: minesView(await this.currentMines(gameId)) };
+	}
+
+	async cashMines(gameId: number, userId: number) {
+		const board = await this.openBoard(gameId, userId);
+		if (!board) return null;
+		if (board.revealed.length === 0) throw new GameActionError('Turn over at least one tile first', 409);
+		return this.settleMines(board.game, board.row, board.revealed, null);
+	}
+
+	/** End a board: `boom` is the mine tile you hit, or null to cash out at the current multiplier. */
+	private async settleMines(game: Game, row: MinesRound, revealed: number[], boom: number | null) {
+		const multiplier = minesMultiplier(row.mines, revealed.length);
+		const returned = boom === null ? cents(row.stake * multiplier) : 0;
+		const [done] = await db
+			.update(minesRounds)
+			.set({ revealed: JSON.stringify(boom === null ? revealed : [...revealed, boom]), outcome: boom === null ? 'cashed' : 'boom', returned })
+			.where(and(eq(minesRounds.gameId, game.id), isNull(minesRounds.outcome)))
+			.returning();
+		if (!done) throw new GameActionError('That board is already over', 409);
+		const updated = returned > 0 ? await this.payOut(game.id, returned) : game;
+		const net = cents(returned - row.stake);
+		const safe = `${revealed.length} ${revealed.length === 1 ? 'gem' : 'gems'}`;
+		const round = await this.record(
+			updated,
+			!atTables(updated),
+			'mines',
+			row.stake,
+			returned,
+			boom === null ? `Cashed out at ${multiplier}× · ${safe} · ${row.mines} mines` : `Boom after ${safe} · ${row.mines} mines`
+		);
+		await this.maybeLog(
+			updated,
+			net,
+			boom === null
+				? `Cashed out ${formatMoney(returned)} on Mines ${this.where(updated)} (${multiplier}× on ${formatMoney(row.stake)}).`
+				: `Hit a mine ${this.where(updated)}: lost ${formatMoney(row.stake)}.`
+		);
+		return { game: updated, passedOut: null, board: minesView(done), round };
+	}
+
+	// ── The rocket ──
+
+	async currentRocket(gameId: number): Promise<CrashRound | null> {
+		const [row] = await db.select().from(crashRounds).where(eq(crashRounds.gameId, gameId));
+		return row ?? null;
+	}
+
+	/**
+	 * The life's rocket, settled first if its round has run out while nobody
+	 * was watching (it blew up, or reached the auto cash-out). Returns the
+	 * settlement too when this call made it.
+	 */
+	async rocketNow(gameId: number) {
+		const row = await this.currentRocket(gameId);
+		if (!row || row.outcome) return { row, settled: null };
+		const end = rocketEndsAt(row);
+		if (Date.now() - row.startedAt < end.ms) return { row, settled: null };
+		const settled = await this.settleRocket(gameId, end.cashed ? row.autoCashout! : null);
+		return { row: (await this.currentRocket(gameId)) ?? row, settled };
+	}
+
+	/** Lift off: the stake is taken, CRASH_ROUND_MINUTES pass, and the multiplier starts climbing in real time. */
+	async launchRocket(gameId: number, userId: number, bet: unknown, auto: unknown) {
+		const game = await this.atTable(gameId, userId);
+		if (!game) return null;
+		const { row } = await this.rocketNow(gameId);
+		if (row && !row.outcome) throw new GameActionError('Your rocket is still flying', 409);
+		const problem = autoCashoutProblem(auto);
+		if (problem) throw new GameActionError(problem, 400);
+		const stake = this.checkBet(game, 'crash', bet);
+		// A uniform draw in [0, 1) from 47 random bits (randomInt's range tops out just under 2^48)
+		const crashAt = crashPointFor(randomInt(0, 2 ** 47) / 2 ** 47);
+		await db.delete(crashRounds).where(eq(crashRounds.gameId, gameId));
+		await db.insert(crashRounds).values({
+			gameId,
+			stake,
+			crashAt,
+			startedAt: Date.now(),
+			autoCashout: typeof auto === 'number' ? Math.floor(auto * 100) / 100 : null
+		});
+		const result = await this.round(game, userId, CRASH_ROUND_MINUTES, -stake, -stake);
+		return { ...result, rocket: rocketView(await this.currentRocket(gameId)) };
+	}
+
+	/**
+	 * Wait for the rocket's round to end by itself (the blast, or the auto
+	 * cash-out), up to WATCH_MAX_MS, then say where it stands. The page keeps
+	 * one of these open while it flies; cashing out is a separate request.
+	 */
+	async watchRocket(gameId: number, userId: number) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const row = await this.currentRocket(gameId);
+		if (!row) throw new GameActionError('No rocket: launch one first', 409);
+		if (!row.outcome) {
+			const wait = rocketEndsAt(row).ms - (Date.now() - row.startedAt);
+			if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, WATCH_MAX_MS) + 5));
+		}
+		const now = await this.rocketNow(gameId);
+		if (now.settled) return now.settled;
+		return {
+			game: (await gameService.getGameById(gameId, userId)) ?? game,
+			passedOut: null,
+			rocket: rocketView(now.row)
+		};
+	}
+
+	/** Cash out at the multiplier now, if it hasn't blown up yet (judged by the server's clock). */
+	async cashRocket(gameId: number, userId: number) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		const now = await this.rocketNow(gameId);
+		if (now.settled) return now.settled;
+		const row = now.row;
+		if (!row || row.outcome) throw new GameActionError('No rocket in the air', 409);
+		return this.settleRocket(gameId, crashMultiplierAt(Date.now() - row.startedAt));
+	}
+
+	/** End a flight: cashed out at `at` (times the stake), or null for the blast. Only once (compare-and-set). */
+	private async settleRocket(gameId: number, at: number | null) {
+		const row = await this.currentRocket(gameId);
+		if (!row) throw new GameActionError('No rocket: launch one first', 409);
+		const returned = at === null ? 0 : cents(row.stake * at);
+		const [done] = await db
+			.update(crashRounds)
+			.set({ outcome: at === null ? 'crashed' : 'cashed', cashedAt: at, returned })
+			.where(and(eq(crashRounds.gameId, gameId), isNull(crashRounds.outcome)))
+			.returning();
+		if (!done) throw new GameActionError('That flight is already over', 409);
+		const [game] = await db.select().from(games).where(eq(games.id, gameId));
+		const updated = returned > 0 ? await this.payOut(gameId, returned) : game;
+		const net = cents(returned - row.stake);
+		const round = await this.record(
+			updated,
+			!atTables(updated),
+			'crash',
+			row.stake,
+			returned,
+			at === null ? `Blew up at ${row.crashAt}×` : `Cashed out at ${at}× · blew up at ${row.crashAt}×`
+		);
+		await this.maybeLog(
+			updated,
+			net,
+			at === null
+				? `The rocket blew up at ${row.crashAt}× ${this.where(updated)}: lost ${formatMoney(row.stake)}.`
+				: `Cashed out the rocket at ${at}× ${this.where(updated)}: ${formatMoney(returned)} on ${formatMoney(row.stake)}.`
+		);
+		return { game: updated, passedOut: null, rocket: rocketView(done), round };
 	}
 }
 

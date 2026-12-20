@@ -206,3 +206,86 @@ export function result(net: number, stake: number) {
 	else if (net < 0) lose();
 	else push();
 }
+
+/** A gem turned over in Mines: a bright chime, a step higher for each one in a row. */
+export function gem(count: number) {
+	// At most 24 gems on a board: two octaves up
+	const base = NOTE(count);
+	tone(base, { type: 'sine', gain: 0.18, dur: 0.3 });
+	tone(base * 2, { type: 'triangle', gain: 0.08, dur: 0.25, at: 0.03 });
+	tone(base * 3, { type: 'sine', gain: 0.05, dur: 0.2, at: 0.06 });
+}
+
+/** A mine going off, or the rocket blowing up: a thump and a long rumble. */
+export function boom() {
+	tone(120, { type: 'sine', gain: 0.6, dur: 0.6, to: 30 });
+	tone(60, { type: 'square', gain: 0.12, dur: 0.4, to: 25 });
+	hiss({ dur: 0.9, gain: 0.5, filter: 'lowpass', freq: 2500, to: 120 });
+	hiss({ dur: 0.15, gain: 0.3, freq: 3000 });
+}
+
+/**
+ * The rocket's engine while it climbs: a roar that rises with the multiplier.
+ * Returns the controls (`set` the multiplier each frame, `stop` when it's over),
+ * or null when muted.
+ */
+export function engine(): { set: (multiplier: number) => void; stop: () => void } | null {
+	const a = audio();
+	if (!a || !master || !noise) return null;
+	const t = a.currentTime;
+	const out = a.createGain();
+	out.gain.setValueAtTime(0.0001, t);
+	out.gain.exponentialRampToValueAtTime(1, t + 0.3);
+	out.connect(master);
+	// The roar: looping noise through a low-pass that opens up as it climbs
+	const src = a.createBufferSource();
+	src.buffer = noise;
+	src.loop = true;
+	const filter = a.createBiquadFilter();
+	filter.type = 'lowpass';
+	filter.frequency.value = 300;
+	const roar = a.createGain();
+	roar.gain.value = 0.25;
+	src.connect(filter).connect(roar).connect(out);
+	// The whine: a quiet tone sliding up
+	const osc = a.createOscillator();
+	osc.type = 'sawtooth';
+	osc.frequency.value = 110;
+	const whine = a.createGain();
+	whine.gain.value = 0.025;
+	osc.connect(whine).connect(out);
+	src.start(t);
+	osc.start(t);
+	let stopped = false;
+	return {
+		set(multiplier: number) {
+			if (stopped) return;
+			const lift = Math.log2(Math.max(1, multiplier));
+			const now = a.currentTime;
+			filter.frequency.setTargetAtTime(300 + lift * 700, now, 0.1);
+			osc.frequency.setTargetAtTime(110 * Math.pow(2, lift * 0.6), now, 0.1);
+		},
+		stop() {
+			if (stopped) return;
+			stopped = true;
+			const now = a.currentTime;
+			out.gain.cancelScheduledValues(now);
+			out.gain.setValueAtTime(out.gain.value, now);
+			out.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+			src.stop(now + 0.2);
+			osc.stop(now + 0.2);
+		}
+	};
+}
+
+/** Lift-off: a deep whoosh. */
+export function liftOff() {
+	hiss({ dur: 0.8, gain: 0.3, filter: 'bandpass', freq: 200, to: 1500, q: 1.5 });
+	tone(80, { type: 'sine', gain: 0.3, dur: 0.6, to: 160 });
+}
+
+/** A VIP level reached: a fanfare, then a jackpot's worth of coins. */
+export function levelUp() {
+	[0, 0, 7, 12].forEach((s, i) => tone(NOTE(s), { type: 'square', gain: 0.1, dur: i === 3 ? 0.8 : 0.14, at: i * 0.15 }));
+	win(3);
+}

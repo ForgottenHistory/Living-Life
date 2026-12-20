@@ -14,7 +14,9 @@
 	const CHIPS: Record<CasinoGame, number[]> = {
 		slots: [1, 5, 10, 25, 50, 100],
 		roulette: [5, 10, 25, 50, 100, 250, 500],
-		blackjack: [10, 20, 50, 100, 250, 500]
+		blackjack: [10, 20, 50, 100, 250, 500],
+		mines: [1, 5, 10, 25, 50, 100, 250, 500],
+		crash: [1, 5, 10, 25, 50, 100, 250, 500]
 	};
 
 	/** Chip colours by value, as on a real table. */

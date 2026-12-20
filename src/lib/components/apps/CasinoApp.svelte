@@ -4,20 +4,27 @@
 	import { durationLabel } from '$lib/game/clock';
 	import { formatMoney } from '$lib/game/money';
 	import { getLocation, hoursLabel, isOpenAt } from '$lib/game/city';
-	import { CASINO_LOCATION_ID, ONLINE_CASINO_NAME, type CasinoGame } from '$lib/game/casino';
+	import { CASINO_LOCATION_ID, GAME_LABEL, ONLINE_CASINO_NAME, vipStatus, vipTitle, type CasinoGame, type VipLevel } from '$lib/game/casino';
 	import LobbyTab from './casino/LobbyTab.svelte';
 	import SlotsTab from './casino/SlotsTab.svelte';
 	import RouletteTab from './casino/RouletteTab.svelte';
 	import BlackjackTab from './casino/BlackjackTab.svelte';
 	import HistoryTab from './casino/HistoryTab.svelte';
-	import { casinoSound, click, toggleMute } from './casino/sounds.svelte';
-	import { neonGain, signed, type CasinoData, type Hand, type Round, type Tally } from './casino/shared';
+	import MinesTab from './casino/MinesTab.svelte';
+	import RocketTab from './casino/RocketTab.svelte';
+	import StatsTab from './casino/StatsTab.svelte';
+	import GameIcon from './casino/GameIcon.svelte';
+	import VipBadge from './casino/VipBadge.svelte';
+	import CoinShower from './casino/CoinShower.svelte';
+	import { casinoSound, click, levelUp, toggleMute } from './casino/sounds.svelte';
+	import { GAME_NEON, neonGain, signed, type Board, type CasinoData, type Hand, type Rocket, type Round, type Tally } from './casino/shared';
 
 	/**
 	 * The casino app: the Gilded Ace's slots, roulette and blackjack, at its
 	 * tables (the /casino page, while you're there) or online from the phone,
 	 * anywhere and at any hour. Each round moves the clock a few minutes
-	 * (you can pass out over it); History keeps every round and the totals.
+	 * (you can pass out over it). The lobby's icon tiles open each game, VIP &
+	 * stats (levels by what you've bet) and History.
 	 */
 	let {
 		data,
@@ -29,14 +36,8 @@
 		embedded?: boolean;
 	} = $props();
 
-	const TABS = [
-		{ id: 'lobby', label: 'Lobby' },
-		{ id: 'slots', label: 'Slots' },
-		{ id: 'roulette', label: 'Roulette' },
-		{ id: 'blackjack', label: 'Blackjack' },
-		{ id: 'history', label: 'History' }
-	] as const;
-	type Tab = (typeof TABS)[number]['id'];
+	type Screen = 'lobby' | CasinoGame | 'stats' | 'history';
+	const SCREEN_TITLE: Record<Exclude<Screen, 'lobby'>, string> = { ...GAME_LABEL, stats: 'VIP & stats', history: 'History' };
 
 	const casino = getLocation(CASINO_LOCATION_ID);
 
@@ -46,6 +47,10 @@
 	// svelte-ignore state_referenced_locally
 	let hand = $state<Hand | null>(data.hand);
 	// svelte-ignore state_referenced_locally
+	let board = $state<Board | null>(data.board);
+	// svelte-ignore state_referenced_locally
+	let rocket = $state<Rocket | null>(data.rocket);
+	// svelte-ignore state_referenced_locally
 	let rounds = $state<Round[]>(data.history.rounds);
 	// svelte-ignore state_referenced_locally
 	let more = $state(data.history.more);
@@ -54,8 +59,12 @@
 	// svelte-ignore state_referenced_locally
 	const startMoney = data.game.money;
 	// svelte-ignore state_referenced_locally
-	let tab = $state<Tab>(data.hand && !data.hand.outcome ? 'blackjack' : 'lobby');
-	let bets = $state<Record<CasinoGame, number>>({ slots: 5, roulette: 10, blackjack: 20 });
+	let screen = $state<Screen>(
+		data.rocket && !data.rocket.outcome ? 'crash' : data.hand && !data.hand.outcome ? 'blackjack' : data.board && !data.board.outcome ? 'mines' : 'lobby'
+	);
+	let bets = $state<Record<CasinoGame, number>>({ slots: 5, roulette: 10, blackjack: 20, mines: 10, crash: 10 });
+	/** A VIP level just reached, shown over everything until dismissed. */
+	let promoted = $state<VipLevel | null>(null);
 	let busy = $state(false);
 	let loadingMore = $state(false);
 	let error = $state<string | null>(null);
@@ -64,17 +73,21 @@
 	let session = $derived(Math.round((game.money - startMoney) * 100) / 100);
 	let atTables = $derived(game.locationId === CASINO_LOCATION_ID && isOpenAt(casino, game.hour));
 	let handInPlay = $derived(hand !== null && hand.outcome === null);
+	let flying = $derived(rocket !== null && rocket.outcome === null);
 	// The page is the casino floor: once it closes (and no hand's on the table) you're shown out
 	let closed = $derived(!embedded && !atTables && !handInPlay);
 
-	function go(next: Tab) {
-		if (next !== tab) click();
-		tab = next;
+	function go(next: Screen) {
+		if (next !== screen) click();
+		screen = next;
 		error = null;
 	}
 
 	/** Add a finished round to the history and the totals. */
 	function keep(round: Round) {
+		// The rocket's cash-out and its watch can both bring the same round back
+		if (rounds.some((r) => r.id === round.id)) return;
+		const before = vipStatus(stats.all.staked).current;
 		rounds = [round, ...rounds];
 		const net = Math.round((round.returned - round.stake) * 100) / 100;
 		const add = (t: Tally): Tally => ({
@@ -84,6 +97,26 @@
 			best: Math.max(t.best, net)
 		});
 		stats = { ...stats, [round.kind]: add(stats[round.kind]), all: add(stats.all) };
+		const after = vipStatus(stats.all.staked).current;
+		if (after.level > before.level) {
+			promoted = after;
+			// After the round's own sound
+			setTimeout(levelUp, 900);
+		}
+	}
+
+	/** Take in what the server said after a round or a move. */
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	function apply(result: any) {
+		game = result.game;
+		if (result.hand !== undefined) hand = result.hand;
+		if (result.board !== undefined) board = result.board;
+		if (result.rocket !== undefined) rocket = result.rocket;
+		if (result.round) keep(result.round);
+		if (result.passedOut) passedOut = result.passedOut;
+		// The clock and cash moved: the phone and the page behind it catch up
+		// (the app keeps its own copy, so their fresh data doesn't reset it)
+		if (embedded) invalidateAll();
 	}
 
 	async function play(path: string, body: object = {}) {
@@ -101,13 +134,7 @@
 				error = result.error ?? 'Something went wrong';
 				return null;
 			}
-			game = result.game;
-			if (result.hand !== undefined) hand = result.hand;
-			if (result.round) keep(result.round);
-			if (result.passedOut) passedOut = result.passedOut;
-			// The clock and cash moved: the phone and the page behind it catch up
-			// (the app keeps its own copy, so their fresh data doesn't reset it)
-			if (embedded) invalidateAll();
+			apply(result);
 			return result;
 		} catch {
 			error = 'Could not reach the server';
@@ -185,7 +212,21 @@
 {/snippet}
 
 {#snippet content()}
-	<div class="@container">
+	<div class="@container relative">
+		{#if promoted}
+			<!-- A VIP level reached: over the whole app until tapped away -->
+			<button
+				type="button"
+				onclick={() => (promoted = null)}
+				class="absolute inset-0 z-20 flex flex-col items-center justify-start pt-24 gap-4 bg-[var(--casino-ink)]/80 backdrop-blur-sm text-center overflow-hidden rounded-2xl"
+			>
+				<CoinShower count={50} />
+				<p class="casino-win text-3xl">Level up!</p>
+				<VipBadge level={promoted} class="px-6 py-2.5 text-xl" />
+				<p class="text-sm font-bold text-[var(--casino-text)]">Welcome to {vipTitle(promoted)}.</p>
+				<span class="casino-btn">Sweet</span>
+			</button>
+		{/if}
 		<div class="max-w-3xl mx-auto">
 			{@render sign()}
 			{#if passedOut}
@@ -208,37 +249,44 @@
 					<a href="/city" class="casino-btn inline-block">Back to the city</a>
 				</div>
 			{:else}
-				<div class="grid grid-cols-5 gap-1 p-1 mb-5 rounded-full bg-[var(--casino-ink)] border-2 border-[var(--casino-gold)] shadow-[0_0_7px_color-mix(in_srgb,var(--casino-gold-deep)_45%,transparent)]" role="tablist">
-					{#each TABS as t (t.id)}
+				{#if screen !== 'lobby'}
+					<div class="flex items-center gap-3 mb-4">
 						<button
 							type="button"
-							role="tab"
-							aria-selected={tab === t.id}
-							disabled={busy || (handInPlay && (t.id === 'slots' || t.id === 'roulette'))}
-							class="py-2 px-0.5 rounded-full text-[0.6rem] @md:text-xs font-black uppercase tracking-tight truncate transition disabled:opacity-40 {tab === t.id
-								? 'bg-gradient-to-b from-[var(--casino-gold-light)] via-[var(--casino-gold)] to-[var(--casino-gold-deep)] text-[var(--casino-ink)] shadow-[0_0_6px_color-mix(in_srgb,var(--casino-gold)_45%,transparent)]'
-								: 'text-[var(--casino-gold-light)] hover:text-[var(--casino-pink)]'}"
-							onclick={() => go(t.id)}
+							onclick={() => go('lobby')}
+							disabled={busy || flying}
+							class="casino-btn-alt !px-3 !py-1.5 text-xs flex items-center gap-1 disabled:opacity-40"
+							title={flying ? 'Cash out or wait for it to land first' : undefined}
 						>
-							{t.label}
+							<GameIcon kind="lobby" class="w-4 h-4" /> Lobby
 						</button>
-					{/each}
-				</div>
+						<span class="flex items-center gap-2 min-w-0 {screen in GAME_NEON ? GAME_NEON[screen as CasinoGame] : 'casino-neon-pink'}">
+							<GameIcon kind={screen} class="w-6 h-6 flex-shrink-0" />
+							<span class="text-lg font-black uppercase tracking-wider truncate">{SCREEN_TITLE[screen]}</span>
+						</span>
+					</div>
+				{/if}
 
 				{#if error}
 					<div class="mb-5 p-3 rounded-xl border-2 border-[var(--casino-red)] bg-[var(--casino-red-deep)]/70 text-[var(--casino-text)] font-semibold text-sm" role="alert">{error}</div>
 				{/if}
 
-				{#if tab === 'lobby'}
-					<LobbyTab {atTables} {session} allTime={game.casinoNet} {stats} {hand} onPlay={go} />
-				{:else if tab === 'slots'}
+				{#if screen === 'lobby'}
+					<LobbyTab {atTables} {session} allTime={game.casinoNet} {stats} {hand} {board} {rocket} onOpen={go} />
+				{:else if screen === 'slots'}
 					<SlotsTab money={game.money} bind:bet={bets.slots} {busy} {play} />
-				{:else if tab === 'roulette'}
+				{:else if screen === 'roulette'}
 					<RouletteTab money={game.money} bind:bet={bets.roulette} {busy} {play} />
-				{:else if tab === 'blackjack'}
+				{:else if screen === 'blackjack'}
 					<BlackjackTab money={game.money} bind:bet={bets.blackjack} {busy} {hand} {play} />
+				{:else if screen === 'mines'}
+					<MinesTab money={game.money} bind:bet={bets.mines} {busy} {board} {play} />
+				{:else if screen === 'crash'}
+					<RocketTab money={game.money} bind:bet={bets.crash} {busy} {rocket} {play} {apply} gameId={game.id} />
+				{:else if screen === 'stats'}
+					<StatsTab {stats} allTime={game.casinoNet} />
 				{:else}
-					<HistoryTab {rounds} {more} {stats} loading={loadingMore} onMore={loadMore} />
+					<HistoryTab {rounds} {more} loading={loadingMore} onMore={loadMore} />
 				{/if}
 			{/if}
 		</div>

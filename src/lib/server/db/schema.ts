@@ -870,6 +870,45 @@ export const blackjackHands = sqliteTable('blackjack_hands', {
 export type BlackjackHand = typeof blackjackHands.$inferSelect;
 
 /**
+ * The life's Mines board (one at a time, kept after it's over to show): the
+ * stake, how many mines, where they are (tile indexes, never sent while you
+ * play), the safe tiles you've turned over, and how it ended.
+ */
+export const minesRounds = sqliteTable('mines_rounds', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	stake: real('stake').notNull(),
+	mines: integer('mines').notNull(),
+	layout: text('layout').notNull(),
+	revealed: text('revealed').notNull().default('[]'),
+	outcome: text('outcome').$type<'cashed' | 'boom'>(),
+	returned: real('returned')
+});
+
+export type MinesRound = typeof minesRounds.$inferSelect;
+
+/**
+ * The life's rocket (one at a time, kept after it's over): the stake, where
+ * it blows up (never sent while it flies), when it lifted off in real time
+ * (ms since the epoch), the auto cash-out target, and how it ended.
+ */
+export const crashRounds = sqliteTable('crash_rounds', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	stake: real('stake').notNull(),
+	crashAt: real('crash_at').notNull(),
+	startedAt: integer('started_at').notNull(),
+	autoCashout: real('auto_cashout'),
+	cashedAt: real('cashed_at'),
+	outcome: text('outcome').$type<'cashed' | 'crashed'>(),
+	returned: real('returned')
+});
+
+export type CrashRound = typeof crashRounds.$inferSelect;
+
+/**
  * Every finished round at the casino or in its phone app, for the app's
  * history and stats: the game, the stake (doubled included), what came back
  * (stake included), a short line of what happened, where (online = from the
@@ -882,7 +921,7 @@ export const casinoRounds = sqliteTable(
 		gameId: integer('game_id')
 			.notNull()
 			.references(() => games.id, { onDelete: 'cascade' }),
-		kind: text('kind').$type<'slots' | 'roulette' | 'blackjack'>().notNull(),
+		kind: text('kind').$type<'slots' | 'roulette' | 'blackjack' | 'mines' | 'crash'>().notNull(),
 		stake: real('stake').notNull(),
 		returned: real('returned').notNull(),
 		detail: text('detail').notNull(),
