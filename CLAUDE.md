@@ -158,8 +158,9 @@ Read the code for details; these are the entry points and the non-obvious bits.
   `homeLife.ts`), **computer** (`computer.ts`, `/computer`).
 - **Arcade** (`arcade.ts`, `arcadeService.ts`, `ArcadeApp.svelte`,
   `components/computer/arcade/`): five canvas games on the computer, scored in
-  the browser (the server only checks for a whole number). Each round is
-  `ARCADE_ROUND_MINUTES` through `spendTime`. Weekly boards against rivals
+  the browser (the server only checks for a whole number). Time passes as you
+  play: `arcade/start` stamps `games.arcadeStartedAt`, and the real minutes
+  until the score comes in go through `spendTime` (`arcadeMinutes`). Weekly boards against rivals
   computed from the life, week and game; topping one when the week ends pays
   `ARCADE_WEEKLY_PRIZE` (catch-up `arcade`, rows marked `settled`). Sounds
   are Web Audio (`arcade/sounds.svelte.ts`, like the casino's); sparks,

@@ -4,7 +4,9 @@
  *
  * - **Played in the browser**, scored there; the server only checks the score
  *   is a whole number and records it (single-player, like the mini games).
- * - **A round takes ARCADE_ROUND_MINUTES** of game time, through spendTime.
+ * - **Time passes as you play**: a real minute is a game minute. The server
+ *   stamps when a round starts and spends what passed when it ends (the
+ *   browser never sends a time), at least a minute a round.
  * - **Weekly boards**: your best round of the week against a field of rivals.
  *   The rivals are computed, not stored (seeded on the life, week and game),
  *   and post their scores through the week, so a board fills up as it goes.
@@ -86,8 +88,13 @@ export const ARCADE_GAMES: readonly ArcadeGame[] = [
 	}
 ];
 
-/** Game minutes a round takes. */
-export const ARCADE_ROUND_MINUTES = 15;
+/** Game minutes per real minute of play. */
+export const ARCADE_TIME_SCALE = 1;
+
+/** The game minutes a round played for `ms` of real time takes: at least one. */
+export function arcadeMinutes(ms: number): number {
+	return Math.max(1, Math.round((Math.max(0, ms) / 60000) * ARCADE_TIME_SCALE));
+}
 
 /** Paid for each board you top when the week ends. */
 export const ARCADE_WEEKLY_PRIZE = 150;

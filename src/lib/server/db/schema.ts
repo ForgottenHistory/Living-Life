@@ -502,6 +502,9 @@ export const games = sqliteTable('games', {
 	computerId: text('computer_id'),
 	computerHomeId: text('computer_home_id'),
 	computerWallpaper: text('computer_wallpaper'),
+	// When the arcade round you're playing started, in real time (ms since
+	// the epoch), so the server can tell how long you played; null = none.
+	arcadeStartedAt: integer('arcade_started_at'),
 
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()

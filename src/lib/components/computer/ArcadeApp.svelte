@@ -1,11 +1,11 @@
 <script lang="ts">
-	import type { Component } from 'svelte';
+	import { onDestroy, type Component } from 'svelte';
 	import type { Game } from '$lib/server/db/schema';
 	import type { ArcadeSummary } from '$lib/server/services/arcadeService';
 	import { DAYS_PER_WEEK, durationLabel } from '$lib/game/clock';
 	import { weekOf } from '$lib/game/finance';
 	import { formatMoney } from '$lib/game/money';
-	import { ARCADE_GAMES, ARCADE_ROUND_MINUTES, ARCADE_WEEKLY_PRIZE, boardNow, topsBoard, type ArcadeGame, type ArcadeId } from '$lib/game/arcade';
+	import { ARCADE_GAMES, ARCADE_WEEKLY_PRIZE, arcadeMinutes, boardNow, topsBoard, type ArcadeGame, type ArcadeId } from '$lib/game/arcade';
 	import { getCityActions } from '$lib/components/game/cityContext';
 	import MergeGame from './arcade/MergeGame.svelte';
 	import BlocksGame from './arcade/BlocksGame.svelte';
@@ -17,7 +17,8 @@
 	/**
 	 * The Arcade: five small games on the home computer, each with a weekly
 	 * leaderboard against rivals online. Top a board when the week ends for a
-	 * prize. A round takes ARCADE_ROUND_MINUTES; the score is sent when it ends.
+	 * prize. Time passes as you play (a real minute is a game minute): the server
+	 * times the round from its start to the score being sent.
 	 */
 	let { game, arcade }: { game: Game; arcade: ArcadeSummary } = $props();
 
@@ -47,7 +48,17 @@
 	let score = $state(0);
 	/** Round number, so Play again mounts a fresh game. */
 	let round = $state(0);
-	let result = $state<{ score: number; best: number; newBest: boolean } | null>(null);
+	let result = $state<{ score: number; best: number; newBest: boolean; minutes: number } | null>(null);
+	/** Real time since the round started, shown while you play (the server keeps its own). */
+	let startedAt = 0;
+	let elapsed = $state(0);
+	let ticker: ReturnType<typeof setInterval> | null = null;
+
+	function stopTicker() {
+		if (ticker) clearInterval(ticker);
+		ticker = null;
+	}
+	onDestroy(stopTicker);
 
 	function choose(g: ArcadeGame) {
 		blip();
@@ -55,19 +66,27 @@
 		stage = 'ready';
 	}
 
-	function play() {
+	async function play() {
+		if (!open) return;
+		const ok = await city.act(`arcade-start:${open.id}`, `/api/games/${game.id}/computer/arcade/start`);
+		if (!ok) return;
 		score = 0;
 		result = null;
 		round++;
 		stage = 'playing';
+		startedAt = Date.now();
+		elapsed = 0;
+		stopTicker();
+		ticker = setInterval(() => (elapsed = Date.now() - startedAt), 1000);
 		start();
 	}
 
 	async function finish(final: number) {
 		if (!open || stage !== 'playing') return;
 		stage = 'sending';
+		stopTicker();
 		const sent = await city.act(`arcade:${open.id}`, `/api/games/${game.id}/computer/arcade`, { arcadeId: open.id, score: final });
-		result = sent ? { score: sent.score, best: sent.best, newBest: sent.newBest } : null;
+		result = sent ? { score: sent.score, best: sent.best, newBest: sent.newBest, minutes: sent.minutes } : null;
 		if (sent) city.setNotice(city.passedOutNotice(sent));
 		score = final;
 		stage = 'done';
@@ -141,8 +160,8 @@
 				</div>
 				<p class="text-sm arcade-dim mt-1">
 					Five games, a leaderboard each. Top a board when the week ends and win
-					<span class="arcade-gold font-bold">{formatMoney(ARCADE_WEEKLY_PRIZE)}</span>. Boards close {closes}. A round takes
-					{durationLabel(ARCADE_ROUND_MINUTES)}.
+					<span class="arcade-gold font-bold">{formatMoney(ARCADE_WEEKLY_PRIZE)}</span>. Boards close {closes}. Time passes as you
+					play: a minute here is a minute in your day.
 				</p>
 			</div>
 			<div class="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-3">
@@ -184,9 +203,10 @@
 		{@const Play = GAMES[open.id]}
 		<div class="h-full flex flex-col" style={tint(open)}>
 			<div class="flex items-center gap-3 px-4 py-2.5 border-b border-[var(--arcade-grid)]">
-				<button type="button" class="arcade-btn-alt !py-1 !px-3 text-sm" onclick={back} disabled={stage === 'sending'}>← Arcade</button>
+				<button type="button" class="arcade-btn-alt !py-1 !px-3 text-sm" onclick={back} disabled={stage === 'sending' || stage === 'playing'}>← Arcade</button>
 				<h2 class="text-lg font-black arcade-tint flex-1 truncate">{open.title}</h2>
 				{#if stage === 'playing'}
+					<span class="text-xs tabular-nums arcade-dim" title="Game time passing as you play">⏱ {durationLabel(arcadeMinutes(elapsed))}</span>
 					<span class="text-sm font-bold tabular-nums arcade-gold">{fmt(score)}</span>
 					<button type="button" class="arcade-btn-alt !py-1 !px-3 text-sm" onclick={() => finish(score)}>End round</button>
 				{/if}
@@ -206,6 +226,7 @@
 							<p class="text-5xl font-black tabular-nums arcade-gold mt-2">{fmt(score)}</p>
 							<p class="text-sm arcade-dim">{open.unit}</p>
 							{#if result}
+								<p class="mt-1 text-xs arcade-dim">{durationLabel(result.minutes)} went by</p>
 								{#if result.newBest}
 									<p class="mt-3 font-black arcade-pink">New best this week!</p>
 								{:else}
@@ -230,7 +251,8 @@
 						<div class="arcade-panel p-6 text-center w-full max-w-md">
 							<p class="text-sm arcade-dim">{open.pitch}</p>
 							<p class="text-sm mt-3">{open.howTo}</p>
-							<button type="button" class="arcade-btn mt-5" onclick={play} disabled={city.busy() !== null}>Play · {durationLabel(ARCADE_ROUND_MINUTES)}</button>
+							<button type="button" class="arcade-btn mt-5" onclick={play} disabled={city.busy() !== null}>Play</button>
+							<p class="text-xs arcade-dim mt-3">Time passes as you play: a minute here is a minute in your day.</p>
 						</div>
 					{/if}
 				</div>

@@ -13,8 +13,8 @@ import { spendTime } from '$lib/game/needs';
 import { formatMoney } from '$lib/game/money';
 import { weekOf, weekStartDay } from '$lib/game/finance';
 import {
-	ARCADE_ROUND_MINUTES,
 	ARCADE_WEEKLY_PRIZE,
+	arcadeMinutes,
 	getArcadeGame,
 	parseArcadeScore,
 	topsBoard,
@@ -34,7 +34,19 @@ export interface ArcadeSummary {
  */
 class ArcadeService {
 	/**
-	 * A round played: ARCADE_ROUND_MINUTES pass and the score is recorded
+	 * A round starts: stamp the real time, so `play` can tell how long it took.
+	 * No game time passes yet. Starting again restarts the stamp.
+	 */
+	async start(gameId: number, userId: number): Promise<{ ok: true } | null> {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		computerService.assertAtComputer(game);
+		await db.update(games).set({ arcadeStartedAt: Date.now(), updatedAt: new Date() }).where(eq(games.id, gameId));
+		return { ok: true };
+	}
+
+	/**
+	 * A round played: the real minutes since `start` pass (arcadeMinutes) and the score is recorded
 	 * against this week. As at the casino, crossing into a new hour counts as a
 	 * stretch at home and rolls an encounter; within the hour it's left alone.
 	 */
@@ -43,7 +55,7 @@ class ArcadeService {
 		userId: number,
 		arcadeId: string,
 		rawScore: unknown
-	): Promise<(ActionResult & { score: number; best: number; newBest: boolean }) | null> {
+	): Promise<(ActionResult & { score: number; best: number; newBest: boolean; minutes: number }) | null> {
 		const game = await gameService.getGameById(gameId, userId);
 		if (!game) return null;
 		const arcade = getArcadeGame(arcadeId);
@@ -51,6 +63,8 @@ class ArcadeService {
 		const score = parseArcadeScore(rawScore);
 		if (score === null) throw new GameActionError('score must be a whole number', 400);
 		computerService.assertAtComputer(game);
+		if (game.arcadeStartedAt === null) throw new GameActionError('Start a round first', 409);
+		const minutes = arcadeMinutes(Date.now() - game.arcadeStartedAt);
 
 		const week = weekOf(game.day);
 		const before = (await this.summary(game)).week[arcade.id] ?? null;
@@ -64,7 +78,7 @@ class ArcadeService {
 			minute: game.minute
 		});
 
-		const spent = spendTime(game, ARCADE_ROUND_MINUTES);
+		const spent = spendTime(game, minutes);
 		const newHour = spent.set.hour !== game.hour || spent.set.day !== game.day;
 		const encounter =
 			spent.passedOut !== null
@@ -74,7 +88,7 @@ class ArcadeService {
 					: {};
 		const [updated] = await db
 			.update(games)
-			.set({ ...encounter, ...spent.set, updatedAt: new Date() })
+			.set({ arcadeStartedAt: null, ...encounter, ...spent.set, updatedAt: new Date() })
 			.where(eq(games.id, gameId))
 			.returning();
 		memoryService.summariseEnded(gameId, userId);
@@ -85,7 +99,8 @@ class ArcadeService {
 			passedOut: spent.passedOut,
 			score,
 			best: Math.max(score, before ?? 0),
-			newBest: before === null || score > before
+			newBest: before === null || score > before,
+			minutes
 		};
 	}
 
