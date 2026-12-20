@@ -6,6 +6,16 @@
 
 export const CASINO_LOCATION_ID = 'casino';
 
+/**
+ * The Gilded Ace's phone app: the same games from anywhere, at any hour.
+ * At the casino while it's open you're at the tables; anywhere else (or
+ * there after closing) you're playing online. Rounds take the same time.
+ */
+export const ONLINE_CASINO_NAME = 'Gilded Ace Online';
+
+/** Rounds of history the app shows at a time (more load on request). */
+export const HISTORY_PAGE = 30;
+
 /** Minutes of clock each round takes (a long night at the tables burns time and fatigue). */
 export const SLOT_SPIN_MINUTES = 1;
 export const ROULETTE_SPIN_MINUTES = 2;

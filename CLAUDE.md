@@ -134,6 +134,16 @@ time-passing screen) and **need levels** (`--need-<tone>`, fine → critical,
 bubbles are the main thing to look at there, and the user chose colour over
 white (too bright) and grey (blended in). Theirs stay dark grey.
 
+**The casino app is the one loud exception** (the user asked for "flashy
+colors, tons of bullshit everywhere"): purple/wine background, gold rims,
+neon text, chasing marquee bulbs, poker chips, green felt, a red slot
+cabinet, a flashing WINNER banner and a coin shower on wins. It still goes
+through custom properties (`--casino-*`) and classes (`.casino-*`) in
+`app.css`, used only under `.casino`; animations stop with reduced motion.
+Those classes are unlayered CSS, so they beat Tailwind utilities on the same
+property: don't set a colour in a `.casino-*` class that a component
+overrides with a utility.
+
 `src/routes/hero/` is the template's standalone GitHub banner and doesn't use
 `app.css` — ignore it for theming.
 
@@ -281,7 +291,7 @@ rendered inside the phone: **Messages** (contacts, and their threads),
 `HousingPanel part="owed"`, `PortfolioCard`), **News** (`WhatsOnPanel`),
 **Career** (`CareerPanel part="mine"`), **Skills**, **People** (favours,
 coworkers, regulars), **Business**, **Reputation**, **Goals**, **Memories**
-(Remembered). Badges: unread texts, feed lines since you last opened
+(Remembered), **Casino** (`CasinoApp`). Badges: unread texts, feed lines since you last opened
 Activity (`localStorage phoneFeedSeen:<gameId>`), meetups, open favours,
 raise requests, rent owed; their sum shows on the closed phone.
 
@@ -292,12 +302,12 @@ raise requests, rent owed; their sum shows on the closed phone.
 - **Actions:** on the city page the phone's panels act through the page
   (`getCityActions()`); elsewhere `PhoneBody` sets the same context with its
   own runner (no time-passing screen, notices inside the phone).
-- **Markets, Spark, Lens and text threads open inside the phone too.** Each
+- **Markets, Spark, Lens, the casino and text threads open inside the phone too.** Each
   is a component in `$lib/components/apps/` (`MarketsApp`, `SparkApp`,
-  `LensApp`, `TextThread`) with an `embedded` prop, used by both its page
-  (`/markets`, `/apps/dating`, `/apps/social`, `/phone/[characterId]`, now
+  `LensApp`, `CasinoApp`, `TextThread`) with an `embedded` prop, used by both its page
+  (`/markets`, `/apps/dating`, `/apps/social`, `/casino`, `/phone/[characterId]`, now
   thin wrappers) and the phone, with the same data: `marketsData` /
-  `sparkData` / `lensData` / `threadData` in `phoneData.ts`, for the phone
+  `sparkData` / `lensData` / `casinoData` / `threadData` in `phoneData.ts`, for the phone
   through `GET /api/phone-app/[app]` and
   `GET /api/phone-app/thread/[characterId]`. They lay out by **container
   queries** (`@container`, `@2xl:`), not viewport breakpoints, so they fit
@@ -734,7 +744,36 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
     `CASINO_FEED_THRESHOLD`+ either way, and the top slot lines, go to the feed.
   - `POST /api/games/[gameId]/casino/slots` (`{ bet }`), `…/casino/roulette`
     (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
-    (`{ bet }`), `…/blackjack/hit|stand|double`.
+    (`{ bet }`), `…/blackjack/hit|stand|double`, `…/casino/history`
+    (`{ before }`, a round id: the next page of history).
+- **The casino app** (`CasinoApp.svelte`, `$lib/components/apps/casino/`):
+  tabs Lobby (where you're playing, this session and all time, the three
+  games with their totals), Slots, Roulette, Blackjack, History (totals per
+  game: rounds, share returned, net, biggest win; every round, newest first,
+  `HISTORY_PAGE` at a time with Show more). **The `/casino` page is the same
+  component** at the tables (shows you out once it closes, unless a hand is
+  on the table); **the phone's Casino app plays online from anywhere at any
+  hour** (`ONLINE_CASINO_NAME`, Gilded Ace Online). The server decides which:
+  `atTables(game)` (at the casino while it's open), so the only differences
+  are the feed wording ("at The Gilded Ace" / "on Gilded Ace Online") and the
+  hourly encounter's activity (`'gambled:online'`: "playing casino games on
+  their phone"). Same limits, payouts and minutes either way, still not
+  during a live encounter. Data: `casinoData` in `phoneData.ts` (hand,
+  `atTables`, first page of history, `casinoService.stats`). The app keeps
+  its own copy of the life from the first load (each round returns it), and
+  in the phone calls `invalidateAll()` after each round so the phone's clock
+  and the page behind catch up without resetting it.
+  - **History** (`casino_rounds`, one row per finished round: kind, stake,
+    returned, a short `detail` line, `online`, the game time it ended),
+    written by `casinoService.record` from slots, roulette and blackjack's
+    `settle`; each result carries its `round` so the app adds it at once.
+    Rounds before the table existed aren't in it (the all-time figure is
+    `games.casinoNet`, which they are in).
+  - **Look:** see Theme (the casino exception). `WinBanner` (Winner! /
+    Big win!! at 4× the stake / Jackpot!!! at 20×) and `CoinShower` show each
+    round's result; `BetPicker` is poker chips coloured by value.
+  - Built to drop into another host (the home computer): it only needs
+    `data` and `embedded`, and lays out by container queries.
 
 ### The money app: banking, credit, orders (`finance.ts`, `financeService.ts`, `MarketsApp.svelte`)
 

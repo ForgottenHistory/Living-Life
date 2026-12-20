@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, uniqueIndex, index, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
@@ -843,6 +843,33 @@ export const blackjackHands = sqliteTable('blackjack_hands', {
 });
 
 export type BlackjackHand = typeof blackjackHands.$inferSelect;
+
+/**
+ * Every finished round at the casino or in its phone app, for the app's
+ * history and stats: the game, the stake (doubled included), what came back
+ * (stake included), a short line of what happened, where (online = from the
+ * phone, anywhere but the casino floor) and the game time it ended.
+ */
+export const casinoRounds = sqliteTable(
+	'casino_rounds',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		kind: text('kind').$type<'slots' | 'roulette' | 'blackjack'>().notNull(),
+		stake: real('stake').notNull(),
+		returned: real('returned').notNull(),
+		detail: text('detail').notNull(),
+		online: integer('online', { mode: 'boolean' }).notNull().default(false),
+		day: integer('day').notNull(),
+		hour: integer('hour').notNull(),
+		minute: integer('minute').notNull()
+	},
+	(table) => [index('casino_rounds_game').on(table.gameId)]
+);
+
+export type CasinoRound = typeof casinoRounds.$inferSelect;
 
 /**
  * A business you own in this life ($lib/game/business.ts BUSINESSES, keyed by
