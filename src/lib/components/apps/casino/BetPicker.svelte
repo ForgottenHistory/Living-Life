@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatMoney } from '$lib/game/money';
 	import { BET_LIMITS, betProblem, type CasinoGame } from '$lib/game/casino';
+	import { chip as chipSound } from './sounds.svelte';
 
 	/** The stake for the next round: poker chips, or any whole amount within the table's limits. */
 	let {
@@ -13,7 +14,9 @@
 	const CHIPS: Record<CasinoGame, number[]> = {
 		slots: [1, 5, 10, 25, 50, 100],
 		roulette: [5, 10, 25, 50, 100, 250, 500],
-		blackjack: [10, 20, 50, 100, 250, 500]
+		blackjack: [10, 20, 50, 100, 250, 500],
+		mines: [1, 5, 10, 25, 50, 100, 250, 500],
+		crash: [1, 5, 10, 25, 50, 100, 250, 500]
 	};
 
 	/** Chip colours by value, as on a real table. */
@@ -41,7 +44,10 @@
 		{#each CHIPS[kind] as chip (chip)}
 			<button
 				type="button"
-				onclick={() => (bet = chip)}
+				onclick={() => {
+					bet = chip;
+					chipSound();
+				}}
 				{disabled}
 				aria-pressed={bet === chip}
 				class="casino-chip"

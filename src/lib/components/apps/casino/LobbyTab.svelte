@@ -3,23 +3,27 @@
 	import { getLocation, hoursLabel } from '$lib/game/city';
 	import {
 		BET_LIMITS,
-		BLACKJACK_HAND_MINUTES,
+		CASINO_GAMES,
 		CASINO_LOCATION_ID,
+		GAME_LABEL,
 		ONLINE_CASINO_NAME,
-		ROULETTE_SPIN_MINUTES,
-		SLOT_SPIN_MINUTES,
+		vipStatus,
 		type CasinoGame
 	} from '$lib/game/casino';
-	import { neonGain, signed, type Hand, type Tally } from './shared';
+	import GameIcon from './GameIcon.svelte';
+	import VipBadge from './VipBadge.svelte';
+	import { GAME_NEON, neonGain, signed, type Board, type Hand, type Rocket, type Tally } from './shared';
 
-	/** The front page: where you're playing, how you're doing, and the three games as lit signs. */
+	/** The front page: where you're playing, your VIP level, and every game as a lit icon tile. */
 	let {
 		atTables,
 		session,
 		allTime,
 		stats,
 		hand,
-		onPlay
+		board,
+		rocket,
+		onOpen
 	}: {
 		atTables: boolean;
 		/** Up or down since the app (or page) was opened. */
@@ -28,46 +32,51 @@
 		allTime: number;
 		stats: Record<CasinoGame | 'all', Tally>;
 		hand: Hand | null;
-		onPlay: (kind: CasinoGame) => void;
+		board: Board | null;
+		rocket: Rocket | null;
+		onOpen: (screen: CasinoGame | 'stats' | 'history') => void;
 	} = $props();
 
 	const casino = getLocation(CASINO_LOCATION_ID);
 
-	const GAMES: { id: CasinoGame; label: string; glyph: string; blurb: string; minutes: number; neon: string; ring: string }[] = [
-		{
-			id: 'slots',
-			label: 'Slots',
-			glyph: '7',
-			blurb: 'Three reels. Line up the sevens. Stars pay on their own!',
-			minutes: SLOT_SPIN_MINUTES,
-			neon: 'casino-neon-pink',
-			ring: 'border-[var(--casino-pink)] shadow-[0_0_18px_var(--casino-pink)]'
-		},
-		{
-			id: 'roulette',
-			label: 'Roulette',
-			glyph: '◎',
-			blurb: 'Red or black? Odd or even? Or bet it all on one number.',
-			minutes: ROULETTE_SPIN_MINUTES,
-			neon: 'casino-neon-cyan',
-			ring: 'border-[var(--casino-cyan)] shadow-[0_0_18px_var(--casino-cyan)]'
-		},
-		{
-			id: 'blackjack',
-			label: 'Blackjack',
-			glyph: '♠',
-			blurb: 'Beat the dealer to 21. Naturals pay 3 to 2.',
-			minutes: BLACKJACK_HAND_MINUTES,
-			neon: 'casino-neon-green',
-			ring: 'border-[var(--casino-green)] shadow-[0_0_18px_var(--casino-green)]'
-		}
-	];
+	/** The ring round each game's icon, in its neon colour. */
+	const RING: Record<CasinoGame, string> = {
+		slots: 'border-[var(--casino-pink)]',
+		roulette: 'border-[var(--casino-cyan)]',
+		blackjack: 'border-[var(--casino-green)]',
+		mines: 'border-[var(--casino-gold)]',
+		crash: 'border-[var(--casino-red)]'
+	};
+	const BLURB: Record<CasinoGame, string> = {
+		slots: 'Line up the 7s',
+		roulette: 'Red or black?',
+		blackjack: 'Beat the dealer',
+		mines: 'Dodge the bombs',
+		crash: 'Cash out in time'
+	};
+
+	let vip = $derived(vipStatus(stats.all.staked));
+
+	/** A game with a round left open: shown on its tile. */
+	function waiting(g: CasinoGame): string | null {
+		if (g === 'blackjack' && hand && hand.outcome === null) return 'Hand on the table!';
+		if (g === 'mines' && board && board.outcome === null) return 'Board open!';
+		if (g === 'crash' && rocket && rocket.outcome === null) return 'In the air!';
+		return null;
+	}
 </script>
 
 <div class="space-y-5">
 	<div class="casino-panel p-4">
-		<p class="text-xs font-black uppercase tracking-[0.25em] casino-neon-pink">{atTables ? '♦ At the tables ♦' : '♦ Playing online ♦'}</p>
-		<p class="mt-1 text-lg font-black casino-neon-gold">{atTables ? casino.name : ONLINE_CASINO_NAME}</p>
+		<div class="flex items-start justify-between gap-3">
+			<div class="min-w-0">
+				<p class="text-xs font-black uppercase tracking-[0.25em] casino-neon-pink">{atTables ? '♦ At the tables ♦' : '♦ Playing online ♦'}</p>
+				<p class="mt-1 text-lg font-black casino-neon-gold">{atTables ? casino.name : ONLINE_CASINO_NAME}</p>
+			</div>
+			<button type="button" onclick={() => onOpen('stats')} class="flex-shrink-0 transition hover:scale-105" title="VIP & stats">
+				<VipBadge level={vip.current} />
+			</button>
+		</div>
 		<p class="text-sm text-[var(--casino-text-dim)] mt-1">
 			{atTables
 				? `Open ${hoursLabel(casino)}. People here may notice you after an hour at the tables.`
@@ -85,38 +94,50 @@
 		</div>
 	</div>
 
-	<div class="grid gap-4 @2xl:grid-cols-3">
-		{#each GAMES as g (g.id)}
+	<div class="grid grid-cols-2 @md:grid-cols-3 gap-3">
+		{#each CASINO_GAMES as g (g)}
+			{@const note = waiting(g)}
 			<button
 				type="button"
-				onclick={() => onPlay(g.id)}
-				class="casino-panel p-4 text-left flex gap-4 items-start transition hover:scale-[1.02] hover:brightness-125"
+				onclick={() => onOpen(g)}
+				class="casino-panel p-3 flex flex-col items-center text-center gap-1.5 transition hover:scale-[1.04] hover:brightness-125"
 			>
-				<span
-					class="w-14 h-14 rounded-2xl border-2 bg-[var(--casino-ink)] flex items-center justify-center text-3xl font-black flex-shrink-0 {g.ring} {g.neon}"
-					aria-hidden="true">{g.glyph}</span
-				>
-				<span class="min-w-0 flex-1">
-					<span class="flex items-baseline justify-between gap-2">
-						<span class="text-xl font-black uppercase tracking-wider {g.neon}">{g.label}</span>
-						{#if g.id === 'blackjack' && hand && hand.outcome === null}
-							<span class="text-[0.65rem] font-black uppercase tracking-wider casino-neon-gold animate-pulse">Hand on the table!</span>
-						{/if}
-					</span>
-					<span class="block text-sm text-[var(--casino-text)] mt-0.5">{g.blurb}</span>
-					<span class="block text-xs text-[var(--casino-text-dim)] mt-2 tabular-nums">
-						{formatMoney(BET_LIMITS[g.id].min)}–{formatMoney(BET_LIMITS[g.id].max)} · {g.minutes} min a round
-					</span>
-					{#if stats[g.id].rounds > 0}
-						<span class="block text-xs mt-1 font-bold tabular-nums text-[var(--casino-text-dim)]">
-							{stats[g.id].rounds}
-							{stats[g.id].rounds === 1 ? 'round' : 'rounds'} ·
-							<span class={neonGain(stats[g.id].net)}>{signed(stats[g.id].net)}</span>
-						</span>
-					{/if}
-					<span class="mt-3 inline-block casino-btn !py-1.5 !px-4 text-xs">Play now</span>
+				<span class="w-16 h-16 rounded-2xl border-2 bg-[var(--casino-ink)] flex items-center justify-center {RING[g]} {GAME_NEON[g]}">
+					<GameIcon kind={g} class="w-10 h-10" />
+				</span>
+				<span class="text-base font-black uppercase tracking-wider {GAME_NEON[g]}">{GAME_LABEL[g]}</span>
+				{#if note}
+					<span class="text-[0.65rem] font-black uppercase tracking-wider casino-neon-gold animate-pulse">{note}</span>
+				{:else}
+					<span class="text-xs text-[var(--casino-text)]">{BLURB[g]}</span>
+				{/if}
+				<span class="text-[0.65rem] text-[var(--casino-text-dim)] tabular-nums">
+					{formatMoney(BET_LIMITS[g].min)}–{formatMoney(BET_LIMITS[g].max)}{#if stats[g].rounds > 0}{' · '}<span class={neonGain(stats[g].net)}
+							>{signed(stats[g].net)}</span
+						>{/if}
 				</span>
 			</button>
 		{/each}
+		<button
+			type="button"
+			onclick={() => onOpen('stats')}
+			class="casino-panel p-3 flex flex-col items-center text-center gap-1.5 transition hover:scale-[1.04] hover:brightness-125"
+		>
+			<span class="w-16 h-16 rounded-2xl border-2 border-[var(--casino-purple)] bg-[var(--casino-ink)] flex items-center justify-center casino-neon-pink">
+				<GameIcon kind="stats" class="w-10 h-10" />
+			</span>
+			<span class="text-base font-black uppercase tracking-wider casino-neon-pink">VIP</span>
+			<span class="text-xs text-[var(--casino-text)]">Level & stats</span>
+		</button>
 	</div>
+
+	<button
+		type="button"
+		onclick={() => onOpen('history')}
+		class="w-full casino-panel px-4 py-3 flex items-center gap-3 transition hover:brightness-125"
+	>
+		<GameIcon kind="history" class="w-6 h-6 casino-neon-cyan" />
+		<span class="font-black uppercase tracking-wider casino-neon-cyan">History</span>
+		<span class="ml-auto text-xs text-[var(--casino-text-dim)] tabular-nums">{stats.all.rounds} {stats.all.rounds === 1 ? 'round' : 'rounds'}</span>
+	</button>
 </div>

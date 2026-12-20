@@ -4,9 +4,13 @@
 	import BetPicker from './BetPicker.svelte';
 	import WinBanner from './WinBanner.svelte';
 	import { FRAME_MS, WHEEL_MS, reducedMotion, sleep, type Play } from './shared';
+	import * as sound from './sounds.svelte';
 
 	/** European wheel, one bet a spin, on the baize. */
 	let { money, bet = $bindable(), busy, play }: { money: number; bet: number; busy: boolean; play: Play } = $props();
+
+	/** The ball bouncing into its pocket before the result shows (matches `ballDrop`). */
+	const BALL_SETTLE_MS = 350;
 
 	let pickKind = $state<RouletteBet['kind']>('red');
 	let pickDozen = $state<1 | 2 | 3>(1);
@@ -39,7 +43,7 @@
 	function square(picked: boolean, tone = ''): string {
 		return `px-2 py-2.5 rounded-lg text-sm font-black uppercase tracking-wide border-2 transition ${tone} ${
 			picked
-				? 'border-[var(--casino-gold)] shadow-[0_0_14px_var(--casino-gold)] scale-[1.04]'
+				? 'border-[var(--casino-gold)] shadow-[0_0_7px_color-mix(in_srgb,var(--casino-gold)_45%,transparent)] scale-[1.04]'
 				: 'border-[var(--casino-cream)]/60 hover:border-[var(--casino-gold-light)]'
 		}`;
 	}
@@ -48,12 +52,14 @@
 		spinning = true;
 		result = null;
 		const stake = bet;
+		sound.ballLaunch();
 		const request = play('roulette', { bet, pick });
 		if (!reducedMotion()) {
 			const until = performance.now() + WHEEL_MS;
 			let delay = FRAME_MS;
 			while (performance.now() < until) {
 				wheel = Math.floor(Math.random() * ROULETTE_NUMBERS);
+				sound.ballTick();
 				await sleep(delay);
 				delay *= 1.08;
 			}
@@ -61,8 +67,11 @@
 		const done = await request;
 		if (done) {
 			wheel = done.number;
+			sound.ballDrop();
+			if (!reducedMotion()) await sleep(BALL_SETTLE_MS);
 			result = { won: done.won, payout: done.payout, net: done.net, stake };
 			rounds++;
+			sound.result(done.net, stake);
 		} else wheel = null;
 		spinning = false;
 	}
@@ -77,7 +86,7 @@
 				<div class="casino-wheel absolute inset-0 {spinning ? 'casino-wheel-spin' : ''}"></div>
 				<div class="absolute inset-0 flex items-center justify-center">
 					<div
-						class="w-16 h-16 rounded-full flex items-center justify-center text-3xl font-black tabular-nums border-2 border-[var(--casino-gold-light)] shadow-[0_0_16px_var(--casino-gold)] {wheel ===
+						class="w-16 h-16 rounded-full flex items-center justify-center text-3xl font-black tabular-nums border-2 border-[var(--casino-gold-light)] shadow-[0_0_8px_color-mix(in_srgb,var(--casino-gold)_45%,transparent)] {wheel ===
 						null
 							? 'bg-[var(--casino-ink)] text-[var(--casino-gold)]'
 							: POCKET[rouletteColour(wheel)]}"
@@ -98,7 +107,10 @@
 		</div>
 		<div class="grid grid-cols-3 gap-2">
 			{#each PICKS as p (p.kind)}
-				<button type="button" onclick={() => (pickKind = p.kind)} disabled={busy || spinning} class={square(pickKind === p.kind, p.tone)}>
+				<button type="button" onclick={() => {
+						pickKind = p.kind;
+						sound.chip();
+					}} disabled={busy || spinning} class={square(pickKind === p.kind, p.tone)}>
 					{p.label} <span class="block text-[0.65rem] opacity-80">{p.pays}</span>
 				</button>
 			{/each}
@@ -106,7 +118,10 @@
 		{#if pickKind === 'dozen'}
 			<div class="grid grid-cols-3 gap-2">
 				{#each DOZENS as d (d)}
-					<button type="button" onclick={() => (pickDozen = d)} disabled={busy || spinning} class="{square(pickDozen === d)} tabular-nums">
+					<button type="button" onclick={() => {
+							pickDozen = d;
+							sound.chip();
+						}} disabled={busy || spinning} class="{square(pickDozen === d)} tabular-nums">
 						{(d - 1) * 12 + 1}–{d * 12}
 					</button>
 				{/each}

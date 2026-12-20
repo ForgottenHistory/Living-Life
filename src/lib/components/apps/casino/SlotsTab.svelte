@@ -4,6 +4,10 @@
 	import BetPicker from './BetPicker.svelte';
 	import WinBanner from './WinBanner.svelte';
 	import { FRAME_MS, SPIN_MS, reducedMotion, sleep, type Play } from './shared';
+	import * as sound from './sounds.svelte';
+
+	/** Gap between one reel stopping and the next. */
+	const STOP_GAP_MS = 220;
 
 	/** Three reels, one line, in a red cabinet with lights on top. */
 	let { money, bet = $bindable(), busy, play }: { money: number; bet: number; busy: boolean; play: Play } = $props();
@@ -28,19 +32,36 @@
 		spinning = true;
 		result = null;
 		const stake = bet;
+		sound.lever();
 		const request = play('slots', { bet });
 		if (!reducedMotion()) {
 			const until = performance.now() + SPIN_MS;
 			while (performance.now() < until) {
 				reels = [0, 1, 2].map(() => REEL[Math.floor(Math.random() * REEL.length)].symbol);
+				sound.reelTick();
 				await sleep(FRAME_MS);
 			}
 		}
 		const done = await request;
 		if (done) {
-			reels = done.line;
+			const line: SlotSymbol[] = done.line;
+			if (reducedMotion()) reels = line;
+			else {
+				// The reels slam to a stop one at a time, left to right; the rest keep rolling
+				for (let stop = 0; stop < line.length; stop++) {
+					const until = performance.now() + (stop === 0 ? 0 : STOP_GAP_MS);
+					while (performance.now() < until) {
+						reels = reels.map((r, i) => (i < stop ? line[i] : REEL[Math.floor(Math.random() * REEL.length)].symbol));
+						sound.reelTick();
+						await sleep(FRAME_MS);
+					}
+					reels = reels.map((r, i) => (i <= stop ? line[i] : r));
+					sound.reelStop(stop);
+				}
+			}
 			result = { payout: done.payout, net: done.net, stake };
 			rounds++;
+			sound.result(done.net, stake);
 		}
 		spinning = false;
 	}

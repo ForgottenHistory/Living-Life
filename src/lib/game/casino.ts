@@ -1,5 +1,6 @@
 /**
- * The casino's games: slots, roulette and blackjack. Rules, paytables and
+ * The casino's games: slots, roulette, blackjack, mines and the rocket
+ * (a crash game), and the VIP levels. Rules, paytables and
  * scoring, shared by client and server; pure. The dice are thrown on the
  * server only (`casinoService`), with `crypto.randomInt`.
  */
@@ -20,6 +21,9 @@ export const HISTORY_PAGE = 30;
 export const SLOT_SPIN_MINUTES = 1;
 export const ROULETTE_SPIN_MINUTES = 2;
 export const BLACKJACK_HAND_MINUTES = 3;
+/** Mines and the rocket: charged when the round starts, like a blackjack deal. */
+export const MINES_ROUND_MINUTES = 2;
+export const CRASH_ROUND_MINUTES = 1;
 
 /** Table limits. */
 export const SLOTS_MIN_BET = 1;
@@ -28,16 +32,32 @@ export const ROULETTE_MIN_BET = 5;
 export const ROULETTE_MAX_BET = 500;
 export const BLACKJACK_MIN_BET = 10;
 export const BLACKJACK_MAX_BET = 500;
+export const MINES_MIN_BET = 1;
+export const MINES_MAX_BET = 500;
+export const CRASH_MIN_BET = 1;
+export const CRASH_MAX_BET = 500;
 
 /** A round that wins or loses at least this much goes into the feed. */
 export const CASINO_FEED_THRESHOLD = 1000;
 
-export type CasinoGame = 'slots' | 'roulette' | 'blackjack';
+export type CasinoGame = 'slots' | 'roulette' | 'blackjack' | 'mines' | 'crash';
+
+export const CASINO_GAMES: CasinoGame[] = ['slots', 'roulette', 'blackjack', 'mines', 'crash'];
+
+export const GAME_LABEL: Record<CasinoGame, string> = {
+	slots: 'Slots',
+	roulette: 'Roulette',
+	blackjack: 'Blackjack',
+	mines: 'Mines',
+	crash: 'Rocket'
+};
 
 export const BET_LIMITS: Record<CasinoGame, { min: number; max: number }> = {
 	slots: { min: SLOTS_MIN_BET, max: SLOTS_MAX_BET },
 	roulette: { min: ROULETTE_MIN_BET, max: ROULETTE_MAX_BET },
-	blackjack: { min: BLACKJACK_MIN_BET, max: BLACKJACK_MAX_BET }
+	blackjack: { min: BLACKJACK_MIN_BET, max: BLACKJACK_MAX_BET },
+	mines: { min: MINES_MIN_BET, max: MINES_MAX_BET },
+	crash: { min: CRASH_MIN_BET, max: CRASH_MAX_BET }
 };
 
 /** Why a bet can't be placed, or null. Whole dollars, within limits, affordable. */
@@ -257,3 +277,99 @@ export const OUTCOME_LABEL: Record<BlackjackOutcome, string> = {
 	bust: 'Bust',
 	dealer_blackjack: 'Dealer has blackjack'
 };
+
+// ── Mines ──
+
+/** A 5×5 board; pick how many mines hide in it. */
+export const MINES_TILES = 25;
+export const MINES_MIN = 1;
+export const MINES_MAX = MINES_TILES - 1;
+/** What a fair game would pay is scaled by this (97% returned). */
+export const MINES_RTP = 0.97;
+
+/**
+ * What cashing out pays after `revealed` safe tiles with `mines` on the board,
+ * as a multiple of the stake: the fair odds of getting that far, times
+ * MINES_RTP. 1 before any tile (cashing out then just hands the stake back).
+ */
+export function minesMultiplier(mines: number, revealed: number): number {
+	if (revealed <= 0) return 1;
+	let fair = 1;
+	for (let i = 0; i < revealed; i++) fair *= (MINES_TILES - i) / (MINES_TILES - mines - i);
+	return Math.floor(fair * MINES_RTP * 100) / 100;
+}
+
+/** Why a mine count can't be played, or null. */
+export function minesProblem(mines: unknown): string | null {
+	if (typeof mines !== 'number' || !Number.isInteger(mines) || mines < MINES_MIN || mines > MINES_MAX) {
+		return `Pick ${MINES_MIN} to ${MINES_MAX} mines`;
+	}
+	return null;
+}
+
+// ── The rocket (a crash game) ──
+
+/** The share returned on average, wherever you cash out. */
+export const CRASH_RTP = 0.97;
+/** How fast the multiplier climbs: it doubles every this many milliseconds (real time). */
+export const CRASH_DOUBLE_MS = 6000;
+const CRASH_GROWTH = Math.LN2 / CRASH_DOUBLE_MS;
+
+/**
+ * Where a rocket blows up, from a uniform draw `u` in [0, 1): the chance it
+ * gets past x is CRASH_RTP / x, so a few go off at 1.00× on the pad.
+ */
+export function crashPointFor(u: number): number {
+	return Math.max(1, Math.floor((CRASH_RTP / (1 - u)) * 100) / 100);
+}
+
+/** The multiplier `ms` after lift-off, to the cent. */
+export function crashMultiplierAt(ms: number): number {
+	return Math.floor(Math.exp(CRASH_GROWTH * Math.max(0, ms)) * 100) / 100;
+}
+
+/** Milliseconds after lift-off when the multiplier reaches `multiplier`. */
+export function crashMsFor(multiplier: number): number {
+	return Math.ceil(Math.log(Math.max(1, multiplier)) / CRASH_GROWTH);
+}
+
+/** Why an auto cash-out target won't do, or null (none is fine). */
+export function autoCashoutProblem(target: unknown): string | null {
+	if (target === null || target === undefined) return null;
+	if (typeof target !== 'number' || !Number.isFinite(target) || target < 1.01) return 'Auto cash-out starts at 1.01×';
+	return null;
+}
+
+// ── VIP ──
+
+/**
+ * VIP levels, earned by the money you've staked at the Gilded Ace (every
+ * game, at the tables or online; wins and losses alike). `tier` names the
+ * colour each level wears (`--casino-vip-<tier>`).
+ */
+export const VIP_LEVELS: { level: number; name: string; tier: string; wagered: number }[] = [
+	{ level: 0, name: 'Guest', tier: 'guest', wagered: 0 },
+	{ level: 1, name: 'Bronze', tier: 'bronze', wagered: 1_000 },
+	{ level: 2, name: 'Silver', tier: 'silver', wagered: 5_000 },
+	{ level: 3, name: 'Gold', tier: 'gold', wagered: 20_000 },
+	{ level: 4, name: 'Platinum', tier: 'platinum', wagered: 75_000 },
+	{ level: 5, name: 'Diamond', tier: 'diamond', wagered: 250_000 },
+	{ level: 6, name: 'Diamond Platinum', tier: 'diamond-platinum', wagered: 1_000_000 }
+];
+
+export type VipLevel = (typeof VIP_LEVELS)[number];
+
+/** "VIP 3 · Gold", or "Guest" before the first level. */
+export function vipTitle(v: VipLevel): string {
+	return v.level === 0 ? v.name : `VIP ${v.level} · ${v.name}`;
+}
+
+/** Your level for what you've staked, the next one, and how far along to it (0-1; 1 at the top). */
+export function vipStatus(wagered: number): { current: VipLevel; next: VipLevel | null; progress: number } {
+	let i = 0;
+	while (i + 1 < VIP_LEVELS.length && wagered >= VIP_LEVELS[i + 1].wagered) i++;
+	const current = VIP_LEVELS[i];
+	const next = VIP_LEVELS[i + 1] ?? null;
+	const progress = next ? (wagered - current.wagered) / (next.wagered - current.wagered) : 1;
+	return { current, next, progress: Math.min(1, Math.max(0, progress)) };
+}

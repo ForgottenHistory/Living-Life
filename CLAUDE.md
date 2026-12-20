@@ -30,7 +30,7 @@ the **World panel** and **scene actions** in it (from Tenants), and
 **skills** and training (gym, night classes, cooking at home), **people from
 your routine** (coworkers, regulars, relationship levels, favours), **city
 life** (weekly events, daily news, transport, wardrobe, weekly recap),
-**stocks, a casino and a lottery**, a **bank, credit score and trading orders** in the Markets app, **owning a business**, **the darker
+**stocks, a casino (slots, roulette, blackjack, Mines, Rocket, VIP levels) and a lottery**, a **bank, credit score and trading orders** in the Markets app, **owning a business**, **the darker
 side** (the fixer, heat and arrests, a heist, reputation, a rival), the
 **Spark** dating app, **Lens** social feed and **Hopium** meme coins, **life
 goals**, seasons, a roommate and house parties, and **the home computer** (a
@@ -751,11 +751,42 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
     (`{ bet, pick: { kind, dozen?, number? } }`), `…/casino/blackjack/deal`
     (`{ bet }`), `…/blackjack/hit|stand|double`, `…/casino/history`
     (`{ before }`, a round id: the next page of history).
+  - **Mines** (`mines_rounds`, one board per life like `blackjack_hands`):
+    a 5×5 board (`MINES_TILES`) with 1-24 mines you pick; each gem raises
+    the payout to the fair odds × `MINES_RTP` (`minesMultiplier`). The
+    stake and `MINES_ROUND_MINUTES` are taken on start; turning tiles and
+    cashing out take no time. Cashing out needs one gem at least (else it
+    would be free wagering for VIP). Clearing every gem cashes out by
+    itself. The mines' places aren't sent until it's over (`minesView`).
+    `…/casino/mines/start` (`{ bet, mines }`), `/reveal` (`{ tile }`),
+    `/cashout`.
+  - **Rocket**, a crash game (`crash_rounds`, one per life): the
+    multiplier climbs in **real time** (`crashMultiplierAt`, doubling every
+    `CRASH_DOUBLE_MS`) until it blows up at `crashPointFor(u)` (the chance
+    of passing x is `CRASH_RTP` / x, so ~3% blow on the pad). The server's
+    clock decides (`startedAt`, ms): cashing out pays the multiplier at the
+    moment the request lands. An optional auto cash-out. The page keeps a
+    **watch** request open (`watchRocket`, answers when the flight ends by
+    itself, or after `WATCH_MAX_MS` and the page asks again); a flight left
+    unwatched is settled lazily (`rocketNow`, from `casinoData` and the
+    next launch). Pay-outs settled late use an increment (`payOut`).
+    `CRASH_ROUND_MINUTES` on launch. `…/casino/crash/launch`
+    (`{ bet, auto? }`), `/watch`, `/cashout`.
+  - **VIP levels** (`VIP_LEVELS`, `vipStatus`): by the money staked in
+    `casino_rounds` (every game, win or lose): Guest, then VIP 1 Bronze
+    ($1k) up to VIP 6 Diamond Platinum ($1M). Badge only, no perks (not
+    asked for). Reaching one logs a feed line (`record`) and, in the app, a
+    Level up! overlay with a fanfare. Colours `--casino-vip-<tier>` and
+    `.casino-vip` in `app.css`.
 - **The casino app** (`CasinoApp.svelte`, `$lib/components/apps/casino/`):
-  tabs Lobby (where you're playing, this session and all time, the three
-  games with their totals), Slots, Roulette, Blackjack, History (totals per
-  game: rounds, share returned, net, biggest win; every round, newest first,
-  `HISTORY_PAGE` at a time with Show more). **The `/casino` page is the same
+  **no tab bar** (the user wanted icons): the Lobby (where you're playing,
+  this session and all time, your VIP badge) shows every game as an icon
+  tile (`GameIcon.svelte`, one SVG per game), a VIP tile and a History row;
+  a game screen has a Lobby button (off while a rocket flies) beside its
+  icon and name. Screens: Slots, Roulette, Blackjack, Mines, Rocket, VIP &
+  stats (`StatsTab`: your level and progress, the ladder, totals and each
+  game's rounds / share returned / net), History (every round, newest
+  first, `HISTORY_PAGE` at a time with Show more). **The `/casino` page is the same
   component** at the tables (shows you out once it closes, unless a hand is
   on the table); **the phone's Casino app plays online from anywhere at any
   hour** (`ONLINE_CASINO_NAME`, Gilded Ace Online). The server decides which:
@@ -776,7 +807,17 @@ here (lottery tickets at FreshWay Supermarket's till; at the casino, Play at the
     `games.casinoNet`, which they are in).
   - **Look:** see Theme (the casino exception). `WinBanner` (Winner! /
     Big win!! at 4× the stake / Jackpot!!! at 20×) and `CoinShower` show each
-    round's result; `BetPicker` is poker chips coloured by value.
+    round's result; `BetPicker` is poker chips coloured by value. Glows
+    are kept short and faint (the user found the first version
+    eye-straining): soft halos at under half strength, no stacked ones.
+  - **Sounds** (`casino/sounds.svelte.ts`): made with the Web Audio API,
+    no files. Chips, the lever, reels rattling and stopping one by one,
+    the roulette ball ticking and dropping, cards, a win arpeggio and
+    coins scaled to the win (as `WinBanner`), a loss and a push
+    (`result(net, stake)`), gems climbing in pitch and a boom in Mines, the
+    rocket's engine rising with the multiplier (`engine()`), a VIP fanfare.
+    The speaker button on the sign mutes them
+    (`localStorage casinoMuted`).
   - Built to drop into another host (the home computer): it only needs
     `data` and `embedded`, and lays out by container queries.
 
