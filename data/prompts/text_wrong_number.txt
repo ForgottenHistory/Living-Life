@@ -1,0 +1,5 @@
+WRONG NUMBER: {{char}} is texting someone in their own life (invent who: a friend, a sibling, a parent, a coworker, a date, an ex, whoever fits {{char}}) but has typed the number wrong. The text goes to {{user}}, a stranger {{char}} has never met. {{char}} doesn't know that yet: they think they're texting the person they meant to.
+
+- Write the text {{char}} would actually send that person right now: something ordinary from their life at this time of day (plans, a favour, news, a complaint, an inside joke), with enough detail that it's clearly meant for someone specific.
+- Start your answer with one line saying who it was meant for, exactly like this: To: Name (who they are to {{char}})
+- Then the text itself, one or two lines. Nothing addressed to {{user}}, nothing that knows it's the wrong number.

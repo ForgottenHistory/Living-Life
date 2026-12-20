@@ -1,4 +1,5 @@
 import type { ContactListItem } from '$lib/server/services/contactService';
+import type { UnknownListItem } from '$lib/game/unknownNumbers';
 
 // The sidebar's Phone view, kept across navigation so it shows at once while
 // it refetches (as the encounters store does).
@@ -9,6 +10,8 @@ export interface ContactList {
 	/** False with no active life. */
 	hasLife: boolean;
 	contacts: ContactListItem[];
+	/** Threads with numbers you don't have (wrong numbers, scammers). */
+	unknown?: UnknownListItem[];
 }
 
 let cache: ContactList = { hasLife: true, contacts: [] };

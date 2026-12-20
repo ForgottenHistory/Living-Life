@@ -25,6 +25,7 @@ export const users = sqliteTable('users', {
 	textReactionCooldown: integer('text_reaction_cooldown').notNull().default(4), // Fewest texts of yours between reactions to them (0 = none)
 	textThoughtFrequency: integer('text_thought_frequency').notNull().default(5), // Their inner thought shows every N replies in a text thread (0 = off), Cupid-AI's thought frequency
 	textProactiveChance: integer('text_proactive_chance').notNull().default(20), // Percent chance a contact texts you after an action that turns up no encounter (0 = never), Cupid-AI's proactive messages
+	strangerTextChance: integer('stranger_text_chance').notNull().default(5), // Percent chance a number you don't have texts you after an action that turns up nobody: a wrong number or a scammer (unknownNumbers.ts; 0 = never)
 	textMoodFrequency: integer('text_mood_frequency').notNull().default(5), // A text thread's mood, goal and state are decided again every N replies (0 = only when unset or after time passes)
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
@@ -1310,3 +1311,60 @@ export const characterPlaces = sqliteTable(
 );
 
 export type CharacterPlace = typeof characterPlaces.$inferSelect;
+
+// A thread with a number you don't have (unknownNumberService): someone who
+// got the wrong number (a library character, `characterId`, until you've got
+// talking enough that they go in your phone and the thread moves there), or a
+// scammer (`scamId`, from SCAMS in unknownNumbers.ts). One row per thread.
+export const unknownThreads = sqliteTable('unknown_threads', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	kind: text('kind').notNull(), // 'wrong_number' | 'scam'
+	characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+	scamId: text('scam_id'),
+	number: text('number').notNull(),
+	// Who a wrong number meant to text ("Priya, their sister"), for their replies
+	intended: text('intended'),
+	state: text('state').notNull().default('open'), // UnknownState: 'open' | 'blocked' | 'gone' | 'quiet'
+	// A scammer's ask on the table, and what it's for; null when there's none
+	asking: real('asking'),
+	askPretext: text('ask_pretext'),
+	asksPaid: integer('asks_paid').notNull().default(0),
+	paid: real('paid').notNull().default(0),
+	// The day a skimmed card is drained (a "fee" paid through their link)
+	skimDay: integer('skim_day'),
+	// Nudges sent while you left them on read
+	followUps: integer('follow_ups').notNull().default(0),
+	// You found out (texted a dead number): the feed has said it was a scam
+	revealed: integer('revealed', { mode: 'boolean' }).notNull().default(false),
+	lastReadId: integer('last_read_id').notNull().default(0),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type UnknownThread = typeof unknownThreads.$inferSelect;
+
+// The texts of an unknown thread: yours ('user'), theirs ('assistant') and
+// notices ('system': a payment request, a payment, not delivered).
+export const unknownTexts = sqliteTable('unknown_texts', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	threadId: integer('thread_id')
+		.notNull()
+		.references(() => unknownThreads.id, { onDelete: 'cascade' }),
+	role: text('role').notNull(),
+	content: text('content').notNull(),
+	sentDay: integer('sent_day').notNull(),
+	sentHour: integer('sent_hour').notNull(),
+	sentMinute: integer('sent_minute').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export type UnknownText = typeof unknownTexts.$inferSelect;

@@ -31,6 +31,7 @@ import './catchUps';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
+import { unknownNumberService } from './unknownNumberService';
 import { textService } from './textService';
 
 // Re-exported so endpoints keep importing it from here.
@@ -389,11 +390,14 @@ class GameService {
 
 	/**
 	 * Nobody turned up: someone in your phone may text you instead
-	 * (`textService.textFirst`, in the background). Not if you passed out.
+	 * (`textService.textFirst`, in the background), or a stranger
+	 * (`unknownNumberService`). Not if you passed out.
 	 */
 	maybeTextFirst(game: Game, userId: number, passedOut: number | null): void {
 		if (passedOut !== null || game.encounterCharacterId !== null) return;
 		textService.textFirst(game, userId).catch((error) => console.error('📨 Text out of the blue failed:', error));
+		// And sometimes a number you don't have: a wrong number or a scammer
+		unknownNumberService.maybeText(game, userId);
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

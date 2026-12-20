@@ -40,6 +40,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		textThoughtFrequency: user.textThoughtFrequency,
 		textMoodFrequency: user.textMoodFrequency,
 		textProactiveChance: user.textProactiveChance,
+		strangerTextChance: user.strangerTextChance,
 		userAvatar: activeUserInfo.avatarData || null,
 		userName: activeUserInfo.name
 	});
@@ -52,7 +53,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -90,6 +91,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		autoWorldStateMaxMessages?: number;
 		textImageCooldown?: number;
 		textProactiveChance?: number;
+		strangerTextChance?: number;
 		textReactionCooldown?: number;
 		textThoughtFrequency?: number;
 		textMoodFrequency?: number;
@@ -120,6 +122,19 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 			return json({ error: 'The chance of a text must be a whole percent, 0-100' }, { status: 400 });
 		}
 		updateData.textProactiveChance = textProactiveChance;
+	}
+
+	// Chance of a text from a number you don't have: a whole percent, 0 for never
+	if (strangerTextChance !== undefined) {
+		if (
+			typeof strangerTextChance !== 'number' ||
+			!Number.isInteger(strangerTextChance) ||
+			strangerTextChance < 0 ||
+			strangerTextChance > 100
+		) {
+			return json({ error: 'The chance of a stranger texting must be a whole percent, 0-100' }, { status: 400 });
+		}
+		updateData.strangerTextChance = strangerTextChance;
 	}
 
 	// Replies between photos: a whole number, 0 for none
@@ -156,5 +171,5 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textProactiveChance, strangerTextChance });
 };

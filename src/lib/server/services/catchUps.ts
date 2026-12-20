@@ -27,6 +27,8 @@ import './memecoinService';
 import './goalsService';
 import './homeLifeService';
 
+import './unknownNumberService';
+
 // Last: Monday's payments come after the week's income, and the day's
 // net worth after everything else
 import './financeService';

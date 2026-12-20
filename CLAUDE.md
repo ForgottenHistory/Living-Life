@@ -318,7 +318,8 @@ raise requests, rent owed; their sum shows on the closed phone.
   queries** (`@container`, `@2xl:`), not viewport breakpoints, so they fit
   the phone's width. **Any link to `/phone/<id>` inside the phone opens that
   thread in the phone** (`onLink`). The embedded thread has no portrait or
-  Remembered panel, uses `ChatInput compact`, and moves its `MeetupModal`
+  Remembered panel (the phone's header shows their face, name and how close
+  you are; mood, state and a meetup sit as small chips over the texts), and moves its `MeetupModal`
   out to `document.body` (the phone is a transformed box, which would trap a
   fixed dialog).
 - **A new system's status card becomes an app (or joins one) in
@@ -1839,6 +1840,78 @@ mutual (giving yours or getting theirs both count).
   inits the socket).
 - **Not yet:** characters texting first on their own schedule (only after
   your actions).
+
+- **Looks like a messaging app** (the user found the old bar "a whole bunch
+  of elements"): texts in a run sit close together with a tail corner on the
+  last one, the time goes under the run instead of inside the bubble,
+  "typing" is three dots in a bubble (`.typing-dot`, `app.css`), and the
+  input is **`TextComposer.svelte`**, not `ChatInput`: one **+** (Plan a
+  meetup, Meet at their place, Write it for me in four tones, Rewrite
+  their reply), a rounded field, and a round button inside it that sends
+  (blue, like your bubbles) or, with nothing typed, has them text again
+  (Generate). Every menu item is an optional prop. `ChatInput` stays the
+  encounters' bar, with its roleplay colouring.
+
+### Texts from strangers (`$lib/game/unknownNumbers.ts`, `unknownNumberService.ts`)
+
+Numbers you don't have text you now and then: someone who got the wrong
+number, or a scammer after your money. They open alike on purpose (the
+crypto "mentor" starts with a wrong-number text) and both show as a bare
+number, so you can't tell at a glance.
+
+- **When**: next to texts out of the blue (`gameService.maybeTextFirst`), in
+  the background, `users.strangerTextChance` percent (General settings →
+  Phone, default 5, 0 = never). A wrong number at `WRONG_NUMBER_SHARE` when
+  someone in the library is unmet (no contact, conversation or unknown
+  thread in this life); only one con at a time.
+- **Tables**: `unknown_threads` (kind `wrong_number` with `characterId` and
+  `intended`, or `scam` with `scamId`; a fake `number`; `state` open /
+  blocked / gone / quiet; the ask on the table `asking`/`askPretext`,
+  `asksPaid`, `paid`, `skimDay`, `followUps`, `lastReadId`) and
+  `unknown_texts` (user / assistant / system rows, game time).
+- **Wrong number**: the character's text to someone in their own life
+  (`text_wrong_number.txt` on `text_system`, a "To: Name (who)" first line
+  parsed off into `intended`). Your replies get answers in their voice with
+  `text_wrong_number_reply.txt`. After `WRONG_NUMBER_SAVE_AFTER` (3) replies
+  they go in your phone (`contactService.addMatch(…,
+  WRONG_NUMBER_LOCATION_ID, at)`, dated when they first texted), the texts
+  move into a normal thread with a "[Albin saved Jun's number]" notice, the
+  unknown thread is deleted, and the phone opens their thread. Lists say
+  "Texted the wrong number"; the text scenario says so; their first meeting
+  in person gets a line from `matchScenario.firstDateLine`.
+- **Scams** (`SCAMS`): new phone ("it's me"), a parcel fee, a crypto mentor,
+  a giveaway, a task-job offer, a police fine (only with a record or heat,
+  `when`). Each has a persona, a script, a templated opener, `askAfter` (your
+  replies before the ask; 0 = the opener asks), a list of `asks`, templated
+  chatter, nudges and a farewell. Replies are the chat model on
+  `unknown_scam.txt` with one instruction line (build trust / make the ask /
+  keep pressing / thank and come back for more / say goodbye); a templated
+  line when the LLM fails (said in `problems`). An ask sets `asking` and
+  adds an "Asked for $X" notice.
+- **Pay** (no time, cash only): the money goes, a feed line, and they come
+  back with the next ask; after the last they say goodbye and the number goes
+  `gone`. Texting it then: "Not delivered" and a feed line saying it was a
+  scam (`revealed`). Scams with `skims` (the link ones) drain your card the
+  next day (`skimAmount`: `SKIM_SHARE` of cash, at least `SKIM_MIN`), the
+  `unknown-numbers` catch-up, with a feed line. `scam` is a `MONEY_KINDS`
+  kind. **Block** (no time) ends it.
+- **Left on read**, a scammer nudges after `FOLLOW_UP_HOURS`, up to
+  `MAX_FOLLOW_UPS`, then goes `quiet` (templated, checked at the same
+  moments as new texts). Wrong numbers never chase you.
+- **Logic `SCAM_SENSE_LEVEL`+** shows a hunch under the thread ("Something
+  about this feels off." / "Seems like an honest mistake.").
+- **UI**: the phone's Messages lists **Unknown numbers** above Contacts
+  (`/api/contacts` returns `unknown`; unread counts in the badge).
+  `UnknownThread.svelte` is the thread (bubbles as `TextThread`, the ask as a
+  card with Send $X / Block over the `TextComposer`, whose + has Block). The
+  toast for one (`text-received` with `unknownId`) opens it in the phone
+  (`phoneOpenUnknown` window event). Endpoints: `GET
+  /api/phone/unknown/[threadId]`, `POST …/send` (`{ message }`, takes
+  `TEXT_MINUTES`, not during a live encounter), `…/pay`, `…/block`
+  (`unknownAction` in `$lib/server/unknownEndpoint.ts`).
+- **Known gaps**: the home computer's Messages doesn't list unknown numbers
+  yet; a wrong-number character can still turn up on Spark or as an
+  encounter before they're saved (they're a stranger, which is true).
 
 ### Left sidebar: encounters (ported from Tenants' scene list) and Phone
 

@@ -197,4 +197,4 @@ export function rateLabel(rate: number): string {
 }
 
 /** Feed kinds that are about money: the app's statement. */
-export const MONEY_KINDS: readonly string[] = ['rent', 'market', 'lottery', 'bank', 'credit', 'business', 'casino', 'transport', 'hopium'];
+export const MONEY_KINDS: readonly string[] = ['rent', 'market', 'lottery', 'bank', 'credit', 'business', 'casino', 'transport', 'hopium', 'scam'];

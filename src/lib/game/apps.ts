@@ -11,6 +11,7 @@ import { eventsAt } from './events';
 import { getLocation, isOpenAt, LOCATIONS, type Location } from './city';
 import type { PhaseId } from './clock';
 import { PHOTO_REACH, TREND_REACH } from './lens';
+import { isWrongNumberContact } from './unknownNumbers';
 
 export const DATING_APP_NAME = 'Spark';
 export const SOCIAL_APP_NAME = 'Lens';
@@ -42,6 +43,7 @@ export function isLensContact(locationId: string): boolean {
 export function metPlaceLabel(locationId: string): string {
 	if (isAppMatch(locationId)) return DATING_APP_NAME;
 	if (isLensContact(locationId)) return SOCIAL_APP_NAME;
+	if (isWrongNumberContact(locationId)) return 'a wrong number';
 	return getLocation(locationId).name;
 }
 
@@ -49,6 +51,7 @@ export function metPlaceLabel(locationId: string): string {
 export function metLabel(locationId: string): string {
 	if (isAppMatch(locationId)) return `Matched on ${DATING_APP_NAME}`;
 	if (isLensContact(locationId)) return `Met on ${SOCIAL_APP_NAME}`;
+	if (isWrongNumberContact(locationId)) return 'Texted the wrong number';
 	return `Met at ${getLocation(locationId).name}`;
 }
 

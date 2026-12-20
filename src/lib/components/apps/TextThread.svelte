@@ -2,7 +2,7 @@
 	import type { PageData } from '../../../routes/phone/[characterId]/$types';
 	import { invalidateAll } from '$app/navigation';
 	import type { Message } from '$lib/server/db/schema';
-	import ChatInput from '$lib/components/chat/ChatInput.svelte';
+	import TextComposer from './TextComposer.svelte';
 	import { relationshipLevel } from '$lib/game/people';
 	import MeetupModal from '$lib/components/game/MeetupModal.svelte';
 	import { meetupLabel, type Meetup } from '$lib/game/meetups';
@@ -54,8 +54,8 @@
 		return { destroy: () => node.remove() };
 	}
 	// Bubbles: wider and tighter in the phone's narrow column
-	let WIDTH = $derived(embedded ? 'max-w-[82%]' : 'max-w-[70%]');
-	let PAD = $derived(embedded ? 'px-3.5 py-2 text-sm' : 'px-5 py-3');
+	let WIDTH = $derived(embedded ? 'max-w-[78%]' : 'max-w-[65%]');
+	let PAD = $derived(embedded ? 'px-3.5 py-[0.45rem] text-sm' : 'px-4 py-2.5');
 
 	// Cupid-AI's portrait panel hides; remembered
 	let portraitHidden = $state(false);
@@ -151,6 +151,8 @@
 				at: Moment | null;
 				/** Shows its time: the last of a run sent together (same side, same minute) */
 				stamped: boolean;
+				/** Follows a text from the same side with nothing between: drawn close to it */
+				grouped: boolean;
 			};
 
 	function sentAt(m: Message): Moment | null {
@@ -183,7 +185,9 @@
 			const nextAt = next ? sentAt(next) : null;
 			const sameRun =
 				!!next && next.role === m.role && !!at && !!nextAt && minutesBetween(at, nextAt) === 0;
-			out.push({ kind: 'text', key: `m${m.id}`, message: m, index, mine: m.role === 'user', lines, at, stamped: !sameRun });
+			const prev = out.at(-1);
+			const grouped = prev?.kind === 'text' && prev.mine === (m.role === 'user');
+			out.push({ kind: 'text', key: `m${m.id}`, message: m, index, mine: m.role === 'user', lines, at, stamped: !sameRun, grouped });
 		});
 		return out;
 	});
@@ -195,7 +199,7 @@
 	let impersonating = $state(false);
 	let editingId = $state<number | null>(null);
 	let editText = $state('');
-	let chatInput = $state<ReturnType<typeof ChatInput> | null>(null);
+	let chatInput = $state<ReturnType<typeof TextComposer> | null>(null);
 	let busy = $derived(sending || regenerating || impersonating || revealing);
 	let lastMessage = $derived(messages.at(-1));
 	// Notices (a planned meetup) aren't texts: a reply before one is still the last
@@ -486,7 +490,7 @@
 				{/if}
 
 				<div bind:this={scroller} use:stickToBottom class="flex-1 min-h-0 overflow-y-auto">
-					<div class="px-2 py-2 flex flex-col gap-3">
+					<div class="{embedded ? 'px-3' : 'px-2'} py-3 flex flex-col">
 						{#if rows.length === 0}
 							<p class="text-center text-sm text-[var(--text-muted)] py-16">
 								No texts yet. Say hi to {character.name}.
@@ -495,20 +499,20 @@
 						{#each rows as row (row.key)}
 							{#if row.kind === 'notice'}
 								<!-- As in an encounter (and Cupid-AI): a pill, nobody's text -->
-								<div class="flex justify-center">
-									<div class="text-sm text-[var(--text-muted)] bg-[var(--bg-tertiary)] px-4 py-2 rounded-full shadow-sm">
+								<div class="flex justify-center my-3">
+									<div class="max-w-[90%] text-center text-xs leading-relaxed text-[var(--text-muted)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] px-3.5 py-1.5 rounded-2xl">
 										{row.text}
 									</div>
 								</div>
 							{:else if row.kind === 'time'}
-								<p class="text-center text-xs text-[var(--text-muted)] mt-3">
+								<p class="text-center text-[0.7rem] text-[var(--text-muted)] mt-5 mb-2">
 									{weekdayLabel(row.at.day)},
 									<span class="tabular-nums {PHASE_TEXT[phaseAt(row.at.hour).id]}">{timeLabel(row.at.hour, row.at.minute)}</span>
 								</p>
 							{:else}
 								{@const m = row.message}
 								{@const isLast = m.id === texts.at(-1)?.id}
-								<div class="group flex items-end gap-2 {row.mine ? 'justify-end' : 'justify-start'} {arrived.has(m.id) ? 'animate-slide-up' : ''}">
+								<div class="group flex items-end gap-1.5 {row.grouped ? 'mt-0.5' : 'mt-3'} {row.mine ? 'justify-end' : 'justify-start'} {arrived.has(m.id) ? 'animate-slide-up' : ''}">
 									{#if row.mine && m.id > 0 && editingId !== m.id}
 										{@render tools(m, row.index, false)}
 									{/if}
@@ -546,7 +550,7 @@
 											</div>
 										</div>
 									{:else}
-										<div class="{WIDTH} flex flex-col gap-1.5 {row.mine ? 'items-end' : 'items-start'}">
+										<div class="{WIDTH} flex flex-col gap-0.5 {row.mine ? 'items-end' : 'items-start'}">
 											{#if parseSdImage(m.content)}
 												<!-- A photo: the template's chat image (thumbnail, lightbox), its time under it -->
 												<div class="flex flex-col gap-1 {row.mine ? 'items-end' : 'items-start'} {regenerating && lastReply.some((r) => r.id === m.id) ? 'opacity-50' : ''}">
@@ -557,23 +561,24 @@
 												</div>
 											{:else}
 											{#each row.lines as line, i (i)}
+												{@const tail = i === row.lines.length - 1 && row.stamped}
 												<div
-													class="relative rounded-2xl {PAD} shadow-lg {row.mine
-														? 'bg-gradient-to-r from-[var(--user-bubble-from)] to-[var(--user-bubble-to)] text-[var(--text-primary)]'
-														: 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]'} {regenerating && lastReply.some((r) => r.id === m.id) ? 'opacity-50' : ''}"
+													class="relative rounded-[1.15rem] {PAD} {row.mine
+														? `bg-gradient-to-br from-[var(--user-bubble-from)] to-[var(--user-bubble-to)] text-[var(--text-primary)] ${tail ? 'rounded-br-md' : ''}`
+														: `bg-[var(--bg-tertiary)] text-[var(--text-primary)] ${tail ? 'rounded-bl-md' : ''}`} {regenerating && lastReply.some((r) => r.id === m.id) ? 'opacity-50' : ''}"
 												>
-													<p class="whitespace-pre-wrap break-words leading-relaxed">{line}</p>
-													<!-- The time goes on a text's last bubble, as Cupid-AI's does -->
-													{#if i === row.lines.length - 1 && row.at && row.stamped}
-														<p class="text-xs mt-2 tabular-nums {row.mine ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">
-															{timeLabel(row.at.hour, row.at.minute)}
-														</p>
-													{/if}
+													<p class="whitespace-pre-wrap break-words leading-snug">{line}</p>
 													<!-- Their reaction to your text (Cupid-AI's badge), on its last bubble -->
 													{#if i === row.lines.length - 1 && m.reaction}
-														<span class="absolute -bottom-2 -right-2 rounded-full px-1.5 py-0.5 text-base leading-none bg-[var(--bg-secondary)] border border-[var(--border-secondary)] shadow-lg animate-slide-up" title="{character.name} reacted">{m.reaction}</span>
+														<span class="absolute -bottom-2 -left-2 rounded-full px-1.5 py-0.5 text-sm leading-none bg-[var(--bg-secondary)] border border-[var(--border-secondary)] shadow-lg animate-slide-up" title="{character.name} reacted">{m.reaction}</span>
 													{/if}
 												</div>
+												<!-- The time goes under the last text of a run sent together -->
+												{#if tail && row.at}
+													<p class="text-[0.65rem] tabular-nums text-[var(--text-muted)] px-1.5 {m.reaction && row.mine ? 'mt-2' : 'mt-0.5'}">
+														{timeLabel(row.at.hour, row.at.minute)}
+													</p>
+												{/if}
 											{/each}
 											{/if}
 										</div>
@@ -613,7 +618,10 @@
 							{/if}
 						{/each}
 						{#if sending || regenerating || revealing}
-							<p class="text-sm text-[var(--text-muted)] italic px-1">{character.name} is typing...</p>
+							<!-- Typing dots, as a bubble of theirs -->
+							<div class="mt-3 self-start flex items-center gap-1 rounded-[1.15rem] rounded-bl-md bg-[var(--bg-tertiary)] px-3.5 py-3" role="status" aria-label="{character.name} is typing">
+								<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+							</div>
 						{/if}
 					</div>
 				</div>
@@ -627,38 +635,57 @@
 {/snippet}
 
 {#snippet input()}
-		<ChatInput
+		<TextComposer
 			bind:this={chatInput}
 			disabled={busy || data.inEncounter}
-			hasAssistantMessages={canReroll}
+			{canReroll}
 			{impersonating}
-			generatingImage={false}
+			characterName={character.name}
 			onSend={send}
 			onGenerate={() => send('')}
 			onRegenerate={regenerate}
 			onImpersonate={impersonate}
 			onPlanMeetup={() => openMeetup(false)}
 			onMeetAtTheirPlace={() => openMeetup(true)}
-			compact={embedded}
+			roomy={!embedded}
 		/>
 {/snippet}
 
 {#if embedded}
 	<div class="h-full flex flex-col">
-		<div class="flex items-center gap-2 flex-wrap px-4 py-2 border-b border-[var(--border-primary)] flex-shrink-0">
-			{@render pills()}
-			{#if meetup}
-				<button
-					type="button"
-					onclick={() => openMeetup(getLocation(meetup!.locationId).ownerCharacterId !== undefined)}
-					class="ml-auto text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline tabular-nums text-right"
-					title="Change or call off"
-				>
-					Meetup · {meetupLabel(meetup, clock.day)}
-				</button>
-			{/if}
-		</div>
-		<div class="flex-1 min-h-0 flex px-2 pt-2">
+		<!-- How they are right now and a meetup, only when there's something to say:
+		     the phone's header already names them and how close you are -->
+		{#if status.mood || status.state || meetup}
+			<div class="flex items-center justify-center gap-1.5 flex-wrap px-4 pt-2.5 flex-shrink-0">
+				{#if status.mood}
+					<span
+						class="text-[0.7rem] italic px-2.5 py-0.5 rounded-full bg-[var(--bg-secondary)] text-[var(--text-secondary)]"
+						title={status.goal ? `Wants to: ${status.goal}` : undefined}
+					>
+						{status.mood}
+					</span>
+				{/if}
+				{#if status.state}
+					<span class="text-[0.7rem] font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-secondary)] text-[var(--text-primary)]">
+						{status.state}
+					</span>
+				{/if}
+				{#if meetup}
+					<button
+						type="button"
+						onclick={() => openMeetup(getLocation(meetup!.locationId).ownerCharacterId !== undefined)}
+						class="inline-flex items-center gap-1 text-[0.7rem] px-2.5 py-0.5 rounded-full bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums transition"
+						title="Change or call off"
+					>
+						<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+						</svg>
+						{meetupLabel(meetup, clock.day)}
+					</button>
+				{/if}
+			</div>
+		{/if}
+		<div class="flex-1 min-h-0 flex">
 			{@render thread()}
 		</div>
 		{@render input()}
