@@ -436,6 +436,8 @@
 			setTimeout(() => {
 				pickedUp = true;
 				pickedUpAt = performance.now();
+				// The dots come in under your text: bring them into view
+				if (sending) scrollToBottom();
 				resolve();
 			}, PICK_UP_MS.min + Math.random() * (PICK_UP_MS.max - PICK_UP_MS.min))
 		);
