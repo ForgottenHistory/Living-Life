@@ -15,6 +15,7 @@ import { underworldService } from '$lib/server/services/underworldService';
 
 import { homeLifeService } from '$lib/server/services/homeLifeService';
 
+import { twistService } from '$lib/server/services/twistService';
 import { trainingService } from '$lib/server/services/trainingService';
 import { employmentService } from '$lib/server/services/employmentService';
 import { peopleService } from '$lib/server/services/peopleService';
@@ -90,9 +91,13 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// Home life (roommate, parties)
 	const homeLife = await homeLifeService.view(game);
 
+	// A plot twist waiting on what you'll do
+	const twist = await twistService.view(game);
+
 	return {
 		user,
 		game,
+		twist,
 		encounter,
 		pulledIntoChat,
 		contacts,

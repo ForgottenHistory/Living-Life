@@ -18,6 +18,7 @@ import { lifeService, registerCatchUp } from './lifeService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
 import { rivalService } from './rivalService';
+import { twistTalkLines } from './twistTalk';
 import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -392,6 +393,8 @@ class PeopleService {
 		}
 		// Friction with your rival (underworld)
 		lines.push(...(await rivalService.lines(game, character, userName)));
+		// What they've heard about you lately (plot twists): people in your phone only
+		if (contact) lines.push(...(await twistTalkLines(game, char, userName)));
 		return lines;
 	}
 

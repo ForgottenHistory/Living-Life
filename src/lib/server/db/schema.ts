@@ -1040,6 +1040,40 @@ export const heists = sqliteTable('heists', {
 export type Heist = typeof heists.$inferSelect;
 
 /**
+ * Plot twists ($lib/game/twists.ts), one row per story that has started in a
+ * life. 'waiting' = `step` comes at `dueAt`; 'open' = it's on the city page
+ * until `answerBy` (both minutes since day 1 00:00); 'closed' = it's over.
+ */
+export const twists = sqliteTable('twists', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	storyId: text('story_id').notNull(),
+	step: text('step').notNull(),
+	state: text('state').$type<'waiting' | 'open' | 'closed'>().notNull(),
+	// The contact it's about, in stories that have one
+	characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+	dueAt: integer('due_at').notNull(),
+	answerBy: integer('answer_by'),
+	// Money that changed hands as the open step began, for its text
+	amount: real('amount').notNull().default(0),
+	// What people hear about it ({user} left to fill), and since which day
+	talk: text('talk'),
+	talkDay: integer('talk_day')
+});
+
+export type Twist = typeof twists.$inferSelect;
+
+// When the next plot twist starts, one row per life (minutes since day 1 00:00).
+export const twistState = sqliteTable('twist_state', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	nextAt: integer('next_at').notNull()
+});
+
+/**
  * Your rival, one per life: a library character who can't stand you.
  * 'promotion' = a coworker going for the same promotion (jobId and the rank
  * you held when it started); 'standing' = someone badmouthing you around

@@ -34,6 +34,7 @@
 
 
 	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
+	import TwistModal from '$lib/components/game/TwistModal.svelte';
 	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -596,6 +597,9 @@
 								{error}
 							</div>
 						{/if}
+
+						<!-- Something that happened to you: a dialog, or a card here once put off -->
+						<TwistModal gameId={game.id} day={game.day} money={game.money} placeName={here.name} twist={data.twist} />
 					</div>
 
 					<div class="max-w-3xl">
