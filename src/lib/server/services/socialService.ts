@@ -32,7 +32,7 @@ import {
 	NPC_POST_LIKES,
 	POST_LIKE_SHARE,
 	POSTING_HOURS,
-	POSTS_PER_CONTACT_PER_DAY,
+	CHARACTER_POSTS_PER_DAY,
 	SOCIAL_APP_NAME,
 	TEMPLATE_POSTS,
 	TEMPLATE_REPLIES,
@@ -594,9 +594,9 @@ class SocialService {
 	}
 
 	/**
-	 * Settle what fell due since the feed last ran: posts by your contacts and
-	 * the accounts you follow in each hour passed (inside POSTING_HOURS, each
-	 * at POSTS_PER_CONTACT_PER_DAY a day), then influencer income for every
+	 * Settle what fell due since the feed last ran: posts by everyone in
+	 * the library in each hour passed (inside POSTING_HOURS, together
+	 * CHARACTER_POSTS_PER_DAY a day), then influencer income for every
 	 * week finished. The first run only starts the clock.
 	 */
 	async catchUp(game: Game, userId: number): Promise<Partial<Game> | void> {
@@ -611,7 +611,8 @@ class SocialService {
 				.from(characters)
 				.where(eq(characters.userId, userId));
 			const postingHours = POSTING_HOURS.to - POSTING_HOURS.from;
-			const chance = POSTS_PER_CONTACT_PER_DAY / postingHours;
+			// The day's posts are shared out over everyone, so a bigger library doesn't post more
+			const chance = CHARACTER_POSTS_PER_DAY / (postingHours * people.length);
 			// Each whole hour that started after the last run, up to now
 			for (let hourStart = Math.floor(game.feedCheckedTo / MINUTES_PER_HOUR + 1) * MINUTES_PER_HOUR; hourStart <= now; hourStart += MINUTES_PER_HOUR) {
 				const hour = Math.floor((hourStart % MINUTES_PER_DAY) / MINUTES_PER_HOUR);

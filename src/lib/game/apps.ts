@@ -116,8 +116,8 @@ export function trimBio(text: string, name: string, max = BIO_CHARS): string {
 
 // ── Lens ──
 
-/** Posts each character makes in an average day, spread over POSTING_HOURS. */
-export const POSTS_PER_CONTACT_PER_DAY = 1;
+/** Posts all characters together make in an average day, however many there are, spread over POSTING_HOURS. */
+export const CHARACTER_POSTS_PER_DAY = 4;
 /** Hours people post in (from, to: 08:00 up to midnight). */
 export const POSTING_HOURS = { from: 8, to: 24 } as const;
 /** Likes a contact's post gets from their own followers: a random number up to this. */
