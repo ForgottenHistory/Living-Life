@@ -31,6 +31,8 @@ import './unknownNumberService';
 
 import './arcadeService';
 
+import './twistService';
+
 // Last: Monday's payments come after the week's income, and the day's
 // net worth after everything else
 import './financeService';

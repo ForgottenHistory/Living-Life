@@ -160,6 +160,13 @@ Read the code for details; these are the entry points and the non-obvious bits.
   (`underworld.ts`, `underworldService.ts`, `reputationService.ts`,
   `rivalService.ts`), **goals/seasons/home life** (`goals.ts`, `seasons.ts`,
   `homeLife.ts`), **computer** (`computer.ts`, `/computer`).
+- **Plot twists** (`twists.ts`, `twistService.ts`, `TwistModal.svelte`):
+  things that happen to you, as authored stories of a few steps. The catch-up
+  `twists` starts one every few days, brings follow-ups when due and you're
+  where they fit, and settles unanswered ones (`timeout`). One open at a time,
+  none during an encounter chat. `talk` reaches your contacts' scenarios for a
+  week (`twistTalk.ts`); `tell` has the contact it's about text you
+  (`text_twist.txt`). A new story is only data; story/step/choice ids are stored.
 - **Arcade** (`arcade.ts`, `arcadeService.ts`, `ArcadeApp.svelte`,
   `components/computer/arcade/`): five canvas games on the computer, scored in
   the browser (the server only checks for a whole number). Time passes as you
