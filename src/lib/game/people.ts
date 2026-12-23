@@ -55,10 +55,19 @@ export function pickRegularHours(place: Location): { fromHour: number; hours: nu
 
 // ── Relationships ──
 
-/** Points for each line in an encounter chat (yours or theirs). */
+/** Points for each line in an encounter chat (yours or theirs), before the day's taper (taperedChatPoints). */
 export const POINTS_PER_ENCOUNTER_MESSAGE = 1;
-/** Points for each text (yours or theirs; one row per line). */
+/** Points for each text (yours or theirs; one row per line), before the day's taper. */
 export const POINTS_PER_TEXT = 0.5;
+
+/**
+ * What a day's chat with someone is worth: the square root of its points, so
+ * talking on many days brings you closer than one very long chat.
+ */
+export function taperedChatPoints(dayPoints: number): number {
+	return Math.sqrt(dayPoints);
+}
+
 /** Turning up to a meetup you planned. */
 export const POINTS_MEETUP_KEPT = 8;
 /** Not turning up (missedMeetups). */

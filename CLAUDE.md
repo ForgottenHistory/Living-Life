@@ -145,7 +145,8 @@ Read the code for details; these are the entry points and the non-obvious bits.
 - **People** (`people.ts`, `peopleService.ts`): coworkers, regulars,
   relationship points, favours. `tiedHere` picks routine people before the
   random roll; `scenarioLines` tells the LLM about them. Copes with an empty
-  library.
+  library. Chat and text points taper within each in-game day
+  (`taperedChatPoints`), so many days together beat one long chat.
   Favours arrive as a text from them (`text_favour_ask.txt`, a notice if the
   LLM fails) and are answered on a card in their thread
   (`/api/phone/[id]/favour`), after which they text back; outcomes get a

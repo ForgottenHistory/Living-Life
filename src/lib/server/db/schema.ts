@@ -1355,6 +1355,10 @@ export const contacts = sqliteTable(
 		// How close you are (people.ts relationshipLevel): points from time
 		// together, texts, kept meetups and favours; down for standing them up.
 		relationship: real('relationship').notNull().default(0),
+		// The latest day you talked (encounters and texts) and that day's chat
+		// points before tapering (people.ts taperedChatPoints).
+		chatDay: integer('chat_day').notNull().default(0),
+		chatPointsToday: real('chat_points_today').notNull().default(0),
 		createdAt: integer('created_at', { mode: 'timestamp' })
 			.notNull()
 			.$defaultFn(() => new Date())

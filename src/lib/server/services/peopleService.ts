@@ -60,6 +60,7 @@ import {
 	pickRegularHours,
 	regularHoursLabel,
 	relationshipLine,
+	taperedChatPoints,
 	type FavourKind
 } from '$lib/game/people';
 import type { ActionResult } from './gameService';
@@ -257,14 +258,22 @@ class PeopleService {
 	/**
 	 * Time together since the last count: every line you and they wrote in
 	 * encounters (POINTS_PER_ENCOUNTER_MESSAGE) and texts (POINTS_PER_TEXT),
-	 * toward the contact. Message ids only grow, so `creditedMessageId` is the
+	 * toward the contact, tapered over each in-game day (taperedChatPoints).
+	 * Texts carry their day; an encounter counts toward the day it began.
+	 * Message ids only grow, so `creditedMessageId` is the
 	 * "done up to"; it's moved first, compare-and-set, so two counts at once
 	 * can't both pay.
 	 */
 	async credit(gameId: number): Promise<void> {
 		const state = await this.state(gameId);
 		const rows = await db
-			.select({ id: messages.id, characterId: conversations.characterId, isText: conversations.isTextThread })
+			.select({
+				id: messages.id,
+				characterId: conversations.characterId,
+				isText: conversations.isTextThread,
+				sentDay: messages.sentDay,
+				encounterDay: conversations.encounterDay
+			})
 			.from(messages)
 			.innerJoin(conversations, eq(conversations.id, messages.conversationId))
 			.where(
@@ -273,7 +282,8 @@ class PeopleService {
 					gt(messages.id, state.creditedMessageId),
 					inArray(messages.role, ['user', 'assistant'])
 				)
-			);
+			)
+			.orderBy(messages.id);
 		if (rows.length === 0) return;
 		const upTo = Math.max(...rows.map((r) => r.id));
 		const moved = await db
@@ -282,11 +292,27 @@ class PeopleService {
 			.where(and(eq(peopleState.gameId, gameId), eq(peopleState.creditedMessageId, state.creditedMessageId)))
 			.returning({ gameId: peopleState.gameId });
 		if (moved.length === 0) return;
-		const byCharacter = new Map<number, number>();
-		for (const r of rows) {
-			byCharacter.set(r.characterId, (byCharacter.get(r.characterId) ?? 0) + (r.isText ? POINTS_PER_TEXT : POINTS_PER_ENCOUNTER_MESSAGE));
+		const byCharacter = new Map<number, typeof rows>();
+		for (const r of rows) byCharacter.set(r.characterId, [...(byCharacter.get(r.characterId) ?? []), r]);
+		for (const [characterId, lines] of byCharacter) {
+			const contact = await contactService.get(gameId, characterId);
+			if (!contact) continue;
+			let day = contact.chatDay;
+			let today = contact.chatPointsToday;
+			let gained = 0;
+			for (const line of lines) {
+				const lineDay = line.sentDay ?? line.encounterDay ?? day;
+				if (lineDay > day) {
+					day = lineDay;
+					today = 0;
+				}
+				const before = taperedChatPoints(today);
+				today += line.isText ? POINTS_PER_TEXT : POINTS_PER_ENCOUNTER_MESSAGE;
+				gained += taperedChatPoints(today) - before;
+			}
+			await db.update(contacts).set({ chatDay: day, chatPointsToday: today }).where(eq(contacts.id, contact.id));
+			await this.addPoints(gameId, characterId, round(gained));
 		}
-		for (const [characterId, points] of byCharacter) await this.addPoints(gameId, characterId, round(points));
 	}
 
 	/** Their points with you, counted up to now (0 when they're not in your phone). */
