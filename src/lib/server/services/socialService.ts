@@ -215,8 +215,8 @@ class SocialService {
 	private loggedLlmFailure = false;
 	/** Posts and comments being written right now (`post:<id>`, `comment:<id>`). */
 	private writing = new Map<string, Promise<void>>();
-	/** The last comment lined up under each post, for the next one to wait on. */
-	private lastComment = new Map<number, Promise<void>>();
+	/** The last thing lined up in each queue (`writeInTurn`), for the next one to wait on. */
+	private lastInLine = new Map<string, Promise<void>>();
 
 	/** Log the first Content LLM failure of a run; later ones stay quiet. */
 	private llmFailed(what: string, error: unknown): void {
@@ -252,8 +252,24 @@ class SocialService {
 		this.writing.set(key, job);
 	}
 
+	/** `write`, after whatever was lined up in `queue` before it (or after `first`, when nothing was). */
+	private writeInTurn(queue: string, key: string, what: string, run: () => Promise<void>, giveUp: () => Promise<unknown>, first?: Promise<void>): void {
+		if (this.writing.has(key)) return;
+		this.write(key, what, run, giveUp, this.lastInLine.get(queue) ?? first);
+		const job = this.writing.get(key)!;
+		this.lastInLine.set(queue, job);
+		job.finally(() => {
+			if (this.lastInLine.get(queue) === job) this.lastInLine.delete(queue);
+		});
+	}
+
+	/**
+	 * A character's posts are written one at a time: a long stretch of time can
+	 * bring several, and each is shown the ones before it so as not to repeat them.
+	 */
 	private writePostLater(game: Game, userId: number, character: Poster, post: SocialPost, tag: string, kind: PostKind, other: string): void {
-		this.write(
+		this.writeInTurn(
+			`posts:${game.id}:${character.id}`,
 			`post:${post.id}`,
 			'post',
 			() => this.writePost(game, userId, character, post, tag, kind, other),
@@ -267,20 +283,14 @@ class SocialService {
 	 * comment before them, so each sees what the others said.
 	 */
 	private writeCommentLater(userId: number, posterName: string, character: Character, postId: number, commentId: number): void {
-		const key = `comment:${commentId}`;
-		if (this.writing.has(key)) return;
-		this.write(
-			key,
+		this.writeInTurn(
+			`comments:${postId}`,
+			`comment:${commentId}`,
 			'comment',
 			() => this.writeComment(userId, posterName, character, postId, commentId),
 			() => db.delete(socialComments).where(eq(socialComments.id, commentId)),
-			this.lastComment.get(postId) ?? this.writing.get(`post:${postId}`)
+			this.writing.get(`post:${postId}`)
 		);
-		const job = this.writing.get(key)!;
-		this.lastComment.set(postId, job);
-		job.finally(() => {
-			if (this.lastComment.get(postId) === job) this.lastComment.delete(postId);
-		});
 	}
 
 	/**
