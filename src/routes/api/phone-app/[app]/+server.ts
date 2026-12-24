@@ -2,10 +2,11 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { activeLife, casinoData, hopiumData, lensData, mailData, marketsData, sparkData } from '$lib/server/phoneData';
 import { hackService } from '$lib/server/services/hackService';
+import { dropshipService } from '$lib/server/services/dropshipService';
 import { undertowService } from '$lib/server/services/undertowService';
 
 // GET /api/phone-app/[app] - What one of the phone's bigger apps shows
-// (markets | hopium | spark | lens | casino | mail): the same data as its own page's load.
+// (markets | hopium | spark | lens | casino | middleman | mail): the same data as its own page's load.
 // Also the home computer's Blackout and Undertow
 export const GET: RequestHandler = async ({ cookies, params }) => {
 	const userId = parseInt(cookies.get('userId') ?? '');
@@ -27,6 +28,8 @@ export const GET: RequestHandler = async ({ cookies, params }) => {
 				return json(await casinoData(game));
 			case 'mail':
 				return json(await mailData(game));
+			case 'middleman':
+				return json(await dropshipService.view(game));
 			// The home computer's own, too big for its page's load
 			case 'blackout':
 				return json(await hackService.view(game, userId));

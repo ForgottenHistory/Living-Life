@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { clearTextRequest, getTextRequest, startTextRequest } from '$lib/stores/textRequests';
 	import type { UnknownThreadView } from '$lib/server/services/unknownNumberService';
 	import type { UnknownText } from '$lib/server/db/schema';
 	import { minutesBetween, phaseAt, TEXT_GAP_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
@@ -82,6 +84,32 @@
 		return result;
 	}
 
+	let alive = true;
+	onDestroy(() => (alive = false));
+
+	// A reply that was still coming when you left the thread, as in TextThread
+	const requestKey = `unknown:${data.id}`;
+	onMount(async () => {
+		const request = getTextRequest(requestKey);
+		if (!request) return;
+		const waiting = request.outcome === null;
+		if (waiting) {
+			sending = true;
+			scrollToBottom();
+		}
+		const { ok, result } = await request.done;
+		if (!alive) return;
+		clearTextRequest(requestKey, request);
+		if (waiting) sending = false;
+		if (!ok) error = result.error ?? 'Failed to send';
+		else if (result.savedAs) return onSaved(result.savedAs);
+		else {
+			if (waiting || (result.view.texts.at(-1)?.id ?? 0) > (view.texts.at(-1)?.id ?? 0)) view = result.view;
+			if (result.problems?.length) error = result.problems.join(' ');
+		}
+		scrollToBottom();
+	});
+
 	async function send(message: string) {
 		if (busy) return;
 		error = null;
@@ -94,7 +122,18 @@
 		];
 		scrollToBottom();
 		try {
-			const result = await post('send', { message });
+			const request = startTextRequest(requestKey, `/api/phone/unknown/${view.id}/send`, { message });
+			const { ok, result } = await request.done;
+			// You left: the thread shows it when it's opened again
+			if (!alive) {
+				if (ok) {
+					onChanged();
+					invalidateAll();
+				}
+				return;
+			}
+			clearTextRequest(requestKey, request);
+			if (!ok) throw new Error(result.error ?? 'Failed to send');
 			onChanged();
 			// The text took a minute: the page behind the phone shows the clock
 			invalidateAll();

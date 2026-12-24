@@ -13,7 +13,7 @@ Built on the AI-Chat-Template (copied in, no git history). Systems so far: the
 city and travel, needs (hunger, fatigue), careers and side hustles, housing,
 skills and training, mini games, people from your routine, city life (events,
 news, transport, wardrobe), money (stocks, bank, credit, orders, lottery,
-casino, Hopium meme coins), businesses, the underworld, the fight club, Spark and Lens, life
+casino, Hopium meme coins), businesses, drop shipping (Middleman), the underworld, the fight club, Spark and Lens, life
 goals and seasons, email, the home computer, random encounters with encounter chat,
 the arcade, hacking (Blackout) and its dark market (Undertow), and the phone (contacts, texting, photos, texts from strangers).
 
@@ -168,6 +168,16 @@ Read the code for details; these are the entry points and the non-obvious bits.
   `memecoins.ts` and their services): nothing in Markets/Hopium takes time.
   Casino outcomes are thrown on the server only (`crypto.randomInt`); each
   round goes through `spendTime`. Returns sim: `scripts/sim_money.ts`.
+- **Drop shipping** (`dropship.ts`, `dropshipService.ts`, `apps/MiddlemanApp.svelte`,
+  `apps/middleman/`): an online shop, opened on the computer, watched from the
+  phone too. **Meant to be hard**: a careless shop loses money. What sells is
+  hidden (a product's knack, its audience, each audience's angles, a supplier's
+  real quality) and computed from the life; the view only gives the clues
+  (visitors, orders, ad comments, samples), **never the answers**. The catch-up
+  `dropship` settles each day once it's over; takings are held `PAYOUT_DAYS`.
+  Shady suppliers are met in Undertow, paid in VEIL, and can get the held money
+  seized. A new product, supplier or ticket is only data; ids are stored.
+  Balance: `scripts/sim_dropship.ts`.
 - **Business** (`business.ts`, `businessService.ts`), **underworld**
   (`underworld.ts`, `underworldService.ts`, `reputationService.ts`,
   `rivalService.ts`), **goals/seasons/home life** (`goals.ts`, `seasons.ts`,

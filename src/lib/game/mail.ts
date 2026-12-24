@@ -125,6 +125,7 @@ const LETTINGS = { from: 'Keystone Lettings', address: 'lettings@keystone.city' 
 const BANK = { from: 'Harbour Bank', address: 'hello@harbourbank.city' };
 const BROKER = { from: 'Markets', address: 'broker@markets.city' };
 const PEOPLE = { from: 'People & Payroll', address: 'staff@peopleandpayroll.city' };
+const MIDDLEMAN = { from: 'Middleman', address: 'sellers@middleman.city' };
 
 export const BANK_SENDER = BANK;
 
@@ -156,6 +157,9 @@ export const NOTICES: readonly MailNotice[] = [
 	{ id: 'order', kind: 'market', match: / (filled: |was cancelled: )/, ...BROKER, subject: 'About your order', opening: 'An order you left with us has settled.', closing: 'Your orders and shares are in Markets.' },
 	{ id: 'draw', kind: 'lottery', match: /./, from: 'City Lottery', address: 'draws@lottery.city', subject: 'Your lottery results', opening: 'The balls have dropped.', closing: 'Winnings are paid to you automatically. Please play responsibly.' },
 	{ id: 'takings', kind: 'business', match: /last week: takings/, from: 'Pemberton & Co. Accountants', address: 'ledger@pemberton.city', subject: "Last week's figures", opening: 'Your books, up to and including Sunday.', closing: 'Do keep your receipts. All of them. Please.' },
+	{ id: 'shop-week', kind: 'business', match: / this week: \d+ orders?, /, ...MIDDLEMAN, subject: 'Your shop this week', opening: "Here's how your shop did.", closing: 'Keep hustling! (We are required to be this cheerful.)' },
+	{ id: 'shop-seized', kind: 'business', match: /^Customs opened/, ...MIDDLEMAN, subject: 'Your shop is frozen', opening: 'We have had a letter from customs. It was not a nice letter.', closing: "We don't ask our sellers questions. Customs does." },
+	{ id: 'shop-stars', kind: 'business', match: /^Middleman took/, ...MIDDLEMAN, subject: 'Your shop has been taken down', opening: 'Our customers have spoken, mostly in capitals.', closing: 'Use the time to think about what you sell.' },
 	{ id: 'property-rent', kind: 'property', match: /^Rent in/, from: 'Keystone Landlords', address: 'landlords@keystone.city', subject: 'Your rental income', opening: 'Your tenants have paid, and so have we.', closing: 'One of them has asked about a dog. We said we would ask you. We said no.' }
 ];
 

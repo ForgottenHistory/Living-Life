@@ -15,6 +15,7 @@
 	import { stickToBottom } from '$lib/components/chat/stickToBottom';
 	import ChatMessage from '$lib/components/ChatMessage.svelte';
 	import { parseSdImage } from '$lib/sdImage';
+	import { clearTextRequest, getTextRequest, startTextRequest } from '$lib/stores/textRequests';
 	import { getSocket, initSocket, joinConversation, leaveConversation } from '$lib/stores/socket';
 
 	/**
@@ -206,6 +207,37 @@
 		getSocket()?.off('text-character', onCharacter);
 		leaveConversation(data.conversationId);
 	});
+
+	// A reply that was still coming when you left the thread
+	const requestKey = `text:${data.conversationId}`;
+	onMount(async () => {
+		const request = getTextRequest(requestKey);
+		if (!request) return;
+		// In already: the thread was loaded with it, or just before it
+		const waiting = request.outcome === null;
+		if (waiting) {
+			sending = true;
+			pickedUp = true;
+			scrollToBottom();
+		}
+		const { ok, result } = await request.done;
+		if (!alive) return;
+		clearTextRequest(requestKey, request);
+		try {
+			if (!ok) {
+				error = result.error || 'Failed to send';
+				return;
+			}
+			if (result.problems?.length) error = result.problems.join(' ');
+			if (result.game) clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+			if (waiting) await showThread(result.messages);
+			// Only if it's newer than what was loaded
+			else if ((result.messages.at(-1)?.id ?? 0) > (messages.at(-1)?.id ?? 0)) messages = result.messages;
+		} finally {
+			if (waiting) sending = false;
+			scrollToBottom();
+		}
+	});
 	function togglePortrait() {
 		portraitHidden = !portraitHidden;
 		localStorage.setItem('phonePortraitHidden', String(portraitHidden));
@@ -311,13 +343,16 @@
 		error = null;
 		scrollToBottom();
 		try {
-			const response = await fetch(`/api/phone/${character.id}/regenerate`, { method: 'POST' });
-			const result = await response.json().catch(() => ({}));
-			if (!response.ok) {
+			const request = startTextRequest(requestKey, `/api/phone/${character.id}/regenerate`);
+			const { ok, result } = await request.done;
+			if (ok) contactsChanged();
+			// You left: the thread shows it when it's opened again
+			if (!alive) return;
+			clearTextRequest(requestKey, request);
+			if (!ok) {
 				error = result.error || 'Failed to regenerate';
 				return;
 			}
-			contactsChanged();
 			// The reply came, but a photo that was meant to go with it didn't
 			if (result.problems?.length) error = result.problems.join(' ');
 			await showThread(result.messages);
@@ -483,22 +518,23 @@
 			}, PICK_UP_MS.min + Math.random() * (PICK_UP_MS.max - PICK_UP_MS.min))
 		);
 		try {
-			const response = await fetch(`/api/phone/${character.id}/send`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ message: text })
-			});
-			const result = await response.json().catch(() => ({}));
-			if (!response.ok) {
+			const request = startTextRequest(requestKey, `/api/phone/${character.id}/send`, { message: text });
+			const { ok, status: code, result } = await request.done;
+			if (ok) {
+				contactsChanged();
+				// The text took time: the page behind the phone shows the clock too
+				if (embedded) invalidateAll();
+			}
+			// You left: the thread shows it when it's opened again
+			if (!alive) return;
+			clearTextRequest(requestKey, request);
+			if (!ok) {
 				error = result.error || 'Failed to send';
 				// A failed reply still sent your text (it's saved); anything else didn't
-				if (response.status !== 502) messages = before;
+				if (code !== 502) messages = before;
 				return;
 			}
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
-			contactsChanged();
-			// The text took time: the page behind the phone shows the clock too
-			if (embedded) invalidateAll();
 			if (result.problems?.length) error = result.problems.join(' ');
 			// The reply waits for them to pick up and type it
 			await pickUp;
