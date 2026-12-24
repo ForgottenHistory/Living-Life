@@ -198,6 +198,24 @@
     "closed": false,
     "subject": "Central Precinct, in the night. The city police station: a squat concrete block with a blue lamp over the steps, a front desk behind scratched plexiglass, plastic chairs bolted in a row, wanted posters on a corkboard, and the holding cells somewhere down the corridor behind a buzzing door. The loud hours: drunks sleeping it off in the cells, a sergeant filling in paperwork, the radio crackling with calls from the club district."
    }
+  },
+  "fightclub": {
+   "morning": {
+    "closed": true,
+    "subject": "The Cold Store, in the morning. A fight club in the basement of an old meat-packing house by the docks: white-tiled walls gone yellow, a square of canvas roped off under one hanging lamp, heavy bags on the old meat hooks, a doorman who asks nothing, and a chalkboard with ten names on it. Closed. The steel door is chained; inside, the canvas is hosed down and drying under the one lamp. The place is closed: nobody there except anyone this description mentions. It is a windowless basement: no daylight, and the chalkboard shows only smudged chalk marks, no readable words. No blood, no meat."
+   },
+   "afternoon": {
+    "closed": false,
+    "subject": "The Cold Store, in the afternoon. A fight club in the basement of an old meat-packing house by the docks: white-tiled walls gone yellow, a square of canvas roped off under one hanging lamp, heavy bags on the old meat hooks, a doorman who asks nothing, and a chalkboard with ten names on it. Training hours: a few fighters working the bags, chains creaking, someone skipping rope by the drains, the ring free for sparring. It is a windowless basement: no daylight, and the chalkboard shows only smudged chalk marks, no readable words. No blood, no meat."
+   },
+   "evening": {
+    "closed": false,
+    "subject": "The Cold Store, in the evening. A fight club in the basement of an old meat-packing house by the docks: white-tiled walls gone yellow, a square of canvas roped off under one hanging lamp, heavy bags on the old meat hooks, a doorman who asks nothing, and a chalkboard with ten names on it. Filling up for the fights: people shaking off the cold on the stairs, money changing hands under the chalkboard, the first names called. It is a windowless basement: no daylight, and the chalkboard shows only smudged chalk marks, no readable words. No blood, no meat."
+   },
+   "night": {
+    "closed": false,
+    "subject": "The Cold Store, in the night. A fight club in the basement of an old meat-packing house by the docks: white-tiled walls gone yellow, a square of canvas roped off under one hanging lamp, heavy bags on the old meat hooks, a doorman who asks nothing, and a chalkboard with ten names on it. Packed to the tiles and roaring: the crowd pressed up against the ropes, the lamp swinging, two people in the ring and everyone else shouting at them. It is a windowless basement: no daylight, and the chalkboard shows only smudged chalk marks, no readable words. No blood, no meat."
+   }
   }
  }
 }
