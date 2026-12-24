@@ -6,6 +6,7 @@
 	import { formatMoney } from '$lib/game/money';
 	import { timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { toCandles, bucketFor } from '$lib/game/candles';
+	import { publicCalls } from '$lib/game/coinCalls';
 	import {
 		HOPIUM_FEE_RATE,
 		LIQUIDITY_SHARE,
@@ -101,7 +102,10 @@
 	let holders = $derived(Math.round(12 + Math.sqrt(ath) * 0.9 + (coinId % 17)));
 
 	let trades = $derived(recentTrades(game.id, coin, now, 10));
-	let replies = $derived(recentReplies(game.id, coin, now, 10));
+	// The callers on Undertow say it here too, once everybody may know
+	let replies = $derived(
+		[...publicCalls(game.id, coin, now, game.cityName), ...recentReplies(game.id, coin, now, 10)].sort((a, b) => b.t - a.t).slice(0, 10)
+	);
 
 	// The ticket
 	let side = $state<'buy' | 'sell'>('buy');

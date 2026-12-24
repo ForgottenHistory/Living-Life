@@ -17,12 +17,15 @@
 	 */
 	let {
 		data,
-		embedded = false
+		embedded = false,
+		show = null
 	}: {
 		/** What the page's load returns (the phone fetches the same from /api/phone-app). */
 		data: HopiumData;
 		/** Inside the phone: no page header. */
 		embedded?: boolean;
+		/** A coin to open (the home computer, from Undertow); a new object opens it again. */
+		show?: { coinId: number } | null;
 	} = $props();
 
 	const TABS = [
@@ -80,6 +83,10 @@
 		notice = null;
 		top?.scrollIntoView({ block: 'nearest' });
 	}
+
+	$effect(() => {
+		if (show) open(show.coinId);
+	});
 
 	/** The phone's back button: up a level in here, or false when already at the top. */
 	export function goBack(): boolean {
