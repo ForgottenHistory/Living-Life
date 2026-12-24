@@ -481,7 +481,6 @@ class TextService {
 			[
 				await readPrompt(TEXT_PROMPT_KEY),
 				character.description || card.description,
-				card.personality,
 				card.mes_example,
 				userInfo.description,
 				scenario

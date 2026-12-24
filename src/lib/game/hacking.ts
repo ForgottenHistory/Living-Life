@@ -732,7 +732,8 @@ export const LEECH_FOUND_CHANCE = 0.05;
 
 /** What the brokers on Undertow pay for a file, before the day's demand. */
 export const FILE_VALUE = {
-	secret: { 1: [90, 220], 2: [220, 480], 3: [450, 900] },
+	/** Little to a broker: a private life is only worth much to its owner (BLACKMAIL_TIMES). */
+	secret: { 1: [20, 55], 2: [55, 120], 3: [110, 225] },
 	dump: { 1: [110, 240], 2: [300, 600], 3: [700, 1400] },
 	/** A mark's own papers: worth a look, and a little money. */
 	paper: { 1: [30, 70], 2: [80, 180], 3: [200, 420] }
@@ -740,7 +741,7 @@ export const FILE_VALUE = {
 export type LootKind = keyof typeof FILE_VALUE;
 
 /** Asking someone for money to keep their secret: this many times what a broker pays. */
-export const BLACKMAIL_TIMES = 3;
+export const BLACKMAIL_TIMES = 12;
 export const BLACKMAIL_PAYS = 0.5;
 export const BLACKMAIL_PER_LEVEL = 0.03;
 export const blackmailChance = (level: number) => Math.min(0.85, BLACKMAIL_PAYS + BLACKMAIL_PER_LEVEL * level);

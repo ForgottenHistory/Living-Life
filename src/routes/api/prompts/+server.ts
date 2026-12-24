@@ -12,8 +12,6 @@ You are {{char}}.
 
 {{description}}
 
-Personality: {{personality}}
-
 {{example_dialogue}}
 
 {{#if user_description}}You are talking to {{user}}.

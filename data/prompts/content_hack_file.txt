@@ -1,12 +1,9 @@
 You are writing a private file found on {{char}}'s own device in a life
-simulator set in the city of {{city}}. The player broke in, and this is what
-they find.
+simulator set in the city of {{city}}. A hacker broke in, and this is what they
+find.
 
 WHO {{char}} IS:
 {{description}}
-{{#if personality}}
-Personality: {{personality}}
-{{/if}}
 
 {{#if people}}
 {{people}}
@@ -30,13 +27,23 @@ the one person in the file.
 - It must follow from who {{char}} is above. Specific and personal: a thing
   they did, want, hide, owe, fear or lied about. Not a generic trauma.
 - It can be sad, funny, petty, sweet, embarrassing or a little frightening.
-  It should change how {{user}} looks at them.
+  It should change how a reader looks at them.
 {{#if user_line}}
 - {{user}} may come up if it fits: what {{char}} really thinks of them, said
-  where they were never meant to see it. Not in every file.
+  where they were never meant to see it. Not in every file. Only what's written
+  above has happened between them: never invent more history.
 {{/if}}
+{{#unless user_line}}
+- The hacker is a total stranger to {{char}}. The file is about {{char}}'s own
+  life and the people in it, never about the hacker or being hacked.
+{{/unless}}
+- The reader knows nothing about {{char}}'s life. From the file alone they must
+  be able to tell what is going on: say plainly what a thing is or who a person
+  is where it matters (my sister, my boss). No unexplained names, numbers or
+  codes. One situation, not several half ones.
 - The file never announces the secret. It slips out, the way it does when
-  nobody is supposed to be reading.
+  nobody is supposed to be reading. But whoever reads to the end can work it out,
+  and SECRET holds nothing the file doesn't show.
 - Real people's private writing is messy, plain and short. No poetic lines,
   no metaphors, no neat ending, no dashes (—).
 - Everyone in it is an adult. Nothing sexually explicit.

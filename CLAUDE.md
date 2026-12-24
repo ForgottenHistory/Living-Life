@@ -301,6 +301,8 @@ context window, newest kept.
 - Chat sends one system message with the conversation as a transcript in
   `{{history}}` (`llm.ts`). Placeholders in card text are filled too. The
   card's own `system_prompt` is not appended.
+- **Never use a card's `personality` field in a prompt**: on many cards it's the
+  author's blurb, telling a story about "you". The description covers it.
 - `stripMetaNotes` cuts "this is a roleplay between consenting adults" notes.
 - LLM calls go through `callLlm` (`llmCallService.ts`) with a config's
   settings, or `llmService` for chat. NanoGPT's key is read via

@@ -42,8 +42,6 @@ You are {{char}}.
 
 {{description}}
 
-Personality: {{personality}}
-
 {{example_dialogue}}
 
 {{#if user_description}}You are talking to {{user}}.
@@ -559,7 +557,6 @@ Output ONLY comma-separated tags, no explanations.`
 			{ name: '{{user}}', description: 'Your display name' },
 			{ name: '{{user_description}}', description: 'Your persona or profile bio' },
 			{ name: '{{description}}', description: 'Character description' },
-			{ name: '{{personality}}', description: 'Character personality' },
 			{ name: '{{example_dialogue}}', description: 'Character card example messages' },
 			{ name: '{{scenario}}', description: 'Scenario (in encounters: the place and time)' },
 			{ name: '{{history}}', description: 'Conversation history' },

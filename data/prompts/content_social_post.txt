@@ -3,9 +3,6 @@ short posts, part Instagram, part Twitter), from the city of {{city}}.
 
 WHO {{char}} IS:
 {{description}}
-{{#if personality}}
-Personality: {{personality}}
-{{/if}}
 
 WHEN AND WHERE: {{when}}, at {{place}}. {{place_description}} {{place_now}}
 

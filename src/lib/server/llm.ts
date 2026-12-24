@@ -18,8 +18,6 @@ You are {{char}}.
 
 {{description}}
 
-Personality: {{personality}}
-
 {{example_dialogue}}
 
 {{#if user_description}}You are talking to {{user}}.
@@ -66,7 +64,6 @@ interface TemplateVariables {
 	user: string;
 	/** Who the player is — active persona description, or their profile bio. */
 	user_description: string;
-	personality: string;
 	scenario: string;
 	description: string;
 	writing_style: string;
@@ -115,7 +112,6 @@ function buildPrompt(
 		.replace(/\{\{char\}\}/g, () => variables.char)
 		.replace(/\{\{user\}\}/g, () => variables.user)
 		.replace(/\{\{user_description\}\}/g, () => fill(variables.user_description))
-		.replace(/\{\{personality\}\}/g, () => fill(variables.personality))
 		.replace(/\{\{scenario\}\}/g, () => fill(variables.scenario))
 		.replace(/\{\{description\}\}/g, () => fill(variables.description))
 		.replace(/\{\{writing_style\}\}/g, () => variables.writing_style)
@@ -210,7 +206,6 @@ export async function generateChatCompletion(
 			char: character.name || 'Character',
 			user: userName,
 			user_description: userInfo.description || '',
-			personality: characterData.personality || '',
 			scenario: scenarioOverride || characterData.scenario || '',
 			// The profile saves edits to the description column, so it wins over the card
 			description: character.description || characterData.description || '',
@@ -332,7 +327,6 @@ export async function generateImpersonation(
 			user: userName,
 			// Impersonation writes AS the player, so who they are matters most here
 			user_description: userInfo.description || '',
-			personality: characterData.personality || '',
 			scenario: scenarioOverride || characterData.scenario || '',
 			// The profile saves edits to the description column, so it wins over the card
 			description: character.description || characterData.description || '',

@@ -658,7 +658,6 @@ class SocialService {
 		other: string
 	): Promise<void> {
 		const place = getLocation(post.locationId);
-		const card = cardOf(character);
 		// Their last few posts, so they don't say the same thing again
 		const recent = await db
 			.select({ content: socialPosts.content })
@@ -684,7 +683,6 @@ class SocialService {
 			app: SOCIAL_APP_NAME,
 			city: game.cityName,
 			description: descriptionOf(character),
-			personality: typeof card.personality === 'string' ? card.personality : '',
 			when: `${weekdayLabel(post.day)} ${phaseAt(post.hour).label.toLowerCase()}, ${timeLabel(post.hour, post.minute)}`,
 			place: place.name,
 			place_description: place.description,

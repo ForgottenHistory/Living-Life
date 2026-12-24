@@ -21,6 +21,7 @@ import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { computerService } from './computerService';
 import { contactService } from './contactService';
+import { encounterService } from './encounterService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { descriptionOf } from './bioService';
@@ -727,21 +728,20 @@ class HackService {
 					.select({ secret: hackFiles.secret })
 					.from(hackFiles)
 					.where(and(eq(hackFiles.gameId, game.id), eq(hackFiles.characterId, character.id), eq(hackFiles.kind, 'secret'), eq(hackFiles.pending, false)));
-				let personality = '';
-				try {
-					const card = JSON.parse(character.cardData);
-					personality = (card.data ?? card).personality ?? '';
-				} catch {
-					// A card without readable data has no personality to give
-				}
+				// Strangers have no thoughts about you. Your name stays out of the prompt
+				// entirely, or the model makes up a past with you.
+				const knowsYou = !!contact || (await encounterService.hasMet(game.id, character.id));
 				const values: Record<string, string> = {
 					char: character.name,
-					user,
+					user: knowsYou ? user : 'someone',
 					city: game.cityName,
 					description: descriptionOf(character),
-					personality: typeof personality === 'string' ? personality : '',
 					people: (await tieService.lines(game, character)).join('\n'),
-					user_line: contact ? relationshipLine(contact.relationship, character.name, user) : '',
+					user_line: contact
+						? relationshipLine(contact.relationship, character.name, user)
+						: knowsYou
+							? `${character.name} has run into ${user} around the city, and hardly knows them.`
+							: '',
 					memories: memories.map((m) => `- ${m.summary}`).join('\n'),
 					known: known.map((k) => `- ${k.secret}`).join('\n'),
 					ask: PERSONAL_FILES[fileId].ask

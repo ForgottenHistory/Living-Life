@@ -417,7 +417,6 @@ class SceneService {
 		const prompt = template
 			.replace(/\{\{scenario\}\}/g, scenario)
 			.replace(/\{\{description\}\}/g, character.description || card.description || '')
-			.replace(/\{\{personality\}\}/g, card.personality || '')
 			.replace(/\{\{user_description\}\}/g, userInfo.description || '')
 			.replace(/\{\{char\}\}/g, character.name)
 			.replace(/\{\{user\}\}/g, userInfo.name);

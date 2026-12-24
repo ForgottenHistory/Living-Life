@@ -4,7 +4,6 @@ Scenario: {{scenario}}
 
 Character: {{char}}
 {{description}}
-Personality: {{personality}}
 
 Player: {{user}}
 {{user_description}}
