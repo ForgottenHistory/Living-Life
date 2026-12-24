@@ -65,6 +65,13 @@
 		top?.scrollIntoView({ block: 'nearest' });
 	}
 
+	/** The phone's back button: up a level in here, or false when already at the top. */
+	export function goBack(): boolean {
+		if (!ticker) return false;
+		ticker = null;
+		return true;
+	}
+
 	/** What the server did, in words. */
 	function describe(url: string, body: Record<string, unknown>, result: Record<string, unknown>): string {
 		const what = url.split('/').slice(-2).join('/');

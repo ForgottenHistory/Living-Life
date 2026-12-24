@@ -83,6 +83,16 @@
 		error = null;
 	}
 
+	/** The phone's back button: up a level in here, or false when already at the top. */
+	export function goBack(): boolean {
+		if (promoted) promoted = null;
+		else if (passedOut) passedOut = null;
+		else if (screen === 'lobby') return false;
+		// As the Lobby button: not while a round is being played
+		else if (!busy && !flying) go('lobby');
+		return true;
+	}
+
 	/** Add a finished round to the history and the totals. */
 	function keep(round: Round) {
 		// The rocket's cash-out and its watch can both bring the same round back

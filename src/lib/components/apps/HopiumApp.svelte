@@ -81,6 +81,13 @@
 		top?.scrollIntoView({ block: 'nearest' });
 	}
 
+	/** The phone's back button: up a level in here, or false when already at the top. */
+	export function goBack(): boolean {
+		if (coinId === null) return false;
+		coinId = null;
+		return true;
+	}
+
 	async function run(key: string, url: string, body: object) {
 		if (busy) return null;
 		busy = key;

@@ -150,6 +150,13 @@
 		scrollUp();
 	}
 
+	/** The phone's back button: up a level in here, or false when already at the top. */
+	export function goBack(): boolean {
+		if (views.length === 0) return false;
+		back();
+		return true;
+	}
+
 	/** What the server did, in words (likes and comments speak for themselves). */
 	function describe(path: string, result: Record<string, unknown>): typeof notice {
 		switch (path) {

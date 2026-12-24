@@ -324,6 +324,11 @@
 
 	// Which app is open; null is the home screen
 	let app = $state<AppId | null>(null);
+	// What was on screen before each app opened (the home screen or a folder on
+	// it, or another app that led here), for the back button
+	let trail = $state<{ app: AppId | null; folderId: string | null }[]>([]);
+	// The big app on screen: it may have levels of its own to go back through
+	let bigApp = $state<{ goBack?: () => boolean } | null>(null);
 	let appLabel = $derived([...grid, ...dock].find((a) => a.id === app)?.label ?? '');
 
 	// Messages: the thread that's open (null is the list of contacts). Loaded
@@ -343,7 +348,7 @@
 	let unknownNumber = $derived(unknownView?.number ?? unknown.find((u) => u.id === unknownId)?.number ?? '');
 
 	async function openUnknown(id: number) {
-		app = 'messages';
+		enter('messages');
 		folderId = null;
 		threadId = null;
 		thread = null;
@@ -371,7 +376,8 @@
 	}
 
 	async function openThread(characterId: number) {
-		app = 'messages';
+		enter('messages');
+		folderId = null;
 		unknownId = null;
 		unknownView = null;
 		threadId = characterId;
@@ -419,8 +425,15 @@
 		return BIG_APPS.includes(id as BigApp);
 	}
 
-	function launch(id: AppId) {
+	/** Put an app on screen, remembering what was there. */
+	function enter(id: AppId) {
+		if (app === id) return;
+		trail.push({ app, folderId });
 		app = id;
+	}
+
+	function launch(id: AppId) {
+		enter(id);
 		folderId = null;
 		threadId = null;
 		thread = null;
@@ -440,11 +453,33 @@
 		folderId = null;
 	}
 
+	/** The back button: up one level, to whatever led here. */
+	function back() {
+		if (!app) {
+			if (folderId) folderId = null;
+			else close();
+			return;
+		}
+		const from = trail.at(-1);
+		if (inThread) {
+			closeThread();
+			// Opened from the list, that's where it goes; from another app, back there
+			if (!from?.app) return;
+		} else if (bigApp?.goBack?.()) return;
+		trail.pop();
+		notice = null;
+		problem = null;
+		app = from?.app ?? null;
+		folderId = from?.folderId ?? null;
+	}
+
 	/** The bar at the bottom of the screen: back to the home screen, then away. */
 	function home() {
 		if (inThread) closeThread();
-		else if (app) app = null;
-		else if (folderId) folderId = null;
+		else if (app) {
+			app = null;
+			trail = [];
+		} else if (folderId) folderId = null;
 		else close();
 	}
 
@@ -452,7 +487,7 @@
 		if (!open || event.key !== 'Escape') return;
 		// A dialog over the phone (the heist's plan, a confirm) takes Escape first
 		if (document.querySelector('[role="dialog"]')) return;
-		home();
+		back();
 	}
 
 	// What the home screen says is coming up
@@ -735,9 +770,9 @@
 					<div class="relative flex items-center gap-2 px-4 {inThread ? 'py-2' : 'pt-3 pb-3'} border-b border-[var(--border-primary)] flex-shrink-0">
 						<button
 							type="button"
-							onclick={() => (inThread ? closeThread() : (app = null))}
+							onclick={back}
 							class="p-2 -ml-1 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition"
-							aria-label={inThread ? 'Back to Messages' : 'Back to the home screen'}
+							aria-label="Back"
 						>
 							<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -818,15 +853,15 @@
 										<div class="w-6 h-6 border-2 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin"></div>
 									</div>
 								{:else if app === 'markets'}
-									<MarketsApp data={appData.markets} embedded />
+									<MarketsApp bind:this={bigApp} data={appData.markets} embedded />
 								{:else if app === 'hopium'}
-									<HopiumApp data={appData.hopium} embedded />
+									<HopiumApp bind:this={bigApp} data={appData.hopium} embedded />
 								{:else if app === 'spark'}
 									<SparkApp data={appData.spark} embedded />
 								{:else if app === 'casino'}
-									<CasinoApp data={appData.casino} embedded />
+									<CasinoApp bind:this={bigApp} data={appData.casino} embedded />
 								{:else}
-									<LensApp data={appData.lens} embedded />
+									<LensApp bind:this={bigApp} data={appData.lens} embedded />
 								{/if}
 							{:else if app === 'messages'}
 								{#if unknown.length > 0}
