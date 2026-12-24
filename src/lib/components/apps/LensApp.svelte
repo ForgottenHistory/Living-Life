@@ -186,11 +186,9 @@
 		return () => clearTimeout(timer);
 	});
 
-	/** What the server did, in words (likes and comments speak for themselves). */
+	/** What the server did, in words (posts, likes and comments speak for themselves). */
 	function describe(path: string, result: Record<string, unknown>): typeof notice {
 		switch (path) {
-			case 'post':
-				return { text: `Posted${result.trend ? ` with ${result.trend} (trending)` : ''}. Likes and followers will come in over the next few hours.` };
 			case 'follow':
 				if (!result.following) return { text: `You unfollowed ${result.name}.` };
 				return { text: `You follow ${result.name}. Their posts will show in your feed, and if they follow you back you'll see it in Activity.` };
