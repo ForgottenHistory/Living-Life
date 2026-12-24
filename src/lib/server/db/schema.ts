@@ -406,6 +406,11 @@ export const games = sqliteTable('games', {
 	gymMemberUntilDay: integer('gym_member_until_day'),
 	// Meals' worth of groceries in the cupboard, for cooking at home.
 	groceries: integer('groceries').notNull().default(0),
+	// Food delivery ($lib/game/delivery.ts): the meal you've ordered in (a meal
+	// id; null = nothing ordered) and when it reaches your door (absMinutes;
+	// null once it's there, waiting for you to eat it).
+	deliveryMealId: text('delivery_meal_id'),
+	deliveryDueAt: integer('delivery_due_at'),
 	// Creativity: minutes of practice toward the next finished piece, and finished pieces to sell.
 	artProgress: integer('art_progress').notNull().default(0),
 	artPieces: integer('art_pieces').notNull().default(0),
@@ -414,7 +419,7 @@ export const games = sqliteTable('games', {
 	// the vehicle you own (null = on foot/transit), the day its next running
 	// cost falls due, the outfit you wear and the ones you own (JSON ids),
 	// the last day whose headline went to the feed, the last week recapped,
-	// and the event occurrence you last took part in ("eventId:day").
+	// and the event occurrences you lately took part in ("eventId:day", comma-separated).
 	vehicleId: text('vehicle_id'),
 	vehicleCostDueDay: integer('vehicle_cost_due_day'),
 	outfitId: text('outfit_id').notNull().default('basics'),
@@ -422,6 +427,10 @@ export const games = sqliteTable('games', {
 	newsLoggedDay: integer('news_logged_day').notNull().default(0),
 	recapWeek: integer('recap_week').notNull().default(1),
 	eventDone: text('event_done'),
+	// Holidays ($lib/game/holidays.ts): the last one put in the feed, and the
+	// last one someone texted you about, as days.
+	holidayLoggedDay: integer('holiday_logged_day').notNull().default(0),
+	holidayTextedDay: integer('holiday_texted_day').notNull().default(0),
 	// When the next text out of the blue is due (absMinutes; null = not
 	// scheduled yet), from a contact or a stranger: textPacing.ts.
 	nextTextAt: integer('next_text_at'),
@@ -989,6 +998,30 @@ export const businesses = sqliteTable(
 );
 
 export type Business = typeof businesses.$inferSelect;
+
+/**
+ * A property you own and let out in this life ($lib/game/properties.ts
+ * PROPERTIES): what it cost, the next Monday it pays rent (`nextRentDay`, the
+ * property catch-up's "done up to"), and what it has paid you so far. Sold =
+ * row gone.
+ */
+export const properties = sqliteTable(
+	'properties',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		propertyId: text('property_id').notNull(),
+		boughtDay: integer('bought_day').notNull(),
+		pricePaid: real('price_paid').notNull(),
+		nextRentDay: integer('next_rent_day').notNull(),
+		earned: real('earned').notNull().default(0)
+	},
+	(table) => [uniqueIndex('properties_game_property').on(table.gameId, table.propertyId)]
+);
+
+export type Property = typeof properties.$inferSelect;
 
 /**
  * Library characters you've hired at one of your businesses: their weekly

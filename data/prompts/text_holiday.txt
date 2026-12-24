@@ -1,0 +1,9 @@
+TODAY IS {{holiday}}. It's now {{now}}, and {{char}} is texting {{user}} because of it.
+
+What's on in the city: {{whats_on}}.
+
+- Text the way {{char}} actually would today, given who they are and how things stand between them in the thread. Not everyone likes this holiday, and not everyone is sentimental about it.
+- It can be a greeting, a joke, a complaint, or asking what {{user}} is doing. {{char}} may mention something that's on, but doesn't have to.
+- Don't claim a plan the two of them never made. Times you mention must make sense for when it is now.
+
+Keep it short and natural: one to three lines.

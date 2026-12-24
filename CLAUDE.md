@@ -133,12 +133,20 @@ Read the code for details; these are the entry points and the non-obvious bits.
 - **Needs** (`needs.ts`, `meals.ts`): hunger and fatigue 0-100, higher is
   worse. Fatigue 100 passes you out at the end of an action. Meals only at
   places; cooking at home needs a kitchen and groceries.
+- **Food delivery** (`delivery.ts`, `deliveryService.ts`, `DeliveryPanel.svelte`,
+  the phone's Nosh): any meal in `MEALS` brought home for a service and delivery
+  fee, one order at a time. The catch-up `delivery` brings it to the door; waiting
+  for it and eating it are in Do here at home.
 - **Careers** (`jobs.ts`, `employmentService.ts`, `careerService.ts`): career
   ladders; `jobFor(game)` is the job you hold. Paid by the minute, one go per
   shift, missed shifts cost performance (3 in a row = fired), promotion at
   shift end. Shifts stay inside one day. Side hustles in `hustles.ts`.
 - **Housing** (`homes.ts`, `housingService.ts`): weekly rent each Monday,
   eviction after 2 missed. Only your own home is a destination.
+- **Property** (`properties.ts`, `propertyService.ts`): places you buy at
+  Keystone Realty and let out, separate from the homes you live in. Rent less
+  upkeep each Monday (catch-up `property`), always let for now; the
+  `properties` row is where a tenant would go. Phone app in the Money folder.
 - **Training, courses, mini games** (`training.ts`, `courses.ts`,
   `minigames.ts`): mini games are optional and scored in the browser; the
   server only clamps the score.
@@ -169,6 +177,11 @@ Read the code for details; these are the entry points and the non-obvious bits.
   heal with time, worked out when read (`bruisesNow`). The fight's time is
   spent when it ends; one left hanging is a loss (catch-up `fights`). Balance:
   `scripts/sim_fights.ts`.
+- **Holidays** (`holidays.ts`, `holidayService.ts`): one per season, on a fixed
+  day of it (28-day seasons, so always the same weekday). Their events are
+  `HOLIDAY_EVENTS` in `events.ts` (`holiday` instead of `weekdays`); the closest
+  contact texts on the day (`text_holiday.txt`); listed in the phone's Calendar.
+  A new one is only data.
 - **Plot twists** (`twists.ts`, `twistService.ts`, `TwistModal.svelte`):
   things that happen to you, as authored stories of a few steps. The catch-up
   `twists` starts one every few days, brings follow-ups when due and you're

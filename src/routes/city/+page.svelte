@@ -19,15 +19,18 @@
 	import { jobFor } from '$lib/game/jobs';
 
 	import TrainingPanel from '$lib/components/game/TrainingPanel.svelte';
+	import DeliveryPanel from '$lib/components/game/DeliveryPanel.svelte';
 
 
 	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
 	import ComputerPanel from '$lib/components/game/ComputerPanel.svelte';
+	import { holidayOn } from '$lib/game/holidays';
 	import { travelMinutes } from '$lib/game/transport';
 	import { addMinutes } from '$lib/game/clock';
 
 	import MoneyPanel from '$lib/components/game/MoneyPanel.svelte';
 
+	import PropertyPanel from '$lib/components/game/PropertyPanel.svelte';
 	import BusinessPanel from '$lib/components/game/BusinessPanel.svelte';
 
 	import UnderworldPanel from '$lib/components/game/UnderworldPanel.svelte';
@@ -141,6 +144,7 @@
 	let fatigue = $derived(fatigueLevel(game.fatigue));
 	let tooHungryToWork = $derived(game.hunger >= STARVING_AT);
 	let phase = $derived(phaseAt(game.hour));
+	let holiday = $derived(holidayOn(game.day));
 	let hereScene = $derived(sceneImage(here, game.hour));
 	let sleepOpen = $state(false);
 	let callOverOpen = $state(false);
@@ -518,6 +522,9 @@
 						>
 							{weekdayLabel(game.day)}
 						</p>
+						{#if holiday}
+							<p class="text-xs text-[var(--text-secondary)]">{holiday.name}</p>
+						{/if}
 					</div>
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider {PHASE_TEXT[phase.id]}">{phase.label}</p>
@@ -806,7 +813,7 @@
 								{/each}
 							{/if}
 
-							<!-- Food: only out in the city, never at home, so hunger sends you out -->
+							<!-- Food: only out in the city (at home it's cooking, or what you've ordered in) -->
 							{#if mealsHere.length > 0}
 								<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Eat</h3>
 								{#each mealsHere as meal (meal.id)}
@@ -844,6 +851,9 @@
 
 							<FightClubPanel {game} view={data.fightClub} />
 
+							<!-- What you've ordered in, at home -->
+							<DeliveryPanel {game} part="home" />
+
 							<TrainingPanel {game} enrollments={data.enrollments} />
 
 							<CityLifePanel {game} />
@@ -851,6 +861,8 @@
 							<ComputerPanel {game} />
 
 							<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
+
+							<PropertyPanel {game} property={data.property} />
 
 							<BusinessPanel {game} business={data.business} />
 

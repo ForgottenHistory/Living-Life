@@ -38,7 +38,8 @@ import {
 	TIPS_PER_LEVEL,
 	getEvent,
 	occurrenceDay,
-	occurrenceKey
+	takenPart,
+	withTakenPart
 } from '$lib/game/events';
 
 /** The hour the day's paper comes out: its headline is stamped then. */
@@ -166,7 +167,7 @@ class CityLifeService {
 		const held = occurrenceDay(event, game.day, game.hour);
 		if (held === null) throw new GameActionError(`${event.name} isn't on right now`, 409);
 		if (!isOpenAt(place, game.hour)) throw new GameActionError(`${place.name} is closed`, 409);
-		if (game.eventDone === occurrenceKey(event, held)) throw new GameActionError(`You've already taken part in this ${event.name.toLowerCase()}`, 409);
+		if (takenPart(game.eventDone, event, held)) throw new GameActionError(`You've already taken part in this ${event.name.toLowerCase()}`, 409);
 		const fee = action.cost ?? 0;
 		if (game.money < fee) throw new GameActionError(`It costs ${formatMoney(fee)} to enter`, 409);
 
@@ -175,18 +176,20 @@ class CityLifeService {
 		let outcome: string;
 		if (action.payout === 'tips') {
 			earned = round2((TIPS_BASE + TIPS_PER_LEVEL * level) * (0.5 + Math.random()));
-			outcome = `You played a set at ${event.name}. The tip jar came back with ${formatMoney(earned)}.`;
+			outcome =
+				action.outcome?.done ?? `You played a set at ${event.name}. The tip jar came back with ${formatMoney(earned)}.`;
 			// Performing gets you known a little (underworld: reputation)
 			await reputationService.bump(game, 'standing', PERFORM_STANDING, `performed at ${event.name}`);
 		} else if (action.payout === 'prize') {
 			const won = Math.random() < Math.min(1, QUIZ_WIN_BASE + QUIZ_WIN_PER_LEVEL * level);
-			earned = won ? QUIZ_PRIZE : 0;
+			earned = won ? (action.prize ?? QUIZ_PRIZE) : 0;
 			outcome = won
-				? `Your team won ${event.name}! You took home ${formatMoney(QUIZ_PRIZE)}.`
-				: `You played ${event.name} and didn't place. Next time.`;
+				? (action.outcome?.done ?? `Your team won ${event.name}! You took home ${formatMoney(earned)}.`)
+				: (action.outcome?.lost ?? `You played ${event.name} and didn't place. Next time.`);
 		} else {
-			outcome = `You did the ${event.name.toLowerCase()}.`;
+			outcome = action.outcome?.done ?? `You did the ${event.name.toLowerCase()}.`;
 		}
+		outcome = outcome.replace('{amount}', () => formatMoney(earned));
 
 		const spent = spendTime(game, action.minutes);
 		const xp = await lifeService.gainSkill(game, action.skill, action.xp);
@@ -195,7 +198,7 @@ class CityLifeService {
 			.set({
 				money: round2(game.money - fee + earned),
 				skills: xp.skills,
-				eventDone: occurrenceKey(event, held),
+				eventDone: withTakenPart(game.eventDone, event, held),
 				...(spent.passedOut === null
 					? await encounterService.roll(userId, game.id, game.locationId, 'waited', spent.set)
 					: NO_ENCOUNTER),

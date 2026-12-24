@@ -11,7 +11,7 @@ import { DAYS_PER_WEEK } from './clock';
 /** What the life looks like right now, for the milestone checks. */
 export interface GoalContext {
 	money: number;
-	/** Cash plus shares at today's price, less rent owed. */
+	/** Cash plus shares at today's price and property, less rent owed. */
 	netWorth: number;
 	/** The home's rung on the ladder, 0 without a home. */
 	homeTier: number;

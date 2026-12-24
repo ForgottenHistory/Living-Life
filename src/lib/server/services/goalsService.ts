@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { contacts, games, houseParties, lifeChapters, lifeEvents, lifeMilestones, placeVisits } from '../db/schema';
+import { contacts, games, houseParties, lifeChapters, lifeEvents, lifeMilestones, placeVisits, properties } from '../db/schema';
 import { and, asc, desc, eq, gt, gte, like } from 'drizzle-orm';
 import type { Game, LifeChapter } from '../db/schema';
 import { GameActionError } from './gameActionError';
@@ -13,6 +13,7 @@ import { processConditionals } from '../llm';
 import { timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getHome } from '$lib/game/homes';
 import { getCareer } from '$lib/game/jobs';
+import { propertiesValue } from '$lib/game/properties';
 import { skillLevel, skillLevels } from '$lib/game/skills';
 import { REGULAR_AFTER_VISITS, RELATIONSHIP_LEVELS } from '$lib/game/people';
 import { seasonLabel } from '$lib/game/seasons';
@@ -78,11 +79,12 @@ class GoalsService {
 
 		const { marketService } = await import('./marketService');
 		const shares = (await marketService.portfolio(game)).value;
+		const property = propertiesValue(await db.select().from(properties).where(eq(properties.gameId, game.id)));
 		const career = getCareer(game.jobId);
 		const levels = Object.values(skillLevels(game.skills));
 		return {
 			money: game.money,
-			netWorth: game.money + shares - game.rentOwed,
+			netWorth: game.money + shares + property - game.rentOwed,
 			homeTier: getHome(game.homeId)?.tier ?? 0,
 			hasJob: career !== null,
 			jobRank: career ? game.jobRank : 0,

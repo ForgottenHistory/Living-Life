@@ -9,6 +9,8 @@ import './careerService';
 
 import './trainingService';
 
+import './deliveryService';
+
 import './peopleService';
 
 import './cityLifeService';
@@ -16,6 +18,8 @@ import './cityLifeService';
 import './marketService';
 
 import './businessService';
+
+import './propertyService';
 
 import './underworldService';
 
@@ -28,6 +32,8 @@ import './memecoinService';
 
 import './goalsService';
 import './homeLifeService';
+
+import './holidayService';
 
 import './unknownNumberService';
 
