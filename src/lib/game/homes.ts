@@ -18,7 +18,7 @@ export interface HomePerks {
 	kitchen: boolean;
 	/** Room to have someone over properly. */
 	host: boolean;
-	/** A home gym: train fitness without going out. */
+	/** A home gym: train fitness and strength without going out. */
 	gym: boolean;
 	/** A study: train logic and creativity at home. */
 	study: boolean;

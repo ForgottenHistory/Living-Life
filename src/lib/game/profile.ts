@@ -29,8 +29,11 @@ export function profileLines(game: Game, userName: string): string[] {
 
 	// Only what shows: skills at a decent level or better
 	const levels = skillLevels(game.skills);
-	const notable = SKILLS.filter((s) => levels[s.id] >= 3).map((s) => `${levelWord(levels[s.id])} at ${s.label.toLowerCase()}`);
+	const notable = SKILLS.filter((s) => s.id !== 'strength' && s.id !== 'fighting' && levels[s.id] >= 3).map((s) => `${levelWord(levels[s.id])} at ${s.label.toLowerCase()}`);
 	if (notable.length > 0) lines.push(`${userName} is ${notable.join(', ')}.`);
+	// Strength and fighting show on the body, not as something you're "good at"
+	if (levels.strength >= 3) lines.push(`${userName} is visibly ${levels.strength >= 7 ? 'very strong, built like a fighter' : 'strong'}.`);
+	if (levels.fighting >= 3) lines.push(`${userName} moves like someone who knows how to fight.`);
 
 	// How it's going at work shows (a title earned, or a job hanging by a thread)
 	if (job && job.rank > 0) lines.push(`${userName} has worked their way up to ${job.title.toLowerCase()} and is ${careerStanding(game.jobPerformance)} at work.`);

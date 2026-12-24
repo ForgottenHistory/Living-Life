@@ -9,7 +9,9 @@
  */
 
 export const SKILLS = [
-	{ id: 'fitness', label: 'Fitness', blurb: 'Strength and stamina. Gym, jogging, a home gym.' },
+	{ id: 'fitness', label: 'Fitness', blurb: 'Stamina and shape. Gym, jogging, a home gym.' },
+	{ id: 'strength', label: 'Strength', blurb: 'How hard you hit and what you can take. Weights, the heavy bag.' },
+	{ id: 'fighting', label: 'Fighting', blurb: 'Landing a punch and seeing one coming. Sparring, and real fights.' },
 	{ id: 'charisma', label: 'Charisma', blurb: 'How you come across. Grows from talking to people.' },
 	{ id: 'logic', label: 'Logic', blurb: 'Thinking things through. Classes, books, a study.' },
 	{ id: 'cooking', label: 'Cooking', blurb: 'Cheaper, better meals at home. Needs a kitchen.' },

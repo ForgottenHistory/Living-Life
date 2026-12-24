@@ -25,6 +25,7 @@
 
 	import BusinessCard from './BusinessCard.svelte';
 	import CareerPanel from './CareerPanel.svelte';
+	import FightClubCard from './FightClubCard.svelte';
 	import GoalsPanel from './GoalsPanel.svelte';
 	import HousingPanel from './HousingPanel.svelte';
 	import LifeFeed from './LifeFeed.svelte';
@@ -201,6 +202,7 @@
 		| BigApp
 		| 'business'
 		| 'reputation'
+		| 'fights'
 		| 'goals'
 		| 'memories';
 
@@ -226,6 +228,8 @@
 		hopium: ['M10.5 20.5l10-10a4.95 4.95 0 10-7-7l-10 10a4.95 4.95 0 107 7z', 'M8.5 8.5l7 7'],
 		business: ['M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
 		reputation: ['M15 12a3 3 0 11-6 0 3 3 0 016 0z', 'M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'],
+		// A dumbbell
+		fights: ['M8 12h8', 'M6 7v10', 'M18 7v10', 'M3 10v4', 'M21 10v4'],
 		goals: ['M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9'],
 		memories: ['M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
 		spark: ['M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
@@ -247,6 +251,8 @@
 		{ id: 'hopium', label: 'Hopium', icon: [...ICONS.hopium] },
 		{ id: 'business', label: 'Business', icon: [...ICONS.business], badge: raisesAsked },
 		{ id: 'reputation', label: 'Reputation', icon: [...ICONS.reputation] },
+		// Nobody talks about it until you've had a fight there
+		...(data.fightClub.known ? [{ id: 'fights' as const, label: 'Fights', icon: [...ICONS.fights] }] : []),
 		{ id: 'goals', label: 'Goals', icon: [...ICONS.goals] },
 		{ id: 'memories', label: 'Memories', icon: [...ICONS.memories] },
 		{ id: 'spark', label: 'Spark', icon: [...ICONS.spark] },
@@ -267,7 +273,7 @@
 	const FOLDERS: { id: string; label: string; apps: AppId[] }[] = [
 		{ id: 'money', label: 'Money', apps: ['markets', 'hopium', 'casino', 'business'] },
 		{ id: 'social', label: 'Social', apps: ['lens', 'spark'] },
-		{ id: 'life', label: 'Life', apps: ['skills', 'reputation', 'goals', 'memories'] }
+		{ id: 'life', label: 'Life', apps: ['skills', 'reputation', 'goals', 'memories', 'fights'] }
 	];
 	interface Folder {
 		id: string;
@@ -1009,6 +1015,8 @@
 								{/if}
 							{:else if app === 'reputation'}
 								<UnderworldCard {game} view={data.underworld} />
+							{:else if app === 'fights'}
+								<FightClubCard view={data.fightClub} />
 							{:else if app === 'goals'}
 								<GoalsPanel {game} goals={data.goals} />
 							{:else if app === 'memories'}

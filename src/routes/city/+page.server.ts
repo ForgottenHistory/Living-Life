@@ -11,6 +11,7 @@ import '$lib/server/services/catchUps';
 import { businessService } from '$lib/server/services/businessService';
 
 import { underworldService } from '$lib/server/services/underworldService';
+import { fightService } from '$lib/server/services/fightService';
 
 
 import { homeLifeService } from '$lib/server/services/homeLifeService';
@@ -82,6 +83,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// The fixer's work, heat and the heist
 	const underworld = await underworldService.view(game, user.id);
 
+	// The fight club's ladder, and the fight you're in
+	const fightClub = await fightService.view(game);
+
 	// Today's shift already worked (clocked out early or done)
 	const workedToday = await employmentService.workedToday(game);
 
@@ -106,6 +110,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		lottery,
 		business,
 		underworld,
+		fightClub,
 		homeLife,
 		favours,
 		workedToday

@@ -8,6 +8,7 @@ import { memoryService, memoryHeading } from './services/memoryService';
 import { contactService } from './services/contactService';
 import { businessService } from './services/businessService';
 import { underworldService } from './services/underworldService';
+import { fightService } from './services/fightService';
 import { datingService } from './services/datingService';
 import { socialService } from './services/socialService';
 import { goalsService } from './services/goalsService';
@@ -71,6 +72,8 @@ export async function phoneView(game: Game, user: Viewer) {
 		business: await businessService.view(game, user.id),
 		// Heat, reputation, your rival and the heist
 		underworld: await underworldService.view(game, user.id),
+		// Your place on the fight club's ladder
+		fightClub: await fightService.view(game),
 		phoneApps: {
 			matches: (await datingService.matches(game.id)).length
 		},

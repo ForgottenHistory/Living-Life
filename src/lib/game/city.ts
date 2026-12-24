@@ -355,6 +355,22 @@ export const LOCATIONS: readonly Location[] = [
 	},
 
 	{
+		id: 'fightclub',
+		name: 'The Cold Store',
+		description:
+			'A fight club in the basement of an old meat-packing house by the docks: white-tiled walls gone yellow, a square of canvas roped off under one hanging lamp, heavy bags on the old meat hooks, a doorman who asks nothing, and a chalkboard with ten names on it.',
+		hours: { open: 14, close: 4 },
+		isPublic: true,
+		kind: 'fitness',
+		atPhase: {
+			morning: 'Closed. The steel door is chained; inside, the canvas is hosed down and drying under the one lamp.',
+			afternoon: 'Training hours: a few fighters working the bags, chains creaking, someone skipping rope by the drains, the ring free for sparring.',
+			evening: 'Filling up for the fights: people shaking off the cold on the stairs, money changing hands under the chalkboard, the first names called.',
+			night: 'Packed to the tiles and roaring: the crowd pressed up against the ropes, the lamp swinging, two people in the ring and everyone else shouting at them.'
+		}
+	},
+
+	{
 		id: 'station',
 		name: 'Central Precinct',
 		description:

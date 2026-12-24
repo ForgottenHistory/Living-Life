@@ -1517,3 +1517,53 @@ export const arcadeScores = sqliteTable(
 );
 
 export type ArcadeScore = typeof arcadeScores.$inferSelect;
+
+/**
+ * You in the fight club ($lib/game/fightclub.ts), one row per life from the
+ * first fight: how many of the ladder you've beaten (all of them = champion),
+ * your record, title defences in a row, and bruises as they were at
+ * `bruisesAt` (absMinutes; they heal with time, worked out when read).
+ * `lastDay` and `lastTalk` are the latest fight, for what people notice
+ * ({user} left to fill).
+ */
+export const fighters = sqliteTable('fighters', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	rung: integer('rung').notNull().default(0),
+	wins: integer('wins').notNull().default(0),
+	losses: integer('losses').notNull().default(0),
+	defences: integer('defences').notNull().default(0),
+	bruises: real('bruises').notNull().default(0),
+	bruisesAt: integer('bruises_at').notNull().default(0),
+	lastDay: integer('last_day'),
+	lastTalk: text('last_talk')
+});
+
+export type FighterRow = typeof fighters.$inferSelect;
+
+/**
+ * The fight you're in (or your last one), one per life, kept on the server so
+ * their next move can't be read: who it is and where they stand on the
+ * ladder, the title defences behind you when it started, the money riding on
+ * it, when it started (absMinutes), the health you walked in with, the state
+ * (JSON FightState) and how many exchanges it holds. `finished` = settled.
+ */
+export const fights = sqliteTable('fights', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	fighterId: text('fighter_id').notNull(),
+	ladderIndex: integer('ladder_index').notNull(),
+	defences: integer('defences').notNull().default(0),
+	purse: real('purse').notNull(),
+	bet: real('bet').notNull().default(0),
+	odds: real('odds').notNull(),
+	startedAt: integer('started_at').notNull(),
+	startHealth: integer('start_health').notNull(),
+	exchanges: integer('exchanges').notNull().default(0),
+	state: text('state').notNull(),
+	finished: integer('finished', { mode: 'boolean' }).notNull().default(false)
+});
+
+export type FightRow = typeof fights.$inferSelect;
