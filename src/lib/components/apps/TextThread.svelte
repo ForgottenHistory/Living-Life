@@ -3,7 +3,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { Message } from '$lib/server/db/schema';
 	import TextComposer from './TextComposer.svelte';
-	import { MOVE_HOURS, relationshipLevel } from '$lib/game/people';
+	import { relationshipLevel } from '$lib/game/people';
 	import { formatMoney } from '$lib/game/money';
 	import MeetupModal from '$lib/components/game/MeetupModal.svelte';
 	import { meetupLabel, type Meetup } from '$lib/game/meetups';
@@ -97,6 +97,16 @@
 		}
 		// They text back about it (as Generate: a text's minutes)
 		if (answered && !data.inEncounter) await send('');
+	}
+
+	// Once you've said yes it's a pill at the top, like a planned meetup
+	let promise = $derived.by(() => {
+		if (favour?.state !== 'accepted') return null;
+		if (favour.kind !== 'move' || favour.locationId === null || favour.day === null || favour.hour === null) return "You said you'd come";
+		return `Helping them move: ${meetupLabel({ locationId: favour.locationId, day: favour.day, hour: favour.hour }, clock.day)}`;
+	});
+	function backOut() {
+		if (confirm(`Back out? ${character.name} is counting on you.`)) answerFavour(false);
 	}
 
 	// Remove from contacts or Block, asked once more before it's done
@@ -760,33 +770,40 @@
 			</div>
 {/snippet}
 
+<!-- A favour you've said yes to -->
+{#snippet promised()}
+	{#if promise}
+		<button
+			type="button"
+			onclick={backOut}
+			disabled={busy}
+			class="text-[0.7rem] px-2.5 py-0.5 rounded-full bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 tabular-nums transition"
+			title="Back out"
+		>
+			{promise}
+		</button>
+	{/if}
+{/snippet}
+
 {#snippet input()}
-		{#if favour}
+		{#if favour?.state === 'asked'}
 			<div class="mx-3 mb-1 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex-shrink-0 {embedded ? '' : 'w-full max-w-4xl self-center'}">
 				<p class="text-[0.7rem] uppercase tracking-wider text-[var(--text-muted)]">
-					{favour.state === 'accepted' ? 'You said yes' : `${character.name} asks a favour`}
+					{character.name} asks a favour
 				</p>
 				<p class="text-sm text-[var(--text-primary)] mt-0.5 tabular-nums">{favour.ask.charAt(0).toUpperCase() + favour.ask.slice(1)}.</p>
 				<div class="mt-2.5 flex items-center gap-2 flex-wrap">
-					{#if favour.state === 'asked'}
-						{#if favour.kind === 'loan' && money < (favour.amount ?? 0)}
-							<span class="flex-1 text-xs text-[var(--text-muted)]">You don't have {formatMoney(favour.amount ?? 0)}</span>
-						{:else}
-							<button
-								type="button"
-								onclick={() => answerFavour(true)}
-								disabled={busy}
-								class="flex-1 px-3 py-2 rounded-full text-sm font-medium bg-[var(--accent-primary)] text-[var(--on-accent)] hover:opacity-90 disabled:opacity-40 transition tabular-nums"
-							>
-								{answering === 'yes' ? 'Working…' : favour.kind === 'loan' ? `Lend ${formatMoney(favour.amount ?? 0)}` : 'Say yes'}
-							</button>
-						{/if}
+					{#if favour.kind === 'loan' && money < (favour.amount ?? 0)}
+						<span class="flex-1 text-xs text-[var(--text-muted)]">You don't have {formatMoney(favour.amount ?? 0)}</span>
 					{:else}
-						<span class="flex-1 text-xs text-[var(--text-muted)]">
-							{favour.kind === 'move'
-								? `Be at ${getLocation(favour.locationId ?? '').name} on time to help (${MOVE_HOURS} hours)`
-								: "It's in your meetups"}
-						</span>
+						<button
+							type="button"
+							onclick={() => answerFavour(true)}
+							disabled={busy}
+							class="flex-1 px-3 py-2 rounded-full text-sm font-medium bg-[var(--accent-primary)] text-[var(--on-accent)] hover:opacity-90 disabled:opacity-40 transition tabular-nums"
+						>
+							{answering === 'yes' ? 'Working…' : favour.kind === 'loan' ? `Lend ${formatMoney(favour.amount ?? 0)}` : 'Say yes'}
+						</button>
 					{/if}
 					<button
 						type="button"
@@ -794,7 +811,7 @@
 						disabled={busy}
 						class="px-4 py-2 rounded-full text-sm text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] disabled:opacity-40 transition"
 					>
-						{answering === 'no' ? 'Working…' : favour.state === 'accepted' ? 'Back out' : 'Say no'}
+						{answering === 'no' ? 'Working…' : 'Say no'}
 					</button>
 				</div>
 			</div>
@@ -852,7 +869,7 @@
 	<div class="h-full flex flex-col">
 		<!-- How they are right now and a meetup, only when there's something to say:
 		     the phone's header already names them and how close you are -->
-		{#if status.mood || status.state || meetup}
+		{#if status.mood || status.state || meetup || promise}
 			<div class="flex items-center justify-center gap-1.5 flex-wrap px-4 pt-2.5 flex-shrink-0">
 				{#if status.mood}
 					<span
@@ -880,6 +897,7 @@
 						{meetupLabel(meetup, clock.day)}
 					</button>
 				{/if}
+				{@render promised()}
 			</div>
 		{/if}
 		<div class="flex-1 min-h-0 flex">
@@ -906,6 +924,7 @@
 					<div class="flex items-center gap-2 flex-wrap">
 						<p class="text-sm text-[var(--text-muted)]">{sending ? 'typing…' : 'Texting'}</p>
 						{@render pills()}
+						{@render promised()}
 					</div>
 				</div>
 			</div>
