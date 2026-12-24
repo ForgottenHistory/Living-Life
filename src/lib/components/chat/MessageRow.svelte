@@ -49,7 +49,9 @@
 	// The narrator isn't a character: it always shows as Narrator, never their name
 	let isNarrator = $derived(message.role === 'narrator');
 	let displayName = $derived(isNarrator ? 'Narrator' : message.senderName || (isUser ? (userName || 'User') : (charName || 'Assistant')));
-	let avatar = $derived(isNarrator ? null : message.senderAvatar || (isUser ? userAvatar : charAvatar));
+	// The character's picture as it is now, so a new one shows on old messages too;
+	// yours as it was, since you can switch personas
+	let avatar = $derived(isNarrator ? null : isUser ? message.senderAvatar || userAvatar : charAvatar || message.senderAvatar);
 	let avatarClass = $derived(avatarStyle === 'rounded' ? 'rounded-xl' : 'rounded-full');
 	let avatarSize = $derived(avatarStyle === 'rounded' ? 'w-12 h-16' : 'w-12 h-12');
 
