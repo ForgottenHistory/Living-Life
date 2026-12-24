@@ -20,7 +20,10 @@ export const DRAMA_BACKLOG_DAYS = 2;
 export const DRAMA_CONTINUE_CHANCE = 0.65;
 /** How much likelier someone you know (contact, coworker, followed on Lens) is to be in it than anyone else. */
 export const DRAMA_KNOWN_WEIGHT = 4;
-/** Days people keep talking about an incident (Explore, the news app, overheard). */
+/**
+ * Days people keep talking about an incident (Explore, the news app, overheard).
+ * Nothing new happens between the same two until then.
+ */
 export const DRAMA_TALK_DAYS = 3;
 /** Chance an incident ends up on Lens as a post by one of them… */
 export const DRAMA_POST_CHANCE = 0.75;

@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { characterDrama, characterTies, characters, contacts, coworkers, dramaState, socialFollows } from '../db/schema';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { CharacterTie, Game } from '../db/schema';
 import { lifeService, registerCatchUp } from './lifeService';
 import { socialService } from './socialService';
@@ -15,6 +15,7 @@ import {
 	DRAMA_GAP_DAYS,
 	DRAMA_KNOWN_WEIGHT,
 	DRAMA_POST_CHANCE,
+	DRAMA_TALK_DAYS,
 	clampTie,
 	pickIncident,
 	tieLevel,
@@ -66,7 +67,7 @@ class DramaService {
 	/** Something happens between two characters at `at`. */
 	private async happen(game: Game, userId: number, at: { day: number; hour: number; minute: number }): Promise<void> {
 		const places = postingPlaces(at.hour);
-		const cast = await this.cast(game, userId);
+		const cast = await this.cast(game, userId, at.day);
 		if (!cast || places.length === 0) return;
 		const { characterId, otherId, known } = cast;
 		const before = cast.tie?.score ?? 0;
@@ -105,11 +106,14 @@ class DramaService {
 
 	/**
 	 * Who it happens between: often two who already have history, and more
-	 * likely people you know. Null without two characters to go around.
+	 * likely people you know. Two who are still being talked about sit it out,
+	 * and anyone in the talk is less likely, so the same few don't fill the feed.
+	 * Null without two characters to go around.
 	 */
 	private async cast(
 		game: Game,
-		userId: number
+		userId: number,
+		day: number
 	): Promise<{ characterId: number; otherId: number; tie: CharacterTie | null; known: Set<number> } | null> {
 		const people = (await db.select({ id: characters.id }).from(characters).where(eq(characters.userId, userId)))
 			.map((c) => c.id)
@@ -128,21 +132,30 @@ class DramaService {
 			.from(socialFollows)
 			.where(and(eq(socialFollows.gameId, game.id), eq(socialFollows.youFollow, true))))
 			known.add(f.id);
-		const weight = (id: number) => (known.has(id) ? DRAMA_KNOWN_WEIGHT : 1);
+
+		const talk = await db
+			.select({ characterId: characterDrama.characterId, otherId: characterDrama.otherId })
+			.from(characterDrama)
+			.where(and(eq(characterDrama.gameId, game.id), gt(characterDrama.day, day - DRAMA_TALK_DAYS)));
+		const resting = (a: number, b: number) =>
+			talk.some((t) => (t.characterId === a && t.otherId === b) || (t.characterId === b && t.otherId === a));
+		const weight = (id: number) =>
+			(known.has(id) ? DRAMA_KNOWN_WEIGHT : 1) / (1 + talk.filter((t) => t.characterId === id || t.otherId === id).length);
 
 		const ties = (await db.select().from(characterTies).where(eq(characterTies.gameId, game.id))).filter(
 			(t) => people.includes(t.firstId) && people.includes(t.secondId)
 		);
-		if (ties.length > 0 && Math.random() < DRAMA_CONTINUE_CHANCE) {
-			const tie = pickWeighted(ties, (t) => weight(t.firstId) * weight(t.secondId));
+		const rested = ties.filter((t) => !resting(t.firstId, t.secondId));
+		if (rested.length > 0 && Math.random() < DRAMA_CONTINUE_CHANCE) {
+			const tie = pickWeighted(rested, (t) => weight(t.firstId) * weight(t.secondId));
 			const [characterId, otherId] = Math.random() < 0.5 ? [tie.firstId, tie.secondId] : [tie.secondId, tie.firstId];
 			return { characterId, otherId, tie, known };
 		}
-		const characterId = pickWeighted(people, weight);
-		const otherId = pickWeighted(
-			people.filter((id) => id !== characterId),
-			weight
-		);
+		const partners = (id: number) => people.filter((other) => other !== id && !resting(id, other));
+		const free = people.filter((id) => partners(id).length > 0);
+		if (free.length === 0) return null;
+		const characterId = pickWeighted(free, weight);
+		const otherId = pickWeighted(partners(characterId), weight);
 		const tie = ties.find((t) => t.firstId === Math.min(characterId, otherId) && t.secondId === Math.max(characterId, otherId)) ?? null;
 		return { characterId, otherId, tie, known };
 	}
