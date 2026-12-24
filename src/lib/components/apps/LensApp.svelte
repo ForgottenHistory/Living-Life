@@ -157,6 +157,18 @@
 		return true;
 	}
 
+	function dismiss() {
+		error = null;
+		notice = null;
+	}
+
+	// It goes away by itself, as the toast for a new text does
+	$effect(() => {
+		if (!error && !notice) return;
+		const timer = setTimeout(dismiss, 8000);
+		return () => clearTimeout(timer);
+	});
+
 	/** What the server did, in words (likes and comments speak for themselves). */
 	function describe(path: string, result: Record<string, unknown>): typeof notice {
 		switch (path) {
@@ -179,7 +191,7 @@
 	async function run(key: string, path: string, body: object) {
 		if (busy) return null;
 		busy = key;
-		error = null;
+		dismiss();
 		try {
 			const res = await fetch(`/api/games/${game.id}/social/${path}`, {
 				method: 'POST',
@@ -280,15 +292,37 @@
 				{/each}
 			</div>
 
-			{#if notice}
-				<div class="mb-5 p-3 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--text-primary)] text-sm" role="status">
-					{notice.text}
-					{#if notice.href}<a href={notice.href} class="ml-1 font-semibold underline underline-offset-2">{notice.link}</a>{/if}
-				</div>
-			{/if}
-			{#if error}
-				<div class="mb-5 p-3 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 text-[var(--error)] text-sm" role="alert">{error}</div>
-			{/if}
+			<!-- What an action did, floating over the page: under the tabs, or at the
+			     top of the screen once they're scrolled away -->
+			<div class="sticky top-3 z-20 h-0">
+				{#if error || notice}
+					<div
+						class="flex items-start gap-2 p-3 rounded-2xl border bg-[var(--bg-tertiary)] shadow-lg text-sm animate-slide-up {error
+							? 'border-[var(--error)]/40 text-[var(--error)]'
+							: 'border-[var(--border-primary)] text-[var(--text-primary)]'}"
+						role={error ? 'alert' : 'status'}
+					>
+						<p class="min-w-0 flex-1">
+							{#if error}
+								{error}
+							{:else if notice}
+								{notice.text}
+								{#if notice.href}<a href={notice.href} class="ml-1 font-semibold underline underline-offset-2">{notice.link}</a>{/if}
+							{/if}
+						</p>
+						<button
+							type="button"
+							onclick={dismiss}
+							class="p-1 -m-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition flex-shrink-0"
+							aria-label="Dismiss"
+						>
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+							</svg>
+						</button>
+					</div>
+				{/if}
+			</div>
 
 			{#if view}
 				<div class="flex items-center gap-2 mb-4">
