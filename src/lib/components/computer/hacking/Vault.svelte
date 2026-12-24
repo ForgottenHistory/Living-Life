@@ -104,12 +104,6 @@
 						</div>
 						<p class="text-xs hack-amber" role="status">{open.readyAt ? `Decrypting. Done on ${weekdayLabel(open.readyAt.day)} at ${timeLabel(open.readyAt.hour, open.readyAt.minute)}. You can leave it running.` : 'Decrypting. Almost done.'}</p>
 					{:else}
-						{#if open.secret}
-							<div class="border-l-2 border-[var(--hack-amber)] pl-3">
-								<p class="hack-heading">What it gives away</p>
-								<p class="text-sm hack-amber mt-1"><Decrypt text={open.secret} ms={700} /></p>
-							</div>
-						{/if}
 						<div class="hack-panel p-4 text-sm leading-relaxed"><Decrypt text={open.body} /></div>
 					{/if}
 				{/key}

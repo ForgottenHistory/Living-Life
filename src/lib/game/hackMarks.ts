@@ -2,7 +2,7 @@
  * The marks: businesses and strangers outside your life that Blackout can go
  * after, with what's in their files. Authored data; ids are stored (what you
  * took, contracts), so rewording is free but changing an id strands rows.
- * A file's `secret` is the point of it, shown on its card.
+ * A file's `secret` is the point of it in a line; the Vault only shows the file.
  */
 import type { Tier } from './hacking';
 import { seeded } from './news';

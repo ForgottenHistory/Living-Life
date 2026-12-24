@@ -133,7 +133,6 @@ export interface FileView {
 	kind: HackFile['kind'];
 	title: string;
 	body: string;
-	secret: string;
 	/** Not to be read yet: your computer is still on it, or it's still being written. */
 	pending: boolean;
 	/** When your computer is done with it, while it isn't. */
@@ -370,7 +369,6 @@ class HackService {
 				title: file.title,
 				// What's in it stays here until it's decrypted
 				body: pending ? '' : file.body,
-				secret: pending ? '' : file.secret,
 				pending,
 				readyAt: decrypting ? addMinutes(1, 0, 0, file.readyAt) : null,
 				state: file.state,
