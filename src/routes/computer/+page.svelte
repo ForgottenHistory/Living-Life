@@ -369,6 +369,8 @@
 							<HackApp {game} data={appData.blackout} reload={() => loadApp('blackout')} openMarket={() => launch('undertow')} />
 						{:else if win.app === 'undertow'}
 							<UndertowApp {game} data={appData.undertow} openBlackout={() => launch('blackout')} openCoin={(coinId) => { showCoin = { coinId }; launch('hopium'); }} />
+						{:else if win.app === 'mail'}
+							<div class="h-full select-text"><MailApp data={appData.mail} windowed wide={win.maximized || win.w >= 820} onRead={() => loadApp('mail')} /></div>
 						{:else}
 							<div class="h-full overflow-y-auto p-5 select-text">
 								{#if win.app === 'markets'}
