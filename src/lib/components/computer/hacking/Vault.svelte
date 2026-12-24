@@ -22,8 +22,8 @@
 		const who = file.owner ?? 'them';
 		const ask = {
 			sell: null,
-			leak: `Put ${who}'s secret online? Everyone will read it, and there's no taking it back.`,
-			blackmail: `Ask ${who} for ${veil(file.ask ?? 0)} to stay quiet? They may pay. They may go to the police.`,
+			leak: `Put ${who}'s secret online? Everyone will read it, and there's no taking it back. ${who} won't know it was you.`,
+			blackmail: `Ask ${who} for ${veil(file.ask ?? 0)} to stay quiet? You ask anonymously. If they pay, they never learn it was you. If they go to the police instead, someone who has your number may work it out.`,
 			delete: 'Delete this file?'
 		}[what];
 		if (ask && !confirm(ask)) return;
@@ -130,6 +130,7 @@
 						<button type="button" class="hack-btn-alt hack-btn-danger" disabled={city.busy() !== null} onclick={() => use(open!, 'delete')}>Delete</button>
 					</div>
 					{#if open.ask !== null}
+						<p class="text-xs hack-dim">Asking and leaking are both anonymous. If they won't pay, though, someone who has your number may work out it was you.</p>
 						<p class="text-xs hack-dim">Or keep it to yourself. It's true, so bring it up with {open.owner} and see what happens.</p>
 					{/if}
 				{/if}

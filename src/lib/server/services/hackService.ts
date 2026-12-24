@@ -853,7 +853,7 @@ class HackService {
 				await settle('paid');
 				await pay(ask);
 				await lifeService.log(game, 'hack', `${name} paid ${veil(ask)} to keep a secret.`, 'good');
-				return { outcome: `${name} paid ${veil(ask)} within the hour. There was no message with it.` };
+				return { outcome: `${name} paid ${veil(ask)} within the hour. There was no message with it, and they don't know it was you.` };
 			}
 			await settle('refused');
 			await underworldService.addHeat(game, BLACKMAIL_HEAT);
