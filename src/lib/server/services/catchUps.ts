@@ -31,6 +31,8 @@ import './memecoinService';
 import './goalsService';
 import './homeLifeService';
 
+import './holidayService';
+
 import './unknownNumberService';
 
 import './arcadeService';

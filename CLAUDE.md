@@ -169,6 +169,11 @@ Read the code for details; these are the entry points and the non-obvious bits.
   (`underworld.ts`, `underworldService.ts`, `reputationService.ts`,
   `rivalService.ts`), **goals/seasons/home life** (`goals.ts`, `seasons.ts`,
   `homeLife.ts`), **computer** (`computer.ts`, `/computer`).
+- **Holidays** (`holidays.ts`, `holidayService.ts`): one per season, on a fixed
+  day of it (28-day seasons, so always the same weekday). Their events are
+  `HOLIDAY_EVENTS` in `events.ts` (`holiday` instead of `weekdays`); the closest
+  contact texts on the day (`text_holiday.txt`); listed in the phone's Calendar.
+  A new one is only data.
 - **Plot twists** (`twists.ts`, `twistService.ts`, `TwistModal.svelte`):
   things that happen to you, as authored stories of a few steps. The catch-up
   `twists` starts one every few days, brings follow-ups when due and you're

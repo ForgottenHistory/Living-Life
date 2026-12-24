@@ -10,8 +10,10 @@
  *   events.ts' `encounterChanceMultiplier`).
  *
  * The feed gets each day's headline once (cityLifeService's catch-up).
- * Shared by client and server.
+ * On a holiday (holidays.ts) the paper is about that, unless the day has news
+ * that changes something. Shared by client and server.
  */
+import { holidayOn } from './holidays';
 
 export type NewsEffect = 'heatwave' | 'strike' | 'rain';
 
@@ -104,6 +106,8 @@ export function headlineFor(gameId: number, day: number): Headline {
 			return { text: pool[Math.floor(rand() * pool.length)], effect };
 		}
 	}
+	const holiday = holidayOn(day);
+	if (holiday) return { text: holiday.headline, effect: null };
 	return { text: FLAVOUR_HEADLINES[flavourOrder(gameId)[day % FLAVOUR_HEADLINES.length]], effect: null };
 }
 

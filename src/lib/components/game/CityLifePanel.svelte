@@ -7,7 +7,7 @@
 	import { skillLabel } from '$lib/game/skills';
 	import { BUY_VEHICLE_HOURS, VEHICLES, VEHICLE_SHOP_ID, getVehicle, tradeInValue } from '$lib/game/transport';
 	import { CLOTHING_STORE_ID, OUTFITS, SHOPPING_HOURS, getOutfit, parseWardrobe, tierLabel } from '$lib/game/wardrobe';
-	import { eventsAt, occurrenceDay, occurrenceKey } from '$lib/game/events';
+	import { eventsAt, occurrenceDay, takenPart } from '$lib/game/events';
 	import ActionRow from './ActionRow.svelte';
 	import { PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from './buttons';
 	import { getCityActions } from './cityContext';
@@ -68,7 +68,7 @@
 {#each joinable as event (event.id)}
 	{@const action = event.action!}
 	{@const held = occurrenceDay(event, game.day, game.hour)}
-	{@const done = held !== null && game.eventDone === occurrenceKey(event, held)}
+	{@const done = held !== null && takenPart(game.eventDone, event, held)}
 	{@const fee = action.cost ?? 0}
 	<ActionRow
 		title="{event.name} · {action.label}"

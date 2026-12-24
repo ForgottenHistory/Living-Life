@@ -24,6 +24,7 @@
 
 	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
 	import ComputerPanel from '$lib/components/game/ComputerPanel.svelte';
+	import { holidayOn } from '$lib/game/holidays';
 	import { travelMinutes } from '$lib/game/transport';
 	import { addMinutes } from '$lib/game/clock';
 
@@ -142,6 +143,7 @@
 	let fatigue = $derived(fatigueLevel(game.fatigue));
 	let tooHungryToWork = $derived(game.hunger >= STARVING_AT);
 	let phase = $derived(phaseAt(game.hour));
+	let holiday = $derived(holidayOn(game.day));
 	let hereScene = $derived(sceneImage(here, game.hour));
 	let sleepOpen = $state(false);
 	let callOverOpen = $state(false);
@@ -519,6 +521,9 @@
 						>
 							{weekdayLabel(game.day)}
 						</p>
+						{#if holiday}
+							<p class="text-xs text-[var(--text-secondary)]">{holiday.name}</p>
+						{/if}
 					</div>
 					<div>
 						<p class="text-[0.7rem] uppercase tracking-wider {PHASE_TEXT[phase.id]}">{phase.label}</p>

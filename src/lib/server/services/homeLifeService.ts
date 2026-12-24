@@ -15,6 +15,7 @@ import { formatMoney } from '$lib/game/money';
 import { getHome } from '$lib/game/homes';
 import { getLocation } from '$lib/game/city';
 import { seasonLine } from '$lib/game/seasons';
+import { holidayLine } from '$lib/game/holidays';
 import {
 	PARTY_AFTERGLOW_MINUTES,
 	PARTY_HOURS,
@@ -245,12 +246,12 @@ class HomeLifeService {
 	// ── Scenario ──
 
 	/**
-	 * Lines for the encounter and text scenarios: the season, your roommate
+	 * Lines for the encounter and text scenarios: the season and any holiday, your roommate
 	 * (they share your flat), and a party of yours they came to lately (or are
 	 * still here after).
 	 */
 	async scenarioLines(game: Game, character: Pick<Character, 'id' | 'name'>, userName: string): Promise<string[]> {
-		const lines = [seasonLine(game.day)];
+		const lines = [[seasonLine(game.day), holidayLine(game.day)].filter(Boolean).join(' ')];
 		const home = getHome(game.homeId);
 		if (game.roommateCharacterId === character.id && home) {
 			lines.push(

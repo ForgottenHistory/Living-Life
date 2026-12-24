@@ -3,7 +3,8 @@
  * night, the farmers' market, open mic, quiz night, a street festival every
  * few weeks). Each is on at a place on certain weekdays and hours, draws a
  * crowd (more encounters there while it's on) and goes into the encounter
- * scenario. Some have something to do (`action`): perform at the open mic,
+ * scenario. Holidays (holidays.ts) bring their own, once a year
+ * (`HOLIDAY_EVENTS`). Some have something to do (`action`): perform at the open mic,
  * play the quiz, join the run club. Shared by client and server.
  *
  * Hours may run past midnight (`end` up to 48): an event on Friday 22-28
@@ -14,6 +15,7 @@ import { getLocation, isOpenAt } from './city';
 import type { SkillId } from './skills';
 import { weatherEncounterFactor, weatherLine } from './news';
 import { seasonEncounterFactor } from './seasons';
+import { holidayOn, type HolidayId } from './holidays';
 
 export interface EventAction {
 	/** Button and feed wording: "Perform a set". */
@@ -29,13 +31,19 @@ export interface EventAction {
 	payout: 'tips' | 'prize' | 'none';
 	/** Entry fee, if any. */
 	cost?: number;
+	/** What a 'prize' pays (QUIZ_PRIZE if not said). */
+	prize?: number;
+	/** How it reads afterwards: joining in, or winning and not placing ({amount} is what you earned). */
+	outcome?: { done: string; lost?: string };
 }
 
 export interface CityEvent {
 	id: string;
 	name: string;
 	locationId: string;
-	weekdays: readonly WeekdayId[];
+	/** The days of the week it's held; or the holiday it belongs to, instead. */
+	weekdays?: readonly WeekdayId[];
+	holiday?: HolidayId;
 	/** Hour it starts (0-23) and ends (start < end, up to 48 for past midnight). */
 	start: number;
 	end: number;
@@ -48,7 +56,7 @@ export interface CityEvent {
 	action?: EventAction;
 }
 
-export const CITY_EVENTS: readonly CityEvent[] = [
+const WEEKLY_EVENTS: readonly CityEvent[] = [
 	{
 		id: 'club-night',
 		name: 'Club Night',
@@ -147,6 +155,153 @@ export const CITY_EVENTS: readonly CityEvent[] = [
 	}
 ];
 
+/** What's on for each holiday, on its day. */
+export const HOLIDAY_EVENTS: readonly CityEvent[] = [
+	{
+		id: 'valentines-cafe',
+		name: 'Sweetheart Special',
+		locationId: 'cafe',
+		holiday: 'valentines',
+		start: 9,
+		end: 19,
+		scene: "The café is done up for Valentine's Day: paper hearts, a rose on each table and a cake made for sharing.",
+		crowd: 1.4
+	},
+	{
+		id: 'valentines-mixer',
+		name: 'Singles Mixer',
+		locationId: 'bar',
+		holiday: 'valentines',
+		start: 18,
+		end: 24,
+		scene: "It is the Valentine's singles mixer: name stickers, dim lights, and a bell that rings when it's time to change tables.",
+		crowd: 1.8,
+		action: {
+			label: 'Join the speed dating',
+			blurb: 'Five minutes a table until the bell rings',
+			minutes: 60,
+			skill: 'charisma',
+			xp: 45,
+			payout: 'none',
+			cost: 10,
+			outcome: { done: 'You talked your way round every table at the Singles Mixer. Nobody left early, which is something.' }
+		}
+	},
+	{
+		id: 'midsummer-dance',
+		name: 'Midsummer Picnic',
+		locationId: 'park',
+		holiday: 'midsummer',
+		start: 13,
+		end: 20,
+		scene: 'It is the Midsummer picnic: blankets on the grass, flower crowns, fiddles playing and a ring of people dancing round the maypole.',
+		crowd: 2,
+		action: {
+			label: 'Dance round the maypole',
+			blurb: 'Nobody knows the steps and everybody joins in',
+			minutes: 60,
+			skill: 'fitness',
+			xp: 45,
+			payout: 'none',
+			outcome: { done: 'You danced round the maypole until your flower crown fell off.' }
+		}
+	},
+	{
+		id: 'midsummer-bonfire',
+		name: 'Midsummer Bonfire',
+		locationId: 'park',
+		holiday: 'midsummer',
+		start: 21,
+		end: 26,
+		scene: 'The Midsummer bonfire is burning by the pond: sparks going up, guitars, and people sitting close in the firelight.',
+		crowd: 2,
+		action: {
+			label: 'Play by the fire',
+			blurb: 'Someone hands you a guitar; a hat goes round',
+			minutes: 60,
+			skill: 'creativity',
+			xp: 45,
+			payout: 'tips',
+			outcome: { done: 'You played by the Midsummer bonfire and people sang along. The hat came back with {amount}.' }
+		}
+	},
+	{
+		id: 'halloween-pumpkins',
+		name: 'Pumpkin Trail',
+		locationId: 'park',
+		holiday: 'halloween',
+		start: 16,
+		end: 22,
+		scene: 'The Halloween pumpkin trail winds through the park: hundreds of carved faces glowing along the paths, and people in costume jumping out at each other.',
+		crowd: 1.8,
+		action: {
+			label: 'Carve a pumpkin',
+			blurb: 'A pumpkin, a blunt knife, and a place on the trail for the result',
+			minutes: 60,
+			skill: 'creativity',
+			xp: 45,
+			payout: 'none',
+			cost: 8,
+			outcome: { done: 'Your pumpkin went up on the trail. Two children found it upsetting, so it works.' }
+		}
+	},
+	{
+		id: 'halloween-party',
+		name: 'Costume Party',
+		locationId: 'club',
+		holiday: 'halloween',
+		start: 21,
+		end: 28,
+		scene: 'It is the Halloween costume party: fog across the dance floor, cobwebs on the bar, and everyone dressed as something.',
+		crowd: 2.2,
+		action: {
+			label: 'Enter the costume contest',
+			blurb: 'Hire a costume at the door and work the stage; the best one takes the prize',
+			minutes: 60,
+			skill: 'creativity',
+			xp: 45,
+			payout: 'prize',
+			prize: 200,
+			cost: 20,
+			outcome: {
+				done: 'Your costume brought the house down: you won the costume contest and {amount}!',
+				lost: 'You entered the costume contest and lost to a very tall ghost.'
+			}
+		}
+	},
+	{
+		id: 'new-year-fireworks',
+		name: 'Midnight Fireworks',
+		locationId: 'park',
+		holiday: 'new-year',
+		start: 22,
+		end: 25,
+		scene: "The city has come to the park for the New Year's fireworks at midnight: scarves, sparklers, and bottles passed along to strangers.",
+		crowd: 2.2,
+		action: {
+			label: 'See the new year in',
+			blurb: 'Find a spot in the crowd and share a toast with whoever is next to you',
+			minutes: 60,
+			skill: 'charisma',
+			xp: 45,
+			payout: 'none',
+			outcome: { done: 'You toasted the new year with a crowd of strangers in the park.' }
+		}
+	},
+	{
+		id: 'new-year-party',
+		name: "New Year's Party",
+		locationId: 'club',
+		holiday: 'new-year',
+		start: 21,
+		end: 28,
+		scene: "It is the New Year's party: gold streamers, sparkling wine in plastic glasses, and strangers hugging on the dance floor.",
+		crowd: 2.2
+	}
+];
+
+export const CITY_EVENTS: readonly CityEvent[] = [...WEEKLY_EVENTS, ...HOLIDAY_EVENTS];
+
 /** Tips at the open mic: a base, plus this per creativity level, times a random 0.5-1.5. */
 export const TIPS_BASE = 8;
 export const TIPS_PER_LEVEL = 9;
@@ -164,7 +319,8 @@ const weekIndex = (day: number) => Math.floor((day - 1) / 7);
 
 function heldOnDay(event: CityEvent, day: number): boolean {
 	if (day < 1) return false;
-	if (!event.weekdays.includes(weekday(day).id)) return false;
+	if (event.holiday) return holidayOn(day)?.id === event.holiday;
+	if (!event.weekdays?.includes(weekday(day).id)) return false;
 	if (event.cycle && weekIndex(day) % event.cycle.every !== event.cycle.offset) return false;
 	return true;
 }
@@ -192,6 +348,20 @@ export function eventsOn(day: number, hour: number): CityEvent[] {
 /** Key for "taken part in this occurrence already" (`games.eventDone`). */
 export function occurrenceKey(event: CityEvent, day: number): string {
 	return `${event.id}:${day}`;
+}
+
+/** The occurrences in `games.eventDone`: more than one can be on at once. */
+const doneKeys = (eventDone: string | null) => (eventDone ? eventDone.split(',') : []);
+
+/** Whether you've already taken part in this occurrence. */
+export function takenPart(eventDone: string | null, event: CityEvent, day: number): boolean {
+	return doneKeys(eventDone).includes(occurrenceKey(event, day));
+}
+
+/** `games.eventDone` with this occurrence added, keeping only ones that can still be on (from the day before on). */
+export function withTakenPart(eventDone: string | null, event: CityEvent, day: number): string {
+	const recent = doneKeys(eventDone).filter((key) => Number(key.split(':')[1]) >= day - 1);
+	return [...recent, occurrenceKey(event, day)].join(',');
 }
 
 /**
