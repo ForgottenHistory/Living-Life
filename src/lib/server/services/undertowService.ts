@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, lt, lte } from 'drizzle-orm';
 import type { Game, Hacker } from '../db/schema';
 import { gameService, type ActionResult } from './gameService';
 import { GameActionError } from './gameActionError';
+import { dropshipService } from './dropshipService';
 import { hackService, markKey, personKey } from './hackService';
 import { lifeService, registerCatchUp } from './lifeService';
 import { reputationService } from './reputationService';
@@ -84,6 +85,8 @@ class UndertowService {
 			offers: (await this.offers(game)).filter((o) => !taken.some((t) => t.offerId === o.id)),
 			jobs: taken.filter((t) => t.state === 'open').map(({ id, client, target, tier, brief, reward, dueDay }) => ({ id, client, target, tier, brief, reward, dueDay })),
 			demand: Object.fromEntries((['secret', 'dump', 'paper'] as const).map((kind) => [kind, demand(game.id, game.day, kind)])) as Record<LootKind, ReturnType<typeof demand>>,
+			// People who'd supply your shop on Middleman, once introduced
+			suppliers: await dropshipService.shadySuppliers(game, hacker),
 			orders: orders.map((o) => {
 				const at = addMinutes(1, 0, 0, o.readyAt);
 				const drop = DROP_PLACES.find((d) => d.locationId === o.locationId);
@@ -165,6 +168,13 @@ class UndertowService {
 				return { outcome: "It's in your Vault. Read it, then forget where it came from." };
 			}
 		}
+	}
+
+	/** Pay for an introduction to a supplier for your shop on Middleman. No time passes. */
+	async meetSupplier(gameId: number, userId: number, supplierId: string): Promise<{ outcome: string } | null> {
+		const at = await hackService.atRig(gameId, userId);
+		if (!at) return null;
+		return dropshipService.meet(at.game, at.hacker, supplierId);
 	}
 
 	/** Cash in as VEIL, one for one. */

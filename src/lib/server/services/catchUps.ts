@@ -21,6 +21,8 @@ import './businessService';
 
 import './propertyService';
 
+import './dropshipService';
+
 import './underworldService';
 
 import './fightService';

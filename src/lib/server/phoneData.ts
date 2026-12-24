@@ -8,6 +8,7 @@ import { memoryService, memoryHeading } from './services/memoryService';
 import { contactService } from './services/contactService';
 import { businessService } from './services/businessService';
 import { propertyService } from './services/propertyService';
+import { dropshipService } from './services/dropshipService';
 import { underworldService } from './services/underworldService';
 import { fightService } from './services/fightService';
 import { datingService } from './services/datingService';
@@ -76,6 +77,8 @@ export async function phoneView(game: Game, user: Viewer) {
 		business: await businessService.view(game, user.id),
 		// Property you let out, and what it brings in
 		property: await propertyService.view(game),
+		// Customers of your online shop waiting for an answer
+		shopTickets: await dropshipService.openTickets(game.id),
 		// Heat, reputation, your rival and the heist
 		underworld: await underworldService.view(game, user.id),
 		// Your place on the fight club's ladder
