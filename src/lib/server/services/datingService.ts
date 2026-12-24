@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { blockedContacts, characters, contacts, conversations, datingAdmirers, datingBios, datingSwipes, games } from '../db/schema';
+import { blockedContacts, characters, contacts, conversations, datingAdmirers, datingBios, datingSwipes, games, users } from '../db/schema';
 import type { Game } from '../db/schema';
 import { and, count, desc, eq, gt, gte, inArray, lte } from 'drizzle-orm';
 import { gameService } from './gameService';
@@ -15,11 +15,11 @@ import { absMinutes } from '$lib/game/jobs';
 import { DAYS_PER_WEEK, HOURS_PER_DAY, MINUTES_PER_DAY, MINUTES_PER_HOUR, weekdayLabel } from '$lib/game/clock';
 import { formatMoney } from '$lib/game/money';
 import {
-	ADMIRER_DAILY_RATE,
 	BOOST_ADMIRER_SHARE,
 	BOOST_MINUTES,
 	INTRO_DISCOUNT,
 	SPARK_TIERS,
+	admirerChance,
 	boostMinutesLeft,
 	firstPayment,
 	getPack,
@@ -79,6 +79,8 @@ export interface SparkStatus {
 	swipes: number;
 	/** People who liked you and are still in your deck. */
 	likesYouCount: number;
+	/** No Lately line when someone likes you (a setting of yours, for every life). */
+	likesMuted: boolean;
 }
 
 /** Someone you matched with, for the matches list. */
@@ -240,8 +242,22 @@ class DatingService {
 			boostMinutesLeft: boostMinutesLeft(game),
 			lastWasPass: last !== undefined && !last.liked,
 			swipes: swipes.n,
-			likesYouCount
+			likesYouCount,
+			likesMuted: await this.likesMuted(game.userId)
 		};
+	}
+
+	private async likesMuted(userId: number): Promise<boolean> {
+		const [user] = await db.select({ muted: users.sparkLikesMuted }).from(users).where(eq(users.id, userId)).limit(1);
+		return user?.muted ?? false;
+	}
+
+	/** Stop (or bring back) the Lately line when someone likes you, in every life. Takes no time. */
+	async setLikesMuted(gameId: number, userId: number, muted: boolean) {
+		const game = await gameService.getGameById(gameId, userId);
+		if (!game) return null;
+		await db.update(users).set({ sparkLikesMuted: muted }).where(eq(users.id, userId));
+		return { game };
 	}
 
 	/** Write and cache a bio on the Content LLM. Background; a failure is logged once and leaves the trimmed one. */
@@ -485,9 +501,9 @@ class DatingService {
 
 	/**
 	 * The `spark` catch-up: renew (or end) the plan on its day, and roll who
-	 * liked you in each hour since the last run (your match chance ×
-	 * ADMIRER_DAILY_RATE a day per person in your deck), with one Lately line
-	 * for the new likes. The first run only starts the clock.
+	 * liked you in each hour since the last run (`admirerChance`
+	 * a day per person in your deck), with one Lately line for the new likes
+	 * unless you've muted it. The first run only starts the clock.
 	 */
 	async catchUp(game: Game, userId: number): Promise<Partial<Game> | void> {
 		const set: Partial<Game> = {};
@@ -536,7 +552,7 @@ class DatingService {
 			if (lastHour >= firstHour) {
 				const already = new Set((await this.admirerRows(game.id)).map((a) => a.characterId));
 				const pool = (await this.pool(current, userId)).filter((c) => !already.has(c.id));
-				const chance = (matchChance(current) * ADMIRER_DAILY_RATE) / HOURS_PER_DAY;
+				const chance = admirerChance(matchChance(current), pool.length) / HOURS_PER_DAY;
 				let added = 0;
 				for (const c of pool) {
 					// The first hour they like you in, if any
@@ -554,7 +570,7 @@ class DatingService {
 						break;
 					}
 				}
-				if (added > 0) {
+				if (added > 0 && !(await this.likesMuted(userId))) {
 					const who = added === 1 ? 'Someone' : `${added} people`;
 					await lifeService.log(
 						current,

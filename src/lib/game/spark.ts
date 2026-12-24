@@ -155,8 +155,15 @@ export const BOOST_MINUTES = 60;
  * at your match chance × this.
  */
 export const BOOST_ADMIRER_SHARE = 0.5;
-/** Without a Boost, each person in your deck likes you at your match chance × this, per day. */
+/** Without a Boost, each person in your deck likes you at your match chance × this, per day… */
 export const ADMIRER_DAILY_RATE = 0.25;
+/** …but all of them together at most your match chance × this, so a big library doesn't mean a like every few hours. */
+export const ADMIRERS_PER_DAY = 2;
+
+/** Chance per day that one of `people` who could like you does. */
+export function admirerChance(matchChance: number, people: number): number {
+	return matchChance * Math.min(ADMIRER_DAILY_RATE, ADMIRERS_PER_DAY / Math.max(1, people));
+}
 /** A free account sits through an upsell every this many swipes. */
 export const AD_EVERY = 6;
 

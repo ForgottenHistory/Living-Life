@@ -356,6 +356,25 @@
 					</div>
 				{/if}
 			{:else if tab === 'likes'}
+				<div class="flex items-center justify-between gap-3 mb-4 p-3 rounded-xl border border-[var(--border-primary)]">
+					<div>
+						<p class="text-sm font-medium text-[var(--text-primary)]">Notify me about new likes</p>
+						<p class="text-xs text-[var(--text-muted)]">Off, they still show up here.</p>
+					</div>
+					<button
+						type="button"
+						role="switch"
+						aria-checked={!status.likesMuted}
+						aria-label="Notify me about new likes"
+						disabled={busy}
+						onclick={() => post('mute-likes', { muted: !status.likesMuted })}
+						class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors {status.likesMuted ? 'bg-[var(--bg-tertiary)]' : 'bg-[var(--accent-primary)]'}"
+					>
+						<span
+							class="inline-block h-4 w-4 transform rounded-full transition-transform {status.likesMuted ? 'translate-x-1 bg-[var(--text-primary)]' : 'translate-x-6 bg-[var(--on-accent)]'}"
+						></span>
+					</button>
+				</div>
 				{#if status.likesYouCount === 0}
 					<p class="text-sm text-[var(--text-muted)]">
 						Nobody yet. Likes come in over time; a Boost shows you to everyone at once.
