@@ -19,6 +19,7 @@ import type { Game, HackContract, HackFile, HackSession, Hacker } from '../db/sc
 import { gameService, type ActionResult } from './gameService';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
+import { coinCallService } from './coinCallService';
 import { computerService } from './computerService';
 import { contactService } from './contactService';
 import { encounterService } from './encounterService';
@@ -34,6 +35,7 @@ import { tieService } from './tieService';
 import { underworldService } from './underworldService';
 import { processConditionals } from '../llm';
 import { readPrompt } from '../prompts';
+import { TIE_JOB } from '$lib/game/coinCalls';
 import { computerReady, getComputer } from '$lib/game/computer';
 import { weekOf } from '$lib/game/finance';
 import { addMinutes } from '$lib/game/clock';
@@ -594,6 +596,7 @@ class HackService {
 			if (paid) {
 				wallet += paid.reward;
 				rep += 1;
+				await coinCallService.know(game.id, paid.client, TIE_JOB);
 				debrief.reward = paid.reward;
 				debrief.after = paid.after;
 				await lifeService.log(game, 'hack', `${paid.client} paid ${veil(paid.reward)} for the job on ${name}. ${paid.after}`, 'good', spent.set);

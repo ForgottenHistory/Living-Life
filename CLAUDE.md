@@ -223,7 +223,11 @@ Read the code for details; these are the entry points and the non-obvious bits.
   scenarios. Someone who notices, or whose secret you leak, may post about it on
   Lens (`socialService.postHack`); who knows it was you is cold to you there. Money is VEIL (1 = $1) in `hackers.wallet`, washed into cash.
   Catch-ups: `hacking` (leeches, a line left open) and `undertow` (parcels,
-  washes, jobs past due). A new mark, listing or job is only data; ids are
+  washes, jobs past due). Its Coins tab (`coinCalls.ts`, `coinCallService.ts`):
+  people there call real Hopium coins, computed like the coins. Who's sharp and
+  who's dumping on you is dealt per life and **never sent to the client**; you
+  hear calls sooner from those you work for or buy from (`undertow_ties`).
+  Balance: `scripts/sim_calls.ts`. A new mark, listing or job is only data; ids are
   stored. Balance: `scripts/sim_hacks.ts`.
 - **Spark and Lens** (`apps.ts`, `spark.ts`, `lens.ts`, `datingService.ts`,
   `socialService.ts`): matches are contacts with a pseudo location

@@ -1825,3 +1825,22 @@ export const undertowOrders = sqliteTable('undertow_orders', {
 });
 
 export type UndertowOrder = typeof undertowOrders.$inferSelect;
+
+/**
+ * How well the people on Undertow who trade coins know you (coinCalls.ts):
+ * `points` from jobs done for them and things bought from them (`boughtDay` =
+ * the last day that counted). Decides how early you hear their calls.
+ */
+export const undertowTies = sqliteTable(
+	'undertow_ties',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		handle: text('handle').notNull(),
+		points: integer('points').notNull().default(0),
+		boughtDay: integer('bought_day')
+	},
+	(t) => [uniqueIndex('undertow_ties_game_handle').on(t.gameId, t.handle)]
+);

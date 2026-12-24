@@ -4,6 +4,7 @@ import { games, hackContracts, hackFiles, hackers, undertowOrders } from '../db/
 import { and, asc, eq, inArray, lt, lte } from 'drizzle-orm';
 import type { Game, Hacker } from '../db/schema';
 import { gameService, type ActionResult } from './gameService';
+import { coinCallService } from './coinCallService';
 import { GameActionError } from './gameActionError';
 import { hackService, markKey, personKey } from './hackService';
 import { lifeService, registerCatchUp } from './lifeService';
@@ -11,6 +12,7 @@ import { reputationService } from './reputationService';
 import { underworldService } from './underworldService';
 import { getLocation } from '$lib/game/city';
 import { MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes } from '$lib/game/clock';
+import { TIE_LET_DOWN } from '$lib/game/coinCalls';
 import { getComputer } from '$lib/game/computer';
 import { absMinutes } from '$lib/game/jobs';
 import { formatMoney } from '$lib/game/money';
@@ -97,6 +99,7 @@ class UndertowService {
 					spot: drop?.spot ?? null
 				};
 			}),
+			coins: await coinCallService.view(game),
 			board: boardToday(game.id, game.day, { handle: hacker.handle, mark: hacker.lastMark, day: hacker.lastMarkDay })
 		};
 	}
@@ -121,6 +124,7 @@ class UndertowService {
 		const problem = this.problem(listing, game, hacker);
 		if (problem) throw new GameActionError(problem, 409);
 		const wallet = hacker.wallet - listing.price;
+		await coinCallService.bought(game, listing.vendor);
 
 		if (listing.kind === 'software') {
 			await this.setWallet(game.id, wallet, { tools: JSON.stringify([...(JSON.parse(hacker.tools) as ToolId[]), listing.id]) });
@@ -279,6 +283,7 @@ class UndertowService {
 			.where(and(eq(hackContracts.gameId, game.id), eq(hackContracts.state, 'open'), lt(hackContracts.dueDay, game.day)))
 			.returning();
 		for (const job of expired) {
+			await coinCallService.know(game.id, job.client, TIE_LET_DOWN);
 			await lifeService.log(game, 'hack', `${job.client} gave up waiting for the job on ${job.target}.`, 'bad', { day: job.dueDay + 1, hour: 0, minute: 0 });
 		}
 

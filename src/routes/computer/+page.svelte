@@ -8,6 +8,7 @@
 	import { setCityActions } from '$lib/components/game/cityContext';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
+	import HopiumApp from '$lib/components/apps/HopiumApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import Window from '$lib/components/computer/Window.svelte';
@@ -30,7 +31,7 @@
 	 * The home computer: a desktop on the big screen. Apps open in windows you
 	 * can drag, resize, stack, minimise and maximise; the taskbar has the start
 	 * menu, what's open, your cash and the clock. Some apps are the phone's on
-	 * a bigger screen (Messages, Markets, Lens, Spark, Activity), the rest only
+	 * a bigger screen (Messages, Markets, Hopium, Lens, Spark, Activity), the rest only
 	 * the computer has (Gigs, Blackout, Undertow, Arcade, Notes, Terminal, System).
 	 * Shut down goes back to the city page.
 	 */
@@ -48,6 +49,7 @@
 	const ICONS = {
 		messages: ['M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'],
 		markets: ['M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'],
+		hopium: ['M10.500 20.500l10-10a4.950 4.950 0 10-7-7l-10 10a4.950 4.950 0 107 7z', 'M8.500 8.500l7 7'],
 		lens: ['M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z', 'M15 13a3 3 0 11-6 0 3 3 0 016 0z'],
 		spark: ['M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
 		activity: ['M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'],
@@ -61,7 +63,7 @@
 		power: ['M5.636 5.636a9 9 0 1012.728 0M12 3v9']
 	} as const;
 
-	type AppId = 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
+	type AppId = 'messages' | 'markets' | 'hopium' | 'lens' | 'spark' | 'activity' | 'gigs' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
 
 	interface App {
 		id: AppId;
@@ -83,6 +85,7 @@
 		{ id: 'system', label: 'System', icon: ICONS.system, pcOnly: true, size: { w: 820, h: 600 } },
 		{ id: 'messages', label: 'Messages', icon: ICONS.messages, pcOnly: false, size: { w: 920, h: 640 } },
 		{ id: 'markets', label: 'Markets', icon: ICONS.markets, pcOnly: false, size: { w: 1100, h: 720 } },
+		{ id: 'hopium', label: 'Hopium', icon: ICONS.hopium, pcOnly: false, size: { w: 760, h: 720 } },
 		{ id: 'lens', label: 'Lens', icon: ICONS.lens, pcOnly: false, size: { w: 1000, h: 720 } },
 		{ id: 'spark', label: 'Spark', icon: ICONS.spark, pcOnly: false, size: { w: 900, h: 720 } },
 		{ id: 'activity', label: 'Activity', icon: ICONS.activity, pcOnly: false, size: { w: 560, h: 640 } }
@@ -90,11 +93,14 @@
 	const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
 
 	// The bigger phone apps fetch what their pages load, and so do Blackout and Undertow
-	const BIG_APPS = ['markets', 'spark', 'lens', 'blackout', 'undertow'] as const;
+	const BIG_APPS = ['markets', 'hopium', 'spark', 'lens', 'blackout', 'undertow'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	const isBig = (id: AppId): id is BigApp => (BIG_APPS as readonly string[]).includes(id);
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let appData = $state<Partial<Record<BigApp, any>>>({});
+
+	/** The coin Undertow sent you to Hopium for. */
+	let showCoin = $state<{ coinId: number } | null>(null);
 
 	async function loadApp(id: BigApp) {
 		try {
@@ -341,11 +347,13 @@
 						{:else if win.app === 'blackout'}
 							<HackApp {game} data={appData.blackout} reload={() => loadApp('blackout')} openMarket={() => launch('undertow')} />
 						{:else if win.app === 'undertow'}
-							<UndertowApp {game} data={appData.undertow} openBlackout={() => launch('blackout')} />
+							<UndertowApp {game} data={appData.undertow} openBlackout={() => launch('blackout')} openCoin={(coinId) => { showCoin = { coinId }; launch('hopium'); }} />
 						{:else}
 							<div class="h-full overflow-y-auto p-5 select-text">
 								{#if win.app === 'markets'}
 									<MarketsApp data={appData.markets} embedded wide={win.maximized || win.w >= 900} />
+								{:else if win.app === 'hopium'}
+									<HopiumApp data={appData.hopium} embedded show={showCoin} />
 								{:else if win.app === 'spark'}
 									<SparkApp data={appData.spark} embedded />
 								{:else}
