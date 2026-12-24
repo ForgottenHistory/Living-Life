@@ -324,9 +324,9 @@
 
 	// Which app is open; null is the home screen
 	let app = $state<AppId | null>(null);
-	// What was on screen before each app opened (the home screen or a folder on
-	// it, or another app that led here), for the back button
-	let trail = $state<{ app: AppId | null; folderId: string | null }[]>([]);
+	// The app a text thread was opened from, when that wasn't Messages (a meetup
+	// in the calendar, a match), for the back button
+	let threadFrom = $state<AppId | null>(null);
 	// The big app on screen: it may have levels of its own to go back through
 	let bigApp = $state<{ goBack?: () => boolean } | null>(null);
 	let appLabel = $derived([...grid, ...dock].find((a) => a.id === app)?.label ?? '');
@@ -348,7 +348,9 @@
 	let unknownNumber = $derived(unknownView?.number ?? unknown.find((u) => u.id === unknownId)?.number ?? '');
 
 	async function openUnknown(id: number) {
-		enter('messages');
+		if (app !== 'messages') threadFrom = app;
+		else if (!inThread) threadFrom = null;
+		app = 'messages';
 		folderId = null;
 		threadId = null;
 		thread = null;
@@ -376,7 +378,9 @@
 	}
 
 	async function openThread(characterId: number) {
-		enter('messages');
+		if (app !== 'messages') threadFrom = app;
+		else if (!inThread) threadFrom = null;
+		app = 'messages';
 		folderId = null;
 		unknownId = null;
 		unknownView = null;
@@ -425,15 +429,9 @@
 		return BIG_APPS.includes(id as BigApp);
 	}
 
-	/** Put an app on screen, remembering what was there. */
-	function enter(id: AppId) {
-		if (app === id) return;
-		trail.push({ app, folderId });
-		app = id;
-	}
-
 	function launch(id: AppId) {
-		enter(id);
+		app = id;
+		threadFrom = null;
 		folderId = null;
 		threadId = null;
 		thread = null;
@@ -453,33 +451,25 @@
 		folderId = null;
 	}
 
-	/** The back button: up one level, to whatever led here. */
+	/** The back button: up one level in the app, and home from its top. */
 	function back() {
-		if (!app) {
-			if (folderId) folderId = null;
-			else close();
-			return;
-		}
-		const from = trail.at(-1);
 		if (inThread) {
 			closeThread();
-			// Opened from the list, that's where it goes; from another app, back there
-			if (!from?.app) return;
-		} else if (bigApp?.goBack?.()) return;
-		trail.pop();
-		notice = null;
-		problem = null;
-		app = from?.app ?? null;
-		folderId = from?.folderId ?? null;
+			if (threadFrom) app = threadFrom;
+			threadFrom = null;
+		} else if (app) {
+			if (!bigApp?.goBack?.()) app = null;
+		} else if (folderId) folderId = null;
+		else close();
 	}
 
 	/** The bar at the bottom of the screen: back to the home screen, then away. */
 	function home() {
-		if (inThread) closeThread();
-		else if (app) {
-			app = null;
-			trail = [];
-		} else if (folderId) folderId = null;
+		if (inThread) {
+			closeThread();
+			threadFrom = null;
+		} else if (app) app = null;
+		else if (folderId) folderId = null;
 		else close();
 	}
 
