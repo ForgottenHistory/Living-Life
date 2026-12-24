@@ -56,6 +56,8 @@ export function profileLines(game: Game, userName: string): string[] {
 	const owned = parseOwned(game.ownedBusinesses).map(businessName);
 	if (owned.length > 0) lines.push(`${userName} owns ${owned.length === 1 ? owned[0] : `${owned.slice(0, -1).join(', ')} and ${owned.at(-1)}`}.`);
 
+	if (game.shopName) lines.push(`${userName} runs a small online shop called "${game.shopName}", selling cheap things that are posted straight from the supplier.`);
+
 	// Reputation: what respectable people think, and what the other kind know
 	const standing = standingTier(game).id;
 	if (standing === 'scorned') lines.push(`People around town look down on ${userName}.`);

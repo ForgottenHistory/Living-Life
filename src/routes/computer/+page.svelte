@@ -9,6 +9,7 @@
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
+	import MiddlemanApp from '$lib/components/apps/MiddlemanApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import Window from '$lib/components/computer/Window.svelte';
 	import GigsApp from '$lib/components/computer/GigsApp.svelte';
@@ -22,6 +23,7 @@
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { durationLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { formatMoney } from '$lib/game/money';
+	import { SHOP_APP_NAME } from '$lib/game/dropship';
 	import { getComputer } from '$lib/game/computer';
 	import { HACK_APP_NAME } from '$lib/game/hacking';
 	import { UNDERTOW_NAME } from '$lib/game/undertow';
@@ -31,7 +33,7 @@
 	 * can drag, resize, stack, minimise and maximise; the taskbar has the start
 	 * menu, what's open, your cash and the clock. Some apps are the phone's on
 	 * a bigger screen (Messages, Markets, Lens, Spark, Activity), the rest only
-	 * the computer has (Gigs, Blackout, Undertow, Arcade, Notes, Terminal, System).
+	 * the computer has (Gigs, Middleman, Blackout, Undertow, Arcade, Notes, Terminal, System).
 	 * Shut down goes back to the city page.
 	 */
 	let { data }: { data: PageData } = $props();
@@ -52,6 +54,7 @@
 		spark: ['M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
 		activity: ['M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'],
 		gigs: ['M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
+		middleman: ['M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z'],
 		arcade: ['M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 00-3.978 3.59l-.9 9A2 2 0 003.79 20c.89 0 1.71-.47 2.16-1.24L7 17h10l1.05 1.76A2.5 2.5 0 0020.21 20a2 2 0 001.99-2.41l-.9-9A4 4 0 0017.32 5z'],
 		notes: ['M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'],
 		terminal: ['M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
@@ -61,7 +64,7 @@
 		power: ['M5.636 5.636a9 9 0 1012.728 0M12 3v9']
 	} as const;
 
-	type AppId = 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
+	type AppId = 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'middleman' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
 
 	interface App {
 		id: AppId;
@@ -75,6 +78,7 @@
 
 	const APPS: readonly App[] = [
 		{ id: 'gigs', label: 'Gigs', icon: ICONS.gigs, pcOnly: true, size: { w: 980, h: 640 } },
+		{ id: 'middleman', label: SHOP_APP_NAME, icon: ICONS.middleman, pcOnly: true, size: { w: 980, h: 740 } },
 		{ id: 'blackout', label: HACK_APP_NAME, icon: ICONS.blackout, pcOnly: true, size: { w: 1180, h: 760 } },
 		{ id: 'undertow', label: UNDERTOW_NAME, icon: ICONS.undertow, pcOnly: true, size: { w: 1020, h: 720 } },
 		{ id: 'arcade', label: 'Arcade', icon: ICONS.arcade, pcOnly: true, size: { w: 1100, h: 760 } },
@@ -90,7 +94,7 @@
 	const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
 
 	// The bigger phone apps fetch what their pages load, and so do Blackout and Undertow
-	const BIG_APPS = ['markets', 'spark', 'lens', 'blackout', 'undertow'] as const;
+	const BIG_APPS = ['markets', 'middleman', 'spark', 'lens', 'blackout', 'undertow'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	const isBig = (id: AppId): id is BigApp => (BIG_APPS as readonly string[]).includes(id);
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -346,6 +350,8 @@
 							<div class="h-full overflow-y-auto p-5 select-text">
 								{#if win.app === 'markets'}
 									<MarketsApp data={appData.markets} embedded wide={win.maximized || win.w >= 900} />
+								{:else if win.app === 'middleman'}
+									<MiddlemanApp data={appData.middleman} desk />
 								{:else if win.app === 'spark'}
 									<SparkApp data={appData.spark} embedded />
 								{:else}

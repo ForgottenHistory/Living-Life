@@ -4,13 +4,14 @@
 	import type { UndertowView } from '$lib/server/services/undertowService';
 	import { timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { TIER_LABEL } from '$lib/game/hacking';
+	import { SHOP_APP_NAME } from '$lib/game/dropship';
 	import { formatMoney } from '$lib/game/money';
 	import { UNDERTOW_NAME, WASHES, veil, type WashId } from '$lib/game/undertow';
 	import { getCityActions } from '$lib/components/game/cityContext';
 
 	/**
 	 * Undertow, the dark market on the home computer: things to buy, brokers for
-	 * what you've stolen, paid jobs and the board, all in VEIL.
+	 * what you've stolen, suppliers for your shop, paid jobs and the board, all in VEIL.
 	 */
 	let {
 		game,
@@ -23,6 +24,7 @@
 	const TABS = [
 		{ id: 'market', label: 'Market' },
 		{ id: 'brokers', label: 'Brokers' },
+		{ id: 'suppliers', label: 'Suppliers' },
 		{ id: 'jobs', label: 'Jobs' },
 		{ id: 'board', label: 'The board' }
 	] as const;
@@ -197,6 +199,34 @@
 							{/each}
 						</ul>
 					{/if}
+				{:else if tab === 'suppliers'}
+					<p class="text-sm tide-dim">
+						For people with a shop on {SHOP_APP_NAME}. Pay once for the introduction, then VEIL for whatever sells; what customers pay comes back to you as cash. Now and then customs opens a parcel, and that's the week gone.
+					</p>
+					<div class="grid grid-cols-1 @3xl:grid-cols-2 gap-3">
+						{#each market.suppliers as s (s.id)}
+							<article class="tide-panel p-4 flex flex-col">
+								<div class="flex items-baseline justify-between gap-3">
+									<h3 class="font-bold">{s.name}</h3>
+									<span class="text-sm tabular-nums tide-gold whitespace-nowrap">{veil(s.fee)}</span>
+								</div>
+								<p class="text-xs tide-dim">{s.from} · {s.days} days in the post</p>
+								<p class="text-sm tide-dim mt-2 italic">{s.pitch}</p>
+								<p class="text-sm mt-2 flex-1">{s.goods.join(' · ')}</p>
+								<p class="text-xs tide-dim mt-3">
+									<span class={s.rating < 4 ? 'tide-red' : 'tide-violet'} aria-label="{s.rating} out of 5">{stars(s.rating)}</span>
+									{s.vendor} · "{s.review}"
+								</p>
+								<div class="mt-3 flex justify-end">
+									{#if s.problem}
+										<span class="text-xs tide-dim py-2">{s.problem}</span>
+									{:else}
+										<button type="button" class="tide-btn" disabled={city.busy() !== null} onclick={() => send(`tide-meet:${s.id}`, 'undertow/supplier', { supplierId: s.id })}>Get introduced</button>
+									{/if}
+								</div>
+							</article>
+						{/each}
+					</div>
 				{:else if tab === 'jobs'}
 					{#if market.jobs.length > 0}
 						<section>
