@@ -6,7 +6,9 @@
  * puzzles, not how any real system works.
  *
  * - **A hack is a small network.** You start at its edge; opening a machine
- *   shows what it holds and what it leads to.
+ *   shows what it holds and what it leads to. It's put together anew each time
+ *   (`startHack`, from the data in `hackLoot.ts`): which machines are on, what's
+ *   on them, and now and then a surprise.
  * - **Each machine has a lock**, one of three puzzles (`LockKind`): `breach`
  *   (pick codes from a grid, alternating row and column), `password` (guess
  *   from a list, told how many letters fit) and `signal` (match a wave).
@@ -19,6 +21,23 @@
  */
 import { COMPUTERS } from './computer';
 import { weekOf } from './finance';
+import {
+	ABOUT_YOU,
+	BAIT,
+	BAIT_LABELS,
+	HIDDEN_LABELS,
+	INTRUDERS,
+	KIT,
+	MARK_BULK,
+	MOMENTS,
+	PAPERS,
+	PERSONAL_FILES,
+	PERSON_BULK,
+	TIP,
+	personalFile,
+	type Bulk,
+	type Moment
+} from './hackLoot';
 import { seeded } from './news';
 
 export const HACK_APP_NAME = 'Blackout';
@@ -247,18 +266,12 @@ function makeLock(kind: LockKind, tier: Tier, rig: Rig, rng: Rng): Lock {
 
 // ── The network ──
 
-export type NodeKind = 'router' | 'phone' | 'laptop' | 'cloud' | 'bank' | 'token' | 'server' | 'mail' | 'cameras';
-
-/** What a personal file is; the writer (content_hack_file.txt) gets `ask`. */
-export const PERSONAL_FILES = {
-	messages: { name: 'messages.log', label: 'Private messages', ask: 'an excerpt of a private chat between {{char}} and someone they trust, as a log of 8 to 14 short lines like "[23:41] name: text"' },
-	notes: { name: 'notes_private.txt', label: 'Private notes', ask: 'a private note {{char}} wrote to themselves and never meant anyone to read: a list, a draft of a message never sent, or a late night ramble, 60 to 130 words' },
-	searches: { name: 'history.db', label: 'Search history', ask: 'the search history of one night on {{char}}\'s phone, 9 to 14 lines like "[02:14] what they typed", that tells a story from top to bottom' }
-} as const;
-export type PersonalFileId = keyof typeof PERSONAL_FILES;
+export type NodeKind =
+	| 'router' | 'phone' | 'laptop' | 'cloud' | 'bank' | 'token' | 'server' | 'mail' | 'cameras'
+	| 'oldphone' | 'tablet' | 'watch' | 'console' | 'car' | 'home' | 'nas' | 'work' | 'room';
 
 export interface NodeFile {
-	/** A PersonalFileId, `mark:<n>` for a mark's authored file, or 'dump'. */
+	/** A PersonalFileId, `mark:<n>` for a mark's authored file, `paper:<id>` for one still to be written, `dump:<id>`, KIT or TIP. */
 	id: string;
 	name: string;
 	/** Megabytes, for show and for how long it takes to copy. */
@@ -282,6 +295,10 @@ export interface HackNode {
 	balance: number;
 	/** The contract's job is done here. */
 	objective: boolean;
+	/** What you notice on opening it. */
+	moment?: Moment;
+	/** Not on the map until you're on the machine that leads to it. */
+	hidden?: boolean;
 }
 
 export interface HackLoot {
@@ -314,53 +331,218 @@ export interface HackState {
 	job: string | null;
 }
 
-/** Personal devices by tier: a careful person puts a token between you and their bank. */
-function personNodes(name: string, tier: Tier, rng: Rng): Omit<HackNode, 'open' | 'host' | 'objective'>[] {
-	const first = name.split(/\s+/)[0];
-	const nodes: Omit<HackNode, 'open' | 'host' | 'objective'>[] = [
-		{ id: 'router', kind: 'router', label: 'Home router', lock: 'breach', x: 12, y: 50, links: ['phone', 'laptop'], files: [], balance: 0 },
-		{ id: 'phone', kind: 'phone', label: `${first}'s phone`, lock: 'signal', x: 42, y: 20, links: [], files: [personal('messages', rng), personal('searches', rng)], balance: 0 },
-		{ id: 'laptop', kind: 'laptop', label: `${first}'s laptop`, lock: 'password', x: 42, y: 74, links: ['cloud', tier === 3 ? 'token' : 'bank'], files: [personal('notes', rng)], balance: 0 },
-		{ id: 'cloud', kind: 'cloud', label: 'Cloud backup', lock: tier === 1 ? 'signal' : 'password', x: 74, y: 42, links: [], files: [dumpFile(rng)], balance: 0 }
+/** A machine before it's laid out: what it is, and which one leads to it (null for the edge). */
+interface Machine {
+	id: string;
+	kind: NodeKind;
+	label: string;
+	parent: string | null;
+	files: NodeFile[];
+	moment?: Moment;
+	hidden?: boolean;
+}
+const machine = (id: string, kind: NodeKind, label: string, parent: string | null): Machine => ({ id, kind, label, parent, files: [] });
+
+/** What people own besides a phone and a laptop, and what each hangs off. */
+const GADGETS: readonly { id: string; kind: NodeKind; label: string; parent: string }[] = [
+	{ id: 'tablet', kind: 'tablet', label: 'Tablet', parent: 'laptop' },
+	{ id: 'watch', kind: 'watch', label: 'Smartwatch', parent: 'phone' },
+	{ id: 'console', kind: 'console', label: 'Game console', parent: 'router' },
+	{ id: 'car', kind: 'car', label: 'Car', parent: 'phone' },
+	{ id: 'home', kind: 'home', label: 'Smart speaker', parent: 'router' },
+	{ id: 'doorbell', kind: 'cameras', label: 'Doorbell camera', parent: 'router' },
+	{ id: 'oldphone', kind: 'oldphone', label: 'Old phone', parent: 'laptop' },
+	{ id: 'work', kind: 'work', label: 'Work laptop', parent: 'laptop' },
+	{ id: 'nas', kind: 'nas', label: 'Hard drive at home', parent: 'laptop' },
+	{ id: 'cloud', kind: 'cloud', label: 'Cloud backup', parent: 'phone' }
+];
+/** How many of those somebody owns, and how many are on at a time. */
+const GADGETS_OWNED = 5;
+const GADGETS_ON: readonly [number, number] = [1, 3];
+
+/** A person's machines. What they own stays theirs; which of it is on, and what leads to the bank, is up to the day. */
+function personMachines(who: Owner, tier: Tier, rng: Rng): Machine[] {
+	const owned = shuffled(GADGETS, seeded('hack-gadgets', who.key)).slice(0, GADGETS_OWNED);
+	const on = shuffled(owned, rng).slice(0, between(...GADGETS_ON, rng));
+	const machines = [
+		machine('router', 'router', 'Home router', null),
+		machine('phone', 'phone', `${who.first}'s phone`, 'router'),
+		machine('laptop', 'laptop', `${who.first}'s laptop`, 'router'),
+		...on.map((g) => machine(g.id, g.kind, g.label, g.parent))
 	];
-	if (tier === 3) nodes.push({ id: 'token', kind: 'token', label: 'Security token', lock: 'signal', x: 66, y: 82, links: ['bank'], files: [], balance: 0 });
-	nodes.push({ id: 'bank', kind: 'bank', label: 'Bank account', lock: 'breach', x: tier === 3 ? 90 : 78, y: 80, links: [], files: [], balance: 0 });
-	return nodes;
+	// A careful person puts a token between you and their bank
+	const via = pick(['phone', 'laptop', ...on.filter((g) => g.kind === 'cloud' || g.kind === 'tablet').map((g) => g.id)], rng);
+	if (tier === 3) machines.push(machine('token', 'token', 'Security token', via));
+	machines.push(machine('bank', 'bank', 'Bank account', tier === 3 ? 'token' : via));
+	return machines;
 }
 
-const personal = (id: PersonalFileId, rng: Rng): NodeFile => ({ id, name: PERSONAL_FILES[id].name, size: between(2, 9, rng) });
-const dumpFile = (rng: Rng): NodeFile => ({ id: 'dump', name: 'full_dump.zip', size: between(12, 20, rng) });
-
-/** A mark's network by tier; its authored files are spread over the machines that hold files. */
-function markNodes(files: readonly { name: string }[], tier: Tier, rng: Rng): Omit<HackNode, 'open' | 'host' | 'objective'>[] {
-	const own = files.map((f, i) => ({ id: `mark:${i}`, name: f.name, size: between(2, 8, rng) }));
+/** A mark's machines by tier, with its own odd ones (`rooms`) among them. */
+function markMachines(rooms: readonly string[], tier: Tier, rng: Rng): Machine[] {
+	const room = rooms.length > 0 ? pick(rooms, rng) : null;
+	const own = (parent: string) => (room ? [machine('room', 'room', room, parent)] : []);
 	if (tier === 1) {
+		const back = pick(['office', 'edge'], rng);
 		return [
-			{ id: 'edge', kind: 'router', label: 'Shop wifi', lock: 'breach', x: 14, y: 50, links: ['office', 'till'], files: [], balance: 0 },
-			{ id: 'office', kind: 'laptop', label: 'Office computer', lock: 'password', x: 48, y: 22, links: ['records'], files: own, balance: 0 },
-			{ id: 'records', kind: 'server', label: 'Customer records', lock: 'signal', x: 84, y: 26, links: [], files: [dumpFile(rng)], balance: 0 },
-			{ id: 'till', kind: 'bank', label: 'Business account', lock: 'signal', x: 58, y: 78, links: [], files: [], balance: 0 }
+			machine('edge', 'router', pick(['Shop wifi', 'Guest wifi', 'The router behind the till'], rng), null),
+			machine('office', 'laptop', 'Office computer', 'edge'),
+			...own(pick(['edge', 'office'], rng)),
+			machine('records', 'server', 'Customer records', back),
+			machine('till', 'bank', 'Business account', back === 'edge' ? 'office' : pick(['edge', 'office'], rng))
 		];
 	}
 	if (tier === 2) {
 		return [
-			{ id: 'edge', kind: 'router', label: 'Firewall', lock: 'breach', x: 10, y: 50, links: ['web', 'cams'], files: [], balance: 0 },
-			{ id: 'cams', kind: 'cameras', label: 'Security desk', lock: 'signal', x: 34, y: 84, links: [], files: [], balance: 0 },
-			{ id: 'web', kind: 'server', label: 'Web server', lock: 'password', x: 38, y: 34, links: ['mail', 'records'], files: [], balance: 0 },
-			{ id: 'mail', kind: 'mail', label: 'Mail server', lock: 'signal', x: 66, y: 16, links: [], files: own, balance: 0 },
-			{ id: 'records', kind: 'server', label: 'Database', lock: 'breach', x: 66, y: 56, links: ['accounts'], files: [dumpFile(rng)], balance: 0 },
-			{ id: 'accounts', kind: 'bank', label: 'Accounts', lock: 'password', x: 90, y: 78, links: [], files: [], balance: 0 }
+			machine('edge', 'router', 'Firewall', null),
+			machine('web', 'server', 'Web server', 'edge'),
+			...(rng() < 0.6 ? [machine('cams', 'cameras', 'Security desk', 'edge')] : []),
+			machine('mail', 'mail', 'Mail server', pick(['web', 'edge'], rng)),
+			...own(pick(['web', 'mail'], rng)),
+			machine('records', 'server', 'Database', 'web'),
+			machine('accounts', 'bank', 'Accounts', pick(['records', 'mail'], rng))
 		];
 	}
 	return [
-		{ id: 'edge', kind: 'router', label: 'Perimeter firewall', lock: 'breach', x: 8, y: 50, links: ['gate'], files: [], balance: 0 },
-		{ id: 'gate', kind: 'token', label: 'Gatekeeper', lock: 'signal', x: 27, y: 50, links: ['mail', 'cams', 'core'], files: [], balance: 0 },
-		{ id: 'mail', kind: 'mail', label: 'Executive mail', lock: 'password', x: 46, y: 16, links: [], files: own, balance: 0 },
-		{ id: 'cams', kind: 'cameras', label: 'Control room', lock: 'signal', x: 46, y: 86, links: [], files: [], balance: 0 },
-		{ id: 'core', kind: 'server', label: 'Core server', lock: 'breach', x: 58, y: 50, links: ['records', 'vault'], files: [], balance: 0 },
-		{ id: 'records', kind: 'server', label: 'Records', lock: 'password', x: 85, y: 24, links: [], files: [dumpFile(rng)], balance: 0 },
-		{ id: 'vault', kind: 'bank', label: 'Vault ledger', lock: 'breach', x: 86, y: 76, links: [], files: [], balance: 0 }
+		machine('edge', 'router', 'Perimeter firewall', null),
+		machine('gate', 'token', 'Gatekeeper', 'edge'),
+		machine('mail', 'mail', 'Executive mail', 'gate'),
+		...(rng() < 0.6 ? [machine('cams', 'cameras', 'Control room', 'gate')] : []),
+		machine('core', 'server', 'Core server', 'gate'),
+		...own(pick(['core', 'mail'], rng)),
+		machine('records', 'server', 'Records', pick(['core', 'mail'], rng)),
+		machine('vault', 'bank', 'Vault ledger', 'core')
 	];
+}
+
+// ── What's on them ──
+
+/** Which machine gets a file that may be on several: one of those with the least on it. */
+function placeFor(kinds: readonly NodeKind[], machines: readonly Machine[], rng: Rng): Machine | null {
+	const fits = machines.filter((m) => kinds.includes(m.kind));
+	const least = Math.min(...fits.map((m) => m.files.length));
+	return fits.length > 0 ? pick(fits.filter((m) => m.files.length === least), rng) : null;
+}
+
+/** Each number of private files, or papers, by how often it comes up. */
+const FILES_FOUND: readonly [number, number][] = [[1, 0.15], [2, 0.35], [3, 0.35], [4, 0.15]];
+const PAPERS_FOUND: readonly [number, number][] = [[1, 0.4], [2, 0.45], [3, 0.15]];
+function weighted(weights: readonly [number, number][], rng: Rng): number {
+	let left = rng();
+	return (weights.find(([, w]) => (left -= w) < 0) ?? weights[0])[0];
+}
+/** How often there's a pile of data, a file about you, an authored paper when there's one you haven't had. */
+const BULK_CHANCE = 0.65;
+const ABOUT_YOU_CHANCE = 0.25;
+const AUTHORED_CHANCE = 0.6;
+
+/** Things you haven't had lately first, in a random order. */
+const fresh = <T>(ids: readonly T[], seen: (id: T) => boolean, rng: Rng): T[] => {
+	const order = shuffled(ids, rng);
+	return [...order.filter((id) => !seen(id)), ...order.filter(seen)];
+};
+
+function addBulk(bulk: Record<string, Bulk>, machines: readonly Machine[], seen: ReadonlySet<string>, rng: Rng): void {
+	for (const id of fresh(Object.keys(bulk), (b) => seen.has(`dump:${b}`), rng)) {
+		const at = placeFor(bulk[id].on, machines, rng);
+		if (!at) continue;
+		at.files.push({ id: `dump:${id}`, name: bulk[id].name, size: between(12, 20, rng) });
+		return;
+	}
+}
+
+function fillPerson(machines: readonly Machine[], target: HackTarget, seen: ReadonlySet<string>, rng: Rng): void {
+	let left = weighted(FILES_FOUND, rng);
+	const put = (id: string, name: string, on: readonly NodeKind[]) => {
+		const at = placeFor(on, machines, rng);
+		at?.files.push({ id, name, size: between(2, 9, rng) });
+		return at !== null;
+	};
+	if (target.you && !seen.has('about_you') && rng() < ABOUT_YOU_CHANCE && put('about_you', `${target.you}.txt`, ABOUT_YOU.on)) left--;
+	for (const id of fresh(Object.keys(PERSONAL_FILES), (f) => seen.has(f), rng)) {
+		if (left <= 0) break;
+		const file = personalFile(id);
+		if (put(id, pick(file.names, rng), file.on)) left--;
+	}
+	if (rng() < BULK_CHANCE) addBulk(PERSON_BULK, machines, seen, rng);
+}
+
+function fillMark(machines: readonly Machine[], target: HackTarget, seen: ReadonlySet<string>, rng: Rng): void {
+	const holders: readonly NodeKind[] = ['laptop', 'mail', 'room', 'server'];
+	const files = target.files ?? [];
+	if (target.practice) {
+		files.forEach((f, i) => placeFor(['laptop'], machines, rng)?.files.push({ id: `mark:${i}`, name: f.name, size: between(2, 8, rng) }));
+		return;
+	}
+	const authored = shuffled(files.map((f, i) => ({ id: `mark:${i}`, name: f.name })).filter((f) => !seen.has(f.id)), rng);
+	const written = fresh(Object.keys(PAPERS), (p) => seen.has(`paper:${p}`), rng).map((p) => ({ id: `paper:${p}`, name: pick(PAPERS[p].names, rng) }));
+	for (let n = weighted(PAPERS_FOUND, rng); n > 0; n--) {
+		const file = authored.length > 0 && rng() < AUTHORED_CHANCE ? authored.pop()! : written.shift()!;
+		placeFor(holders, machines, rng)?.files.push({ ...file, size: between(2, 8, rng) });
+	}
+	if (rng() < BULK_CHANCE) addBulk(MARK_BULK, machines, seen, rng);
+}
+
+/** How often a hack has a surprise in it, and an opened machine something to notice. */
+const SURPRISE_CHANCE = 0.5;
+const MOMENT_CHANCE = 0.55;
+
+/** One thing you couldn't have known, now and then: a machine off the map, bait, somebody else in there, something left behind. */
+function addSurprise(machines: Machine[], isMark: boolean, tier: Tier, rng: Rng): void {
+	const inner = machines.filter((m) => m.parent !== null && m.kind !== 'bank' && m.kind !== 'token');
+	const kind = pick(['hidden', 'hidden', 'intruder', 'kit', ...(tier > 1 ? ['bait'] : []), ...(isMark && tier > 1 ? ['tip'] : [])], rng);
+	if (kind === 'hidden') {
+		// What's on it is something that would have been elsewhere
+		const secret = (f: NodeFile) => !f.id.startsWith('dump:');
+		const from = pick(inner.filter((m) => m.files.some(secret)), rng) ?? pick(inner, rng);
+		const found = machine('hidden', isMark ? 'server' : 'oldphone', pick(HIDDEN_LABELS[isMark ? 'mark' : 'person'], rng), from.id);
+		machines.push({ ...found, hidden: true, files: from.files.splice(Math.max(0, from.files.findIndex(secret)), 1) });
+	} else if (kind === 'intruder') pick(inner, rng).moment = pick(INTRUDERS, rng);
+	else if (kind === 'kit') pick(inner, rng).files.push({ id: KIT.id, name: KIT.name, size: between(2, 4, rng) });
+	else if (kind === 'bait') machines.push({ ...machine('bait', isMark ? 'server' : 'nas', pick(BAIT_LABELS, rng), pick(inner, rng).id), moment: BAIT });
+	else {
+		// Instead of the pile of data, which is worth about as much
+		for (const m of machines) m.files = m.files.filter((f) => !f.id.startsWith('dump:'));
+		pick(inner, rng).files.push({ id: TIP.id, name: TIP.name, size: between(2, 4, rng) });
+	}
+}
+
+/** Where the columns of the map are, by how many there are, and the space above and below. */
+const COLUMNS: Record<number, readonly number[]> = { 2: [16, 70], 3: [12, 48, 84], 4: [10, 36, 63, 89], 5: [8, 28, 49, 70, 90] };
+const MAP_EDGE = 14;
+
+/** Lay the machines out from the edge inwards, and give each a lock: all three kinds come round before one does again. */
+function layOut(machines: readonly Machine[], rng: Rng): Omit<HackNode, 'open' | 'host' | 'objective' | 'balance'>[] {
+	const columns: Machine[][] = [machines.filter((m) => m.parent === null)];
+	while (true) {
+		const next = columns[columns.length - 1].flatMap((from) => machines.filter((m) => m.parent === from.id));
+		if (next.length === 0) break;
+		columns.push(next);
+	}
+	const xs = COLUMNS[columns.length] ?? columns.map((_, i) => 8 + (82 * i) / Math.max(1, columns.length - 1));
+	const locks: LockKind[] = [];
+	return columns.flatMap((column, c) =>
+		column.map(({ id, kind, label, files, moment, hidden }, i) => {
+			if (locks.length === 0) locks.push(...shuffled(Object.keys(LOCK_LABEL) as LockKind[], rng));
+			return {
+				id,
+				kind,
+				label,
+				lock: locks.pop()!,
+				x: xs[c],
+				y: column.length === 1 ? 50 : MAP_EDGE + ((100 - 2 * MAP_EDGE) * i) / (column.length - 1),
+				links: machines.filter((m) => m.parent === id).map((m) => m.id),
+				files,
+				moment,
+				hidden
+			};
+		})
+	);
+}
+
+/** Whose machines they are: `key` keeps what they own the same, `first` is what the labels call them. */
+interface Owner {
+	key: string;
+	first: string;
 }
 
 /** The first watchdog wakes after this long; they're spread over the time the trace allows. */
@@ -379,6 +561,16 @@ export interface HackTarget {
 	balance: number;
 	/** A mark's authored files; null for a person. */
 	files: readonly { name: string }[] | null;
+	/** A mark's odd machines (hackMarks.ts). */
+	rooms?: readonly string[];
+	/** What keeps a person's gadgets theirs. */
+	key?: string;
+	/** What to call a person on their machines, when it isn't their first name. */
+	first?: string;
+	/** Files you've had already, from them or lately: others come first. */
+	seen?: readonly string[];
+	/** Your name, for someone who knows you: they may have a file on you. */
+	you?: string | null;
 	job: string | null;
 	practice?: boolean;
 }
@@ -386,13 +578,26 @@ export interface HackTarget {
 /** Connect to a target: its network, the locks still to be made, the trace set running. */
 export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random): HackState {
 	const { tier, practice = false } = target;
-	const plain = target.files ? markNodes(target.files, tier, rng) : personNodes(target.name, tier, rng);
+	const isMark = target.files !== null;
+	const first = target.first ?? (isMark ? 'Somebody' : target.name.split(/\s+/)[0]);
+	const seen = new Set(target.seen);
+	const machines = isMark ? markMachines(target.rooms ?? [], tier, rng) : personMachines({ key: target.key ?? target.name, first }, tier, rng);
+	if (isMark) fillMark(machines, target, seen, rng);
+	else fillPerson(machines, target, seen, rng);
+	if (!practice && rng() < SURPRISE_CHANCE) addSurprise(machines, isMark, tier, rng);
+	for (const m of machines) {
+		// A firewall isn't somebody's wifi
+		const moments = MOMENTS[m.kind === 'router' && isMark && tier > 1 ? 'server' : m.kind];
+		if (!m.moment && moments && rng() < MOMENT_CHANCE) m.moment = pick(moments, rng);
+		if (m.moment) m.moment = { ...m.moment, text: m.moment.text.replaceAll('{who}', first) };
+	}
+	const plain = layOut(machines, rng);
 	const subnet = `10.${between(2, 250, rng)}.${between(2, 250, rng)}`;
 	// A contract's job is on a person's phone, or a mark's mail or records
 	const jobAt = target.job === null ? null : target.files ? (tier === 1 ? 'records' : pick(['records', 'mail'], rng)) : 'phone';
 	const nodes = plain.map((n, i) => ({
 		...n,
-		host: `${subnet}.${10 + i * between(3, 9, rng)}`,
+		host: `${subnet}.${10 + i * 9 + between(0, 8, rng)}`,
 		balance: n.kind === 'bank' ? target.balance : 0,
 		objective: n.id === jobAt,
 		open: false
@@ -472,6 +677,11 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		s.at = id;
 		s.lock = null;
 		say(`ACCESS GRANTED  ${node.label} (${node.host})`, 'good');
+		if (node.moment) {
+			s.noise += node.moment.noise ?? 0;
+			say(node.moment.text, (node.moment.noise ?? 0) > 0 ? 'bad' : (node.moment.noise ?? 0) < 0 ? 'good' : 'plain');
+		}
+		if (s.nodes.some((n) => n.hidden && node.links.includes(n.id))) say('Something that was not on the map just answered.', 'good');
 		if (node.kind === 'cameras') {
 			s.noise += NOISE.cameras;
 			say('Feeds looped. Whoever is watching is watching yesterday.', 'good');
@@ -604,7 +814,7 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 // ── What the client sees ──
 
 export type LockView = BreachLock | Omit<PasswordLock, 'answer'> | SignalLock;
-export interface HackNodeView extends Omit<HackNode, 'files' | 'balance'> {
+export interface HackNodeView extends Omit<HackNode, 'files' | 'balance' | 'moment' | 'hidden'> {
 	/** Whether you can go for it now; the rest are shapes in the dark. */
 	near: boolean;
 	files: (NodeFile & { taken: boolean })[];
@@ -629,9 +839,10 @@ export interface HackView {
 	job: string | null;
 }
 
-/** The hack without what you haven't found out: passwords, and what's on closed machines. */
+/** The hack without what you haven't found out: passwords, what's on closed machines, and machines off the map. */
 export function hackView(s: HackState, elapsed: number): HackView {
 	const near = reachable(s.nodes);
+	const offMap = (n: HackNode) => !!n.hidden && !near.has(n.id);
 	let lock: HackView['lock'] = null;
 	if (s.lock) {
 		if (s.lock.lock.kind === 'password') {
@@ -649,9 +860,16 @@ export function hackView(s: HackState, elapsed: number): HackView {
 		noise: s.noise,
 		dogs: s.dogs,
 		elapsed,
-		nodes: s.nodes.map((n) => ({
-			...n,
+		nodes: s.nodes.filter((n) => !offMap(n)).map((n) => ({
+			id: n.id,
+			kind: near.has(n.id) ? n.kind : 'server',
 			label: near.has(n.id) ? n.label : 'Unknown',
+			host: n.host,
+			lock: n.lock,
+			x: n.x,
+			y: n.y,
+			links: n.links.filter((id) => !s.nodes.some((to) => to.id === id && offMap(to))),
+			open: n.open,
 			objective: n.open && n.objective,
 			near: near.has(n.id),
 			files: n.open ? n.files.map((f) => ({ ...f, taken: s.loot.files.some((l) => l.id === f.id) })) : [],

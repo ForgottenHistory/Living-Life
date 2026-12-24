@@ -45,8 +45,9 @@ import { seeded } from '$lib/game/news';
 import { relationshipLine } from '$lib/game/people';
 import { skillLevel } from '$lib/game/skills';
 import { ARREST_HEAT, addHeat } from '$lib/game/underworld';
-import { MARKS, PERSONAL_FALLBACKS, PRACTICE_MARK, getMark, marksToday } from '$lib/game/hackMarks';
-import { demand, salePrice, veil } from '$lib/game/undertow';
+import { KIT, MARK_BULK, PAPERS, PERSON_BULK, TIP, bulkListing, personalFile } from '$lib/game/hackLoot';
+import { MARKS, PRACTICE_MARK, getMark, marksToday } from '$lib/game/hackMarks';
+import { demand, insiderTip, salePrice, veil } from '$lib/game/undertow';
 import {
 	BLACKMAIL_HEAT,
 	BLACKMAIL_TIMES,
@@ -62,7 +63,6 @@ import {
 	LEECH_FOUND_CHANCE,
 	NEARBY_PER_DAY,
 	NOTICED_HEAT,
-	PERSONAL_FILES,
 	RAID_FINE,
 	TRACED_HEAT,
 	XP_PER_NODE,
@@ -88,7 +88,6 @@ import {
 	type HackStep,
 	type HackView,
 	type LootKind,
-	type PersonalFileId,
 	type Rig,
 	type SupplyId,
 	type Tier,
@@ -102,6 +101,9 @@ const within = ([min, max]: readonly [number, number]) => Math.round(min + chanc
 
 export const personKey = (characterId: number) => `c:${characterId}`;
 export const markKey = (markId: string) => `m:${markId}`;
+
+/** How many of the files you took last count as seen, whoever they were from. */
+const LATELY = 8;
 
 /** Files the Content LLM is on right now, so a page load doesn't ask twice. */
 const writing = new Set<number>();
@@ -437,6 +439,9 @@ class HackService {
 				tier,
 				balance: listed ? Math.max(0, accountBalance(game.id, listed.key, tier, game.day, mark !== null) - taken) : 1000,
 				files: mark?.files ?? null,
+				rooms: mark?.rooms,
+				key: `${game.id}:${listed?.key}`,
+				...(await this.whoTheyAre(game, userId, listed)),
 				job: contract?.file ?? null,
 				practice
 			},
@@ -453,6 +458,23 @@ class HackService {
 			state: JSON.stringify(state)
 		});
 		return { session: hackView(state, 0) };
+	}
+
+	/** What a hack is put together from besides the target itself: what you've had before, and whether they know you. */
+	private async whoTheyAre(game: Game, userId: number, listed: TargetView | null | undefined): Promise<{ seen?: string[]; you?: string | null; first?: string }> {
+		if (!listed) return {};
+		const rows = await db
+			.select({ fileId: hackFiles.fileId, characterId: hackFiles.characterId, markId: hackFiles.markId })
+			.from(hackFiles)
+			.where(eq(hackFiles.gameId, game.id))
+			.orderBy(desc(hackFiles.id));
+		const theirs = (r: (typeof rows)[number]) => (listed.markId !== null ? r.markId === listed.markId : r.characterId === listed.characterId);
+		// A mark's own papers are numbered, so another mark's say nothing
+		const seen = rows.filter((r, i) => theirs(r) || (i < LATELY && !r.fileId?.startsWith('mark:'))).flatMap((r) => (r.fileId ? [r.fileId] : []));
+		if (listed.characterId === null) return { seen };
+		const knowsYou = !!(await contactService.get(game.id, listed.characterId)) || (await encounterService.hasMet(game.id, listed.characterId));
+		const you = knowsYou ? (await personaService.getActiveUserInfo(userId)).name.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '') || 'you' : null;
+		return { seen, you, ...(listed.name === handsetName(game.id, listed.characterId) ? { first: 'The owner' } : {}) };
 	}
 
 	/**
@@ -574,9 +596,14 @@ class HackService {
 		let heat = HACK_HEAT[tier];
 		let wallet = hacker.wallet + loot.money;
 		let rep = hacker.rep + tier;
-		const rows = await this.keepFiles(game, row, tier, loot.files.map((f) => f.id), spent.set);
+		const rows = await this.keepFiles(game, row, tier, loot.files.map((f) => f.id).filter((id) => id !== KIT.id), spent.set);
 		debrief.money = loot.money;
 		debrief.files = rows.map((f) => f.title);
+		const supplies = JSON.parse(hacker.supplies) as Partial<Record<SupplyId, number>>;
+		if (loot.files.some((f) => f.id === KIT.id)) {
+			supplies.smoke = (supplies.smoke ?? 0) + 1;
+			debrief.files.push(KIT.title);
+		}
 		debrief.leech = loot.leech;
 		if (loot.leech) {
 			await db
@@ -615,6 +642,7 @@ class HackService {
 			.set({
 				wallet: cents(wallet),
 				rep,
+				supplies: JSON.stringify(supplies),
 				hacks: hacker.hacks + 1,
 				...(row.markId ? { lastMark: name, lastMarkDay: game.day } : {})
 			})
@@ -699,7 +727,7 @@ class HackService {
 
 	// ── The Vault ──
 
-	/** Put what you copied in the Vault, in line to be decrypted. A person's private files still have to be written. */
+	/** Put what you copied in the Vault, in line to be decrypted. A person's private files, and a mark's papers that aren't authored, still have to be written. */
 	private async keepFiles(
 		game: Game,
 		row: Pick<HackSession, 'characterId' | 'markId'>,
@@ -717,22 +745,22 @@ class HackService {
 		const values = ids.map((id, i) => {
 			const base = { gameId: game.id, characterId: row.characterId, markId: row.markId, fileId: id, readyAt: from + each * (i + 1), ...when };
 			const worth = (kind: LootKind) => within(FILE_VALUE[kind][tier]);
-			if (id === 'dump') return { ...base, kind: 'dump' as const, title: 'full_dump.zip', body: this.dumpListing(mark !== null), value: worth('dump') };
+			if (id === TIP.id) {
+				// Never encrypted, and no good to anyone in a day
+				const tip = insiderTip(game.id, at.day, at.hour);
+				return { ...base, kind: 'tip' as const, title: tip.title, body: tip.text, readyAt: 0 };
+			}
+			if (id.startsWith('dump')) {
+				const piles = mark ? MARK_BULK : PERSON_BULK;
+				const pile = piles[id.slice('dump:'.length)] ?? Object.values(piles)[0];
+				return { ...base, kind: 'dump' as const, title: pile.title, body: bulkListing(pile, (min, max) => randomInt(min, max + 1)), value: worth('dump') };
+			}
+			if (id.startsWith('paper:')) return { ...base, kind: 'paper' as const, title: PAPERS[id.slice('paper:'.length)].label, value: worth('paper'), pending: true };
 			const paper = mark?.files[Number(id.slice('mark:'.length))];
 			if (paper) return { ...base, kind: 'paper' as const, title: paper.title, body: paper.body, secret: paper.secret, value: worth('paper') };
-			return { ...base, kind: 'secret' as const, title: PERSONAL_FILES[id as PersonalFileId].label, value: worth('secret'), pending: true };
+			return { ...base, kind: 'secret' as const, title: personalFile(id).label, value: worth('secret'), pending: true };
 		});
 		return db.insert(hackFiles).values(values).returning();
-	}
-
-	/** What a data dump holds, for show. */
-	private dumpListing(business: boolean): string {
-		const n = (min: number, max: number) => randomInt(min, max).toLocaleString('en-US');
-		return (
-			business
-				? [`${n(2000, 48000)} customer records`, `${n(300, 6000)} email addresses that bounce`, `${n(20, 400)} complaints, unread`, `${n(1, 9)} spreadsheets called "final"`]
-				: [`${n(2000, 19000)} photos (${n(100, 900)} of the same sunset)`, `${n(80, 600)} contacts`, `${n(3, 40)} saved passwords, all the same one`, `${n(1, 30)} voice memos, mostly humming`]
-		).join('\n');
 	}
 
 	/**
@@ -741,10 +769,11 @@ class HackService {
 	 * already. One of the authored files stands in when it can't.
 	 */
 	private write(game: Game, userId: number, file: HackFile): void {
-		if (writing.has(file.id) || file.characterId === null) return;
+		if (file.characterId === null) return this.writePaper(game, userId, file);
+		if (writing.has(file.id)) return;
 		writing.add(file.id);
 		(async () => {
-			const fileId = (file.fileId ?? 'notes') as PersonalFileId;
+			const fileId = file.fileId ?? 'notes';
 			const [character] = await db.select().from(characters).where(eq(characters.id, file.characterId!)).limit(1);
 			if (!character) return;
 			let secret = '';
@@ -773,7 +802,7 @@ class HackService {
 							: '',
 					memories: memories.map((m) => `- ${m.summary}`).join('\n'),
 					known: known.map((k) => `- ${k.secret}`).join('\n'),
-					ask: PERSONAL_FILES[fileId].ask
+					ask: personalFile(fileId).ask
 				};
 				// Twice: a card's own text has {{char}} and {{user}} in it too
 				const fill = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m));
@@ -786,7 +815,7 @@ class HackService {
 				body = match[2].replace(/^```\w*\n?|```\s*$/g, '').trim();
 			} catch (error) {
 				console.error(`💻 ${character.name}'s ${fileId} couldn't be written:`, error instanceof Error ? error.message : error);
-				const spare = PERSONAL_FALLBACKS[fileId];
+				const { spare } = personalFile(fileId);
 				const chosen = spare[randomInt(0, spare.length)];
 				secret = chosen.secret.replace(/\{char\}/g, () => character.name);
 				body = chosen.body.replace(/\{char\}/g, () => character.name);
@@ -794,6 +823,41 @@ class HackService {
 			await db.update(hackFiles).set({ secret, body, pending: false }).where(eq(hackFiles.id, file.id));
 		})()
 			.catch((error) => console.error('💻 Writing a stolen file failed:', error))
+			.finally(() => writing.delete(file.id));
+	}
+
+	/** Write one of a mark's papers with the Content LLM, in the background, or take the spare one. */
+	private writePaper(game: Game, userId: number, file: HackFile): void {
+		const mark = getMark(file.markId);
+		const paper = PAPERS[file.fileId?.slice('paper:'.length) ?? ''];
+		if (writing.has(file.id) || !mark || !paper) return;
+		writing.add(file.id);
+		(async () => {
+			let body = paper.spare;
+			try {
+				const had = await db
+					.select({ title: hackFiles.title, body: hackFiles.body })
+					.from(hackFiles)
+					.where(and(eq(hackFiles.gameId, game.id), eq(hackFiles.markId, mark.id), eq(hackFiles.kind, 'paper'), eq(hackFiles.pending, false)));
+				const values: Record<string, string> = {
+					place: mark.name,
+					about: mark.about,
+					city: game.cityName,
+					known: [...mark.files, ...had].map((f) => `${f.title}:\n${f.body}`).join('\n\n'),
+					ask: paper.ask
+				};
+				const prompt = processConditionals(await readPrompt('content_hack_paper'), values).replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m));
+				const settings = await contentLlmSettingsService.getUserSettings(userId);
+				const result = await callLlm({ messages: [{ role: 'user', content: prompt }], settings, logType: 'content-hack_paper', logCharacterName: mark.name });
+				const written = result.content.match(/FILE:\s*\n?([\s\S]+)/i)?.[1].replace(/^```\w*\n?|```\s*$/g, '').trim();
+				if (!written) throw new Error('The model did not return a file');
+				body = written;
+			} catch (error) {
+				console.error(`💻 A paper from ${mark.name} couldn't be written:`, error instanceof Error ? error.message : error);
+			}
+			await db.update(hackFiles).set({ body, pending: false }).where(eq(hackFiles.id, file.id));
+		})()
+			.catch((error) => console.error('💻 Writing a stolen paper failed:', error))
 			.finally(() => writing.delete(file.id));
 	}
 

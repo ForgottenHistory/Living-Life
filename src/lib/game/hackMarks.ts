@@ -21,6 +21,8 @@ export interface Mark {
 	/** What they are, in a line. */
 	about: string;
 	files: readonly MarkFile[];
+	/** Machines only they would have on the network. */
+	rooms?: readonly string[];
 }
 
 /** The box to practise on: nothing in it is real, nothing comes of it. */
@@ -46,6 +48,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Cloud Nine Vape & Phone Repair',
 		tier: 1,
 		about: 'Three shops, two services, one very tired manager.',
+		rooms: ['The flavour mixer', 'Repair bench'],
 		files: [
 			{
 				name: 'flavours_FINAL_v7.xlsx',
@@ -66,6 +69,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Brenner & Son Lettings',
 		tier: 1,
 		about: 'A landlord with forty flats and one working boiler.',
+		rooms: ['The one boiler', 'Complaints printer'],
 		files: [
 			{
 				name: 'complaints_folder.txt',
@@ -86,6 +90,7 @@ export const MARKS: readonly Mark[] = [
 		name: "Madame Oriel's Psychic Line",
 		tier: 1,
 		about: 'She sees all, at $4.99 a minute.',
+		rooms: ['The $4.99 line', 'Crystal ball (bluetooth)'],
 		files: [
 			{
 				name: 'script.doc',
@@ -106,6 +111,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'PulseFit 24/7',
 		tier: 1,
 		about: 'The gym chain nobody has ever managed to leave.',
+		rooms: ['Turnstile', 'Treadmill 6'],
 		files: [
 			{
 				name: 'cancellation_policy_INTERNAL.pdf',
@@ -120,6 +126,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Bark Avenue Dog Hotel',
 		tier: 1,
 		about: 'Five stars, for dogs. The owners pay by the night, and by the pillow.',
+		rooms: ['Kennel cam', 'Pillow warmer'],
 		files: [
 			{
 				name: 'guests.csv',
@@ -129,12 +136,64 @@ export const MARKS: readonly Mark[] = [
 			}
 		]
 	},
+	{
+		id: 'kebab',
+		name: 'Sultan of Kebab',
+		tier: 1,
+		about: 'Open until the last person in the city has gone home.',
+		rooms: ['The big spit', 'Sauce fridge'],
+		files: [
+			{
+				name: 'the_sauce.txt',
+				title: 'The sauce',
+				secret: 'The secret sauce is a rival\'s sauce, bought at full price.',
+				body: 'Every Thursday, 07:00. Wear the hat. Go to Pasha Grill. Ask for 40 garlic sauces. If they ask, it is a christening.\n\nThey asked. It is now nine christenings. They have sent a card.'
+			},
+			{
+				name: 'regulars_3am.txt',
+				title: 'The three o\'clock regulars',
+				secret: 'The owner keeps a list of who cries at the counter, and gives them extra chips.',
+				body: 'Tall Guy         crying = extra chips\nThe Nurse        never pays. she thinks she does\nCouple, table 2  broke up here. got back together here. table 2 is reserved\nSuit             says he is not lonely. extra chips'
+			}
+		]
+	},
+	{
+		id: 'driving',
+		name: 'Clutch Driving School',
+		tier: 1,
+		about: 'Pass first time, or pass out trying.',
+		rooms: ['Dashcam 2', 'The other pedal'],
+		files: [
+			{
+				name: 'instructor_notes.txt',
+				title: 'Notes from the instructor',
+				secret: 'The instructor himself never passed the test.',
+				body: 'L. Moss     stalls, apologises to the car\nP. Adeyemi  excellent. frightening\nMrs Gould   lesson 212. we just go to the sea now\nMe          test number 7 on Friday. told the students it is a "conference"'
+			}
+		]
+	},
+	{
+		id: 'escape',
+		name: 'Locked In! Escape Rooms',
+		tier: 1,
+		about: 'Sixty minutes to get out. Most people do.',
+		rooms: ['Room 4', 'The fake door'],
+		files: [
+			{
+				name: 'room_4.txt',
+				title: 'About room four',
+				secret: 'Someone has been in room four since February, and likes it.',
+				body: 'Group of five went in. Four came out. We have offered hints.\n\nHe says he is close. He has asked for a kettle.\n\nUpdate: he is now a puzzle. Customers have to get the code from him. Rating went up to 4.9.'
+			}
+		]
+	},
 	// ── Hardened ──
 	{
 		id: 'guru',
 		name: 'Chase Sterling, Wealth Coach',
 		tier: 2,
 		about: 'Forty thousand followers, a rented car, and a course for $997.',
+		rooms: ['Teleprompter', "Aunt's printer"],
 		files: [
 			{
 				name: 'car_hire.pdf',
@@ -155,6 +214,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Lumière Aesthetics',
 		tier: 2,
 		about: 'A clinic where the whole city goes to look like they have not been.',
+		rooms: ['Waiting room screen', 'The good mirror'],
 		files: [
 			{
 				name: 'before_after.txt',
@@ -175,6 +235,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'CityPark Enforcement',
 		tier: 2,
 		about: 'They clamp first and put the sign up later.',
+		rooms: ['Meter 0412', 'The clamp van'],
 		files: [
 			{
 				name: 'targets_q3.ppt',
@@ -195,6 +256,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Paragon Talent Agency',
 		tier: 2,
 		about: 'They make stars. They also make up most of the stars\' stories.',
+		rooms: ['Red carpet planner', 'Rumour desk'],
 		files: [
 			{
 				name: 'couple_contract.pdf',
@@ -204,12 +266,70 @@ export const MARKS: readonly Mark[] = [
 			}
 		]
 	},
+	{
+		id: 'weather',
+		name: 'Channel 6 Weather Desk',
+		tier: 2,
+		about: 'Right half the time, and very sure of it.',
+		rooms: ['The green wall', 'Cloud machine'],
+		files: [
+			{
+				name: 'forecast_method.docx',
+				title: 'How it is done',
+				secret: 'The forecast comes from the weatherman\'s knee.',
+				body: 'LEFT KNEE: rain.\nRIGHT KNEE: wind.\nBOTH KNEES: call the coastguard.\n\nThe satellite was cancelled in 2017 to pay for the knee insurance. We have been more accurate since.'
+			},
+			{
+				name: 'viewer_mail.txt',
+				title: 'Letters from a viewer',
+				secret: 'One viewer has been planning her wedding around the forecast for four years, and it is him she wants to marry.',
+				body: '"Dear Channel 6, you said sun on the 14th. I have booked a tent."\n"Dear Channel 6, it rained. The groom and I agree it was for the best."\n"Dear Channel 6, I am free on the 9th, whatever the weather. Are you?"\n\n[pinned to the wall. he has drawn a small sun on it]'
+			}
+		]
+	},
+	{
+		id: 'storage',
+		name: 'KeepSafe Self Storage',
+		tier: 2,
+		about: 'Eight hundred locked doors and no questions.',
+		rooms: ['Unit 113', 'The humming one'],
+		files: [
+			{
+				name: 'units.csv',
+				title: 'What people keep',
+				secret: 'Unit 113 pays for itself, and nobody rented it.',
+				body: '041  one chair. visited daily\n077  ex-husband\'s golf clubs. ex-husband has unit 078, also looking for them\n102  a whole living room, set up exactly. she watches TV there on Sundays\n113  no contract. payments arrive in coins. lock is on the inside\n140  empty. he says it is "for later"'
+			}
+		]
+	},
+	{
+		id: 'dating',
+		name: 'Forever & Co. Matchmaking',
+		tier: 2,
+		about: 'Hand-picked love, from $3,000 a match.',
+		rooms: ['The algorithm', 'Table for two'],
+		files: [
+			{
+				name: 'the_algorithm.txt',
+				title: 'The algorithm',
+				secret: 'The algorithm is a woman called Doreen, and she has never been wrong.',
+				body: 'INVESTORS: could we see the algorithm?\nCEO: it is proprietary.\nINVESTORS: we can hear it knitting.\n\nSuccess rate before Doreen: 9%.\nSuccess rate with Doreen: 100%.\nDoreen has asked for a chair with arms. GIVE HER THE CHAIR.'
+			},
+			{
+				name: 'unmatched.csv',
+				title: 'The ones she won\'t match',
+				secret: 'Doreen keeps one client back, because she wants him for her sister.',
+				body: 'Client 88   "not until he phones his mother"\nClient 104  "she is happy. she only thinks she is not"\nClient 131  "no." (no reason given. we do not ask)\nClient 140  "mine. for Joyce. Thursday"'
+			}
+		]
+	},
 	// ── Fortress ──
 	{
 		id: 'bank',
 		name: 'Halloran Private Bank',
 		tier: 3,
 		about: 'For money too old and too quiet for an ordinary bank.',
+		rooms: ['The hat', 'Christmas card printer'],
 		files: [
 			{
 				name: 'dormant_accounts.enc',
@@ -230,6 +350,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Veyra Biotech',
 		tier: 3,
 		about: 'Glass, money and a drug that is always one year away.',
+		rooms: ['Lift B4', 'Sugar store'],
 		files: [
 			{
 				name: 'trial_9_results.enc',
@@ -250,6 +371,7 @@ export const MARKS: readonly Mark[] = [
 		name: 'Aegis Civic Systems',
 		tier: 3,
 		about: 'They run the city\'s cameras. They would rather you did not know that.',
+		rooms: ['Pigeon index', 'Camera 2232'],
 		files: [
 			{
 				name: 'watchlist_export.enc',
@@ -270,12 +392,70 @@ export const MARKS: readonly Mark[] = [
 		name: 'The Gilded Ace, back office',
 		tier: 3,
 		about: 'The casino behind the casino. They count everything, twice.',
+		rooms: ['Table nine', "Pete's shirt (tracker)"],
 		files: [
 			{
 				name: 'comps.enc',
 				title: 'The comps list',
 				secret: 'The house keeps one customer winning on purpose, because everyone comes to watch him.',
 				body: 'LUCKY PETE: let him have Tuesdays.\n\nHe thinks it is the shirt. Do not tell him it is not the shirt. Wardrobe: we need a second shirt, same one, he is wearing it out.\n\nTakings on Tuesdays without Pete: down 31%. Pete is not lucky. Pete is staff. Nobody has told Pete.'
+			}
+		]
+	},
+	{
+		id: 'museum',
+		name: 'Museum of the City',
+		tier: 3,
+		about: 'Nine thousand objects, and laser beams for eleven of them.',
+		rooms: ['Case 19', 'The laser room'],
+		files: [
+			{
+				name: 'authenticity.enc',
+				title: 'What is real',
+				secret: 'The most famous painting in the city is a copy by the cleaner, and the cleaner\'s is better.',
+				body: 'The original was damaged in 1996 (soup).\n\nMrs Petrov from cleaning said she could "have a go". Visitor numbers went up 40%. A professor wept in front of it.\n\nThe original is in the staff toilet. The staff have asked us to hang something nicer.'
+			},
+			{
+				name: 'night_inventory.log',
+				title: 'The night count',
+				secret: 'There is one more statue at night than there is by day.',
+				body: 'DAY COUNT    statues: 212\nNIGHT COUNT  statues: 213\nDAY COUNT    statues: 212\nNIGHT COUNT  statues: 213. it is the one by the window. nice posture\n\nMemo: stop counting at night.'
+			}
+		]
+	},
+	{
+		id: 'cityhall',
+		name: 'City Hall, third floor',
+		tier: 3,
+		about: 'Where permits go to be considered.',
+		rooms: ['The stamp', 'Queue machine'],
+		files: [
+			{
+				name: 'mayor_schedule.enc',
+				title: 'The mayor\'s real schedule',
+				secret: 'The mayor has a body double, who does all the work and is more popular.',
+				body: '09:00  Budget (Other Mayor)\n11:00  Ribbon, bakery (Mayor. there is cake)\n13:00  Crisis (Other Mayor)\n15:00  Nap (both)\n17:00  Debate prep. Polls say people prefer him "on the serious days". Do not show this to the Mayor.'
+			},
+			{
+				name: 'ticket_0001.txt',
+				title: 'Ticket number one',
+				secret: 'Someone has been waiting in line since 1988, and they have named a chair after him.',
+				body: 'NOW SERVING: 88,104\nSTILL WAITING: 0001\n\nHe went to the toilet when he was called. By the time he was back it was 0002. He says he does not mind. He has brought up two children here. One of them works at window 6. She cannot serve him, it would be a conflict of interest.'
+			}
+		]
+	},
+	{
+		id: 'airline',
+		name: 'Meridian Air',
+		tier: 3,
+		about: 'They will get you there. Your suitcase has its own plans.',
+		rooms: ['Belt 7', 'Seat 34B'],
+		files: [
+			{
+				name: 'lost_luggage_strategy.enc',
+				title: 'The luggage strategy',
+				secret: 'The airline sends lost suitcases on holidays, and takes photos of them.',
+				body: 'We used to find them. It was expensive. Now we send a postcard.\n\n"Dear owner, Lisbon is lovely. Do not wait up. Your suitcase."\n\nComplaints down 80%. Three owners have asked if they could join their suitcase. One suitcase has asked for an extension.'
 			}
 		]
 	}
@@ -300,40 +480,3 @@ export function marksToday(gameId: number, day: number): Mark[] {
 			.map((m) => m.mark);
 	});
 }
-
-/**
- * What's in a person's private file when the Content LLM can't write it.
- * `{char}` is filled in.
- */
-export const PERSONAL_FALLBACKS: Record<string, readonly { secret: string; body: string }[]> = {
-	messages: [
-		{
-			secret: '{char} has been offered a job in another city, and has not told anyone.',
-			body: '[23:12] {char}: they said yes\n[23:12] {char}: they want me there in the spring\n[23:14] Sam: WHAT. does anyone know\n[23:15] {char}: you\n[23:15] {char}: just you\n[23:19] Sam: are you going to take it\n[23:31] {char}: I keep walking round the flat touching things'
-		},
-		{
-			secret: '{char} never sent the money back, and has let someone else take the blame for it.',
-			body: '[00:41] {char}: are you awake\n[00:44] Jo: now I am\n[00:45] {char}: you know the money that went missing\n[00:45] Jo: the thing they sacked Ben for?\n[00:52] {char}: yeah\n[00:58] Jo: no. tell me no\n[01:03] {char}: I was going to put it back'
-		}
-	],
-	notes: [
-		{
-			secret: '{char} has written the same apology forty times and never sent it.',
-			body: 'Draft 41.\n\nI know it has been six years. I know you moved. I am not writing so you will write back.\n\nI should have come to the hospital. I sat in the car park. I had flowers. I gave them to a man who was crying by the ticket machine and I drove home and told everyone the traffic was bad.\n\nDo not send this one either.'
-		},
-		{
-			secret: '{char} keeps a list of everyone who has been kind to them, in case it runs out.',
-			body: 'PEOPLE WHO WERE NICE THIS MONTH\n- woman on the bus (scarf)\n- the man at the till, he said "see you tomorrow" like he meant it\n- nobody Tuesday\n- nobody Wednesday\n- the neighbour held the door. counts\n\nLast month was longer.'
-		}
-	],
-	searches: [
-		{
-			secret: '{char} secretly plans to disappear for a while.',
-			body: '[01:12] cheap flights one way\n[01:13] cheap flights one way tomorrow\n[01:20] do you need to tell work\n[01:26] how long until someone reports you missing\n[01:31] can cats be left with neighbours\n[01:32] neighbour allergic to cats what now\n[01:48] cat passport\n[02:10] flights for two one is a cat'
-		},
-		{
-			secret: '{char} once won an award for something someone else made.',
-			body: '[03:02] can you give an award back\n[03:03] can you give an award back anonymously\n[03:09] how do people find out who really made something\n[03:15] is it a crime if they never asked\n[03:16] is it a crime if they did ask\n[03:40] what to say when someone asks how you made it'
-		}
-	]
-};

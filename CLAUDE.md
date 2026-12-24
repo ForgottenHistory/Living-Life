@@ -224,7 +224,11 @@ Read the code for details; these are the entry points and the non-obvious bits.
   machines (three kinds of lock) against a trace that runs in **real time on
   the server's clock**; the pure reducer `hackStep` moves the state in
   `hack_sessions`, and `hackView` is all the client gets (**never send the
-  password or closed machines' contents**). What you took is only yours if you
+  password or closed machines' contents**). Each hack is dealt anew by
+  `startHack` from the data in `hackLoot.ts` (private files, bulk data, papers,
+  moments, surprises such as a machine off the map), passing over what you had
+  lately; a mark's papers beyond its authored ones are written by
+  `content_hack_paper.txt`. A new one is only data. What you took is only yours if you
   disconnect before 100%; the in-game time is spent then. The computer's `power`
   sets the targets, trace, copy speed and leech slots (`RIG`). Stolen files are
   decrypted one at a time in game time (`hack_files.readyAt`). Stolen private

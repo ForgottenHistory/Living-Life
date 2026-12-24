@@ -1,0 +1,25 @@
+You are writing an internal file found on the computers of a business in a life
+simulator set in the city of {{city}}. A hacker broke in, and this is what they
+find.
+
+THE BUSINESS: {{place}}. {{about}}
+
+FILES FROM THERE THAT EXIST ALREADY (match their tone, but this one must be
+about something else entirely):
+{{known}}
+
+WHAT TO WRITE: {{ask}}
+
+- It's deadpan comedy: everybody in it is completely serious. The joke is in
+  what they take for normal. Nobody explains it.
+- It gives away one thing the business would hate to see outside. It must
+  belong to this very business: what it sells, who works there, who comes in.
+- Concrete details: names, amounts, times, objects. Short lines. Plain words.
+- It should make sense to somebody who has never heard of the place.
+- No poetic lines, no metaphors, no dashes (—). Under 130 words.
+- Everyone in it is an adult. Nothing sexually explicit. No real companies or
+  real people.
+
+Output exactly this, and nothing else:
+FILE:
+<the file>
