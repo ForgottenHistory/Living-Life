@@ -2,17 +2,17 @@
 	import type { Game } from '$lib/server/db/schema';
 	import type { HackAppView } from '$lib/server/services/hackService';
 	import type { UndertowView } from '$lib/server/services/undertowService';
-	import { durationLabel, timeLabel, weekdayLabel } from '$lib/game/clock';
+	import { timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { TIER_LABEL } from '$lib/game/hacking';
 	import { SHOP_APP_NAME } from '$lib/game/dropship';
-	import { ageLabel, compactMoney } from '$lib/game/memecoins';
+	import { ageLabel } from '$lib/game/memecoins';
 	import { formatMoney } from '$lib/game/money';
 	import { UNDERTOW_NAME, WASHES, veil, type WashId } from '$lib/game/undertow';
 	import { getCityActions } from '$lib/components/game/cityContext';
 
 	/**
 	 * Undertow, the dark market on the home computer: things to buy, brokers for
-	 * what you've stolen, suppliers for your shop, paid jobs, coin calls and the board, all in VEIL.
+	 * what you've stolen, suppliers for your shop, paid jobs, pump groups and the board, all in VEIL.
 	 */
 	let {
 		game,
@@ -34,7 +34,7 @@
 		{ id: 'brokers', label: 'Brokers' },
 		{ id: 'suppliers', label: 'Suppliers' },
 		{ id: 'jobs', label: 'Jobs' },
-		{ id: 'coins', label: 'Coins' },
+		{ id: 'groups', label: 'Groups' },
 		{ id: 'board', label: 'The board' }
 	] as const;
 	let tab = $state<(typeof TABS)[number]['id']>('market');
@@ -49,6 +49,8 @@
 
 	let market = $derived(data.market);
 	let you = $derived(data.hack.hacker);
+	// Your best group first, then what's still locked
+	let groups = $derived([...(market?.groups.filter((g) => g.open).reverse() ?? []), ...(market?.groups.filter((g) => !g.open) ?? [])]);
 	let loot = $derived(data.hack.files.filter((f) => f.price !== null));
 	const KIND_LABEL = { secret: 'Private files', dump: 'Data', paper: 'Company papers' } as const;
 
@@ -64,7 +66,7 @@
 	let sum = $derived(Math.max(0, Number(amount) || 0));
 	const deposit = async () => (await send('tide-in', 'undertow/wallet', { amount: sum })) && (amount = '');
 	const wash = async (id: WashId) => (await send(`tide-${id}`, 'undertow/wallet', { amount: sum, washId: id })) && (amount = '');
-	const times = (n: number) => `${n >= 10 ? n.toFixed(0) : n.toFixed(1)}×`;
+	const percent = (change: number) => `${change < 0 ? '−' : '+'}${Math.abs(Math.round(change * 100))}%`;
 	const stars = (rating: number) => '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating));
 </script>
 
@@ -277,65 +279,44 @@
 							{/each}
 						</div>
 					</section>
-				{:else if tab === 'coins'}
-					<section>
-						<h3 class="tide-heading mb-2">What they're in <span class="normal-case tracking-normal">· Some of them want you to win. Some want you to buy theirs</span></h3>
-						{#if market.coins.calls.length === 0}
-							<p class="text-sm tide-dim py-4">Quiet today. If they're buying something, they aren't telling you yet.</p>
-						{:else}
-							<div class="grid grid-cols-1 @3xl:grid-cols-2 gap-3">
-								{#each market.coins.calls as call (call.id)}
-									<article class="tide-panel p-4 flex flex-col">
-										<div class="flex items-baseline justify-between gap-3">
-											<p class="text-sm tide-violet font-bold">{call.caller}</p>
-											<span class="text-xs tide-dim tabular-nums whitespace-nowrap">{ageLabel(call.age)} ago</span>
+				{:else if tab === 'groups'}
+					{#each groups as group (group.id)}
+						{#if group.open}
+							<section class="tide-panel p-5">
+								<h3 class="text-xl font-bold">{group.name}</h3>
+								<p class="text-base tide-dim">{group.about}</p>
+								{#each group.signals as signal (signal.coinId)}
+									<div class="mt-4 pt-4 border-t border-[var(--tide-line)] flex flex-wrap items-center gap-x-4 gap-y-3">
+										<span class="text-4xl" aria-hidden="true">{signal.emoji}</span>
+										<div class="min-w-0 flex-1">
+											<p class="text-xl font-bold">
+												<span class={signal.dumping ? 'tide-red' : 'tide-green'} aria-hidden="true">{signal.dumping ? '▼' : '▲'}</span>
+												${signal.ticker}
+												<span class={signal.dumping ? 'tide-red' : 'tide-green'}>{signal.dumping ? 'is dumping. Get out!' : 'is going up. Buy now!'}</span>
+											</p>
+											<p class="text-base tide-dim">{signal.age < 1 ? 'Just now' : `${ageLabel(signal.age)} ago`} · {percent(signal.change)} since they called it</p>
 										</div>
-										<p class="text-sm mt-2 flex-1">{call.line}</p>
-										<div class="mt-3 flex items-center gap-3">
-											<span class="text-2xl" aria-hidden="true">{call.emoji}</span>
-											<div class="min-w-0 flex-1">
-												<p class="text-sm font-bold truncate">{call.name}</p>
-												<p class="text-xs tabular-nums tide-dim">
-													{compactMoney(call.then)} then ·
-													{#if call.rugged}<span class="tide-red">rugged</span>{:else}<span class={call.now >= call.then ? 'tide-gold' : 'tide-red'}>{compactMoney(call.now)} now</span>{/if}
-												</p>
-											</div>
-											<button type="button" class="tide-btn-alt" onclick={() => openCoin(call.coinId)}>See it on Hopium</button>
-										</div>
-									</article>
-								{/each}
-							</div>
-						{/if}
-					</section>
-					<section>
-						<h3 class="tide-heading mb-2">Who's talking <span class="normal-case tracking-normal">· Work for them or buy from them, and you hear it sooner</span></h3>
-						<ul class="space-y-2">
-							{#each market.coins.callers as caller (caller.handle)}
-								<li class="tide-panel px-4 py-3">
-									<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-										<p class="font-bold">{caller.handle} <span class="text-xs font-normal tide-dim">{caller.about}</span></p>
-										<p class="text-xs tide-dim tabular-nums">
-											<span class={caller.points > 0 ? 'tide-gold' : ''}>{caller.tie}</span> ·
-											{caller.heardAfter === 0 ? 'you hear it first' : `you hear it ${durationLabel(caller.heardAfter)} late`}{caller.next ? ` · ${caller.points}/${caller.next.min} to "${caller.next.label}"` : ''}
-										</p>
+										<button type="button" class="tide-btn !text-base" onclick={() => openCoin(signal.coinId)}>Open in Hopium</button>
 									</div>
-									{#if caller.record.length === 0}
-										<p class="text-xs tide-dim mt-2">No calls old enough to judge.</p>
-									{:else}
-										<div class="mt-2 flex flex-wrap gap-1.5">
-											{#each caller.record as call (call.id)}
-												<span class="text-xs tabular-nums px-2 py-1 rounded border border-[var(--tide-line)]">
-													${call.ticker} <span class={call.best >= 2 ? 'tide-gold' : 'tide-dim'}>{times(call.best)}</span>
-													<span class="tide-dim">→</span> <span class={call.after >= 1 ? 'tide-gold' : 'tide-red'}>{times(call.after)}</span>
-												</span>
-											{/each}
-										</div>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-						<p class="text-xs tide-dim mt-3">Their calls of the last ten days: the best it did in the day after, then where it ended up.</p>
-					</section>
+								{:else}
+									<p class="mt-4 pt-4 border-t border-[var(--tide-line)] text-base">Nothing right now.</p>
+								{/each}
+								{#if group.record.length > 0}
+									<p class="mt-4 pt-4 border-t border-[var(--tide-line)] text-base flex flex-wrap gap-x-5 gap-y-1">
+										<span class="tide-dim">Last pumps</span>
+										{#each group.record as pump (pump.coinId)}
+											<span class="whitespace-nowrap">${pump.ticker} <span class="font-bold tabular-nums {pump.change >= 0 ? 'tide-green' : 'tide-red'}">{percent(pump.change)}</span></span>
+										{/each}
+									</p>
+								{/if}
+							</section>
+						{:else}
+							<section class="tide-panel p-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+								<h3 class="text-xl font-bold tide-dim">🔒 {group.name}</h3>
+								<p class="text-base">Opens at {group.rank} <span class="tide-dim tabular-nums">({you.rep}/{group.rep} rep)</span></p>
+							</section>
+						{/if}
+					{/each}
 				{:else}
 					<div class="space-y-3">
 						{#each market.board as post, i (i)}

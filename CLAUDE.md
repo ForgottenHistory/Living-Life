@@ -233,11 +233,12 @@ Read the code for details; these are the entry points and the non-obvious bits.
   scenarios. Someone who notices, or whose secret you leak, may post about it on
   Lens (`socialService.postHack`); who knows it was you is cold to you there. Money is VEIL (1 = $1) in `hackers.wallet`, washed into cash.
   Catch-ups: `hacking` (leeches, a line left open) and `undertow` (parcels,
-  washes, jobs past due). Its Coins tab (`coinCalls.ts`, `coinCallService.ts`):
-  people there call real Hopium coins, computed like the coins. Who's sharp and
-  who's dumping on you is dealt per life and **never sent to the client**; you
-  hear calls sooner from those you work for or buy from (`undertow_ties`).
-  Balance: `scripts/sim_calls.ts`. A new mark, listing or job is only data; ids are
+  washes, jobs past due). Its Groups tab
+  (`pumpGroups.ts`, `pumpGroupService.ts`): pump and dump groups, one more per
+  hacker rank, that say when a real Hopium coin is going up and when it's
+  dumping. Computed like the coins; better groups are earlier and more honest,
+  which is **never sent to the client**. Keep it readable at a glance: big text,
+  one line per coin. Balance: `scripts/sim_pumps.ts`. A new mark, listing or job is only data; ids are
   stored. Balance: `scripts/sim_hacks.ts`.
 - **Mail** (`mail.ts`, `mailService.ts`, `MailApp.svelte`, `MailJobsPanel.svelte`):
   email on the phone and the computer. The catch-up `mail` writes notices from
