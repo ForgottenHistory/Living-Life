@@ -26,6 +26,7 @@ vite.config.ts.timestamp-*
 local.db
 local.db-shm
 local.db-wal
+local.db.bak-*
 
 # LLM Logs
 logs/

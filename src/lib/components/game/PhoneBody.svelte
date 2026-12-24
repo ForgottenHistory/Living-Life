@@ -6,6 +6,7 @@
 	import { getCityActions, setCityActions } from './cityContext';
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
 	import HopiumApp from '$lib/components/apps/HopiumApp.svelte';
+	import MiddlemanApp from '$lib/components/apps/MiddlemanApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import CasinoApp from '$lib/components/apps/CasinoApp.svelte';
@@ -14,6 +15,7 @@
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { DELIVERY_APP_NAME, orderOf } from '$lib/game/delivery';
+	import { SHOP_APP_NAME } from '$lib/game/dropship';
 	import { getHome } from '$lib/game/homes';
 	import { roommateShare } from '$lib/game/homeLife';
 	import { isDuringShift, jobFor, nextShift } from '$lib/game/jobs';
@@ -70,7 +72,7 @@
 	let wallpaper = $derived(sceneImage(getLocation(game.locationId), game.hour));
 
 	// The bigger apps fetch their own data when opened (what their pages load)
-	const BIG_APPS = ['markets', 'hopium', 'spark', 'lens', 'casino'] as const;
+	const BIG_APPS = ['markets', 'hopium', 'middleman', 'spark', 'lens', 'casino'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let appData = $state<Partial<Record<BigApp, any>>>({});
@@ -234,6 +236,7 @@
 		hopium: ['M10.5 20.5l10-10a4.95 4.95 0 10-7-7l-10 10a4.95 4.95 0 107 7z', 'M8.5 8.5l7 7'],
 		business: ['M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
 		property: ['M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
+		middleman: ['M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z'],
 		reputation: ['M15 12a3 3 0 11-6 0 3 3 0 016 0z', 'M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'],
 		// A dumbbell
 		fights: ['M8 12h8', 'M6 7v10', 'M18 7v10', 'M3 10v4', 'M21 10v4'],
@@ -264,6 +267,8 @@
 		{ id: 'hopium', label: 'Hopium', icon: [...ICONS.hopium] },
 		{ id: 'business', label: 'Business', icon: [...ICONS.business], badge: raisesAsked },
 		{ id: 'property', label: 'Property', icon: [...ICONS.property] },
+		// Your drop shipping shop, once it's open (it opens on the computer)
+		...(game.shopName ? [{ id: 'middleman' as const, label: SHOP_APP_NAME, icon: [...ICONS.middleman], badge: data.shopTickets }] : []),
 		{ id: 'reputation', label: 'Reputation', icon: [...ICONS.reputation] },
 		// Nobody talks about it until you've had a fight there
 		...(data.fightClub.known ? [{ id: 'fights' as const, label: 'Fights', icon: [...ICONS.fights] }] : []),
@@ -285,7 +290,7 @@
 	// scrolling. Any app of the grid not in a folder stays a tile of its own,
 	// in the grid's order; a folder sits where its first app would be.
 	const FOLDERS: { id: string; label: string; apps: AppId[] }[] = [
-		{ id: 'money', label: 'Money', apps: ['markets', 'hopium', 'casino', 'business', 'property'] },
+		{ id: 'money', label: 'Money', apps: ['markets', 'hopium', 'casino', 'business', 'property', 'middleman'] },
 		{ id: 'social', label: 'Social', apps: ['lens', 'spark'] },
 		{ id: 'life', label: 'Life', apps: ['skills', 'reputation', 'goals', 'memories', 'fights'] }
 	];
@@ -846,6 +851,8 @@
 									<MarketsApp bind:this={bigApp} data={appData.markets} embedded />
 								{:else if app === 'hopium'}
 									<HopiumApp bind:this={bigApp} data={appData.hopium} embedded />
+								{:else if app === 'middleman'}
+									<MiddlemanApp bind:this={bigApp} data={appData.middleman} />
 								{:else if app === 'spark'}
 									<SparkApp data={appData.spark} embedded />
 								{:else if app === 'casino'}

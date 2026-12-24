@@ -443,6 +443,8 @@ export const games = sqliteTable('games', {
 	// location ids, kept in step with the businesses table so the profile
 	// (pure, reads only the game row) can say "owns The Low Light".
 	ownedBusinesses: text('owned_businesses').notNull().default('[]'),
+	// The drop shipping shop's name, mirrored from `shops` for profile.ts; null = no shop
+	shopName: text('shop_name'),
 
 	// The darker side ($lib/game/underworld.ts): police heat 0-100 (decays
 	// daily; heatDay is the day the decay has been applied up to), arrests on
@@ -1844,3 +1846,104 @@ export const undertowTies = sqliteTable(
 	},
 	(t) => [uniqueIndex('undertow_ties_game_handle').on(t.gameId, t.handle)]
 );
+
+/**
+ * Your drop shipping shop on Middleman (dropship.ts), one per life: its stars
+ * (an average over the latest reviews), the shady suppliers you've met
+ * (`contacts`, JSON ids) and samples you've ordered (JSON, "product:supplier"
+ * → the day it's here). `nextDay` is the first day not settled yet. Until
+ * `frozenUntil` nothing sells: 'stars' (taken down) or 'seized'.
+ */
+export const shops = sqliteTable('shops', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	name: text('name').notNull(),
+	openedDay: integer('opened_day').notNull(),
+	nextDay: integer('next_day').notNull(),
+	rating: real('rating').notNull(),
+	reviews: integer('reviews').notNull().default(0),
+	sold: integer('sold').notNull().default(0),
+	contacts: text('contacts').notNull().default('[]'),
+	samples: text('samples').notNull().default('{}'),
+	frozenUntil: integer('frozen_until').notNull().default(0),
+	frozenWhy: text('frozen_why').$type<'stars' | 'seized'>()
+});
+
+export type Shop = typeof shops.$inferSelect;
+
+// What's up on the shop's page: who supplies it, your price, and its ad (null
+// until you've made one) with what it's given a day
+export const shopListings = sqliteTable(
+	'shop_listings',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		productId: text('product_id').notNull(),
+		supplierId: text('supplier_id').notNull(),
+		price: real('price').notNull(),
+		budget: real('budget').notNull().default(0),
+		adAudience: text('ad_audience'),
+		adAngle: text('ad_angle'),
+		adQuality: real('ad_quality').notNull().default(0),
+		adDay: integer('ad_day').notNull().default(0),
+		listedDay: integer('listed_day').notNull()
+	},
+	(t) => [uniqueIndex('shop_listings_game_product').on(t.gameId, t.productId)]
+);
+
+export type ShopListing = typeof shopListings.$inferSelect;
+
+/**
+ * A product's day in the shop, kept after it's taken down. `takings` (after
+ * the fee and refunds) are held until `payDay`; 'seized' = you never got them.
+ * `goods` went to the supplier, in VEIL if `veil`. `cancelled` orders are ones
+ * you couldn't pay the supplier for.
+ */
+export const shopDays = sqliteTable(
+	'shop_days',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		productId: text('product_id').notNull(),
+		day: integer('day').notNull(),
+		visitors: integer('visitors').notNull(),
+		orders: integer('orders').notNull(),
+		cancelled: integer('cancelled').notNull(),
+		returned: integer('returned').notNull(),
+		takings: real('takings').notNull(),
+		goods: real('goods').notNull(),
+		veil: integer('veil', { mode: 'boolean' }).notNull(),
+		ads: real('ads').notNull(),
+		payDay: integer('pay_day').notNull(),
+		state: text('state').$type<'held' | 'paid' | 'seized'>().notNull().default('held')
+	},
+	(t) => [uniqueIndex('shop_days_game_product_day').on(t.gameId, t.productId, t.day)]
+);
+
+export type ShopDay = typeof shopDays.$inferSelect;
+
+// The shop's reviews, and the customers who write to you (tickets: `ticketId`
+// is the authored one, `price` what they paid, `outcome` how it ended)
+export const shopMessages = sqliteTable('shop_messages', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	kind: text('kind').$type<'review' | 'ticket'>().notNull(),
+	productId: text('product_id').notNull(),
+	customer: text('customer').notNull(),
+	day: integer('day').notNull(),
+	stars: integer('stars'),
+	text: text('text').notNull(),
+	ticketId: text('ticket_id'),
+	price: real('price').notNull().default(0),
+	state: text('state').$type<'open' | 'refunded' | 'excused' | 'angry'>(),
+	outcome: text('outcome')
+});
+
+export type ShopMessage = typeof shopMessages.$inferSelect;
