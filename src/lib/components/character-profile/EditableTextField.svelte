@@ -216,10 +216,12 @@
 	{#if editing}
 		<div class="space-y-2">
 			{#if inputType === 'textarea'}
+				<!-- As tall as the text, from `rows` lines up to where Save would leave the screen -->
 				<textarea
 					bind:value={editValue}
 					{rows}
-					class="w-full px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] resize-none {mono ? 'font-mono text-sm' : ''}"
+					style:min-height="calc({rows}lh + 1rem + 2px)"
+					class="w-full field-sizing-content max-h-[48vh] leading-relaxed px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] resize-y {mono ? 'font-mono text-sm' : ''}"
 					placeholder={placeholder || `Enter ${label.toLowerCase()}...`}
 				></textarea>
 			{:else}
