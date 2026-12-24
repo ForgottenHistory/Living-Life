@@ -395,8 +395,9 @@ class GameService {
 	 * About `users.textsPerDay` a game day (textPacing.ts), however many
 	 * actions fill it; `users.strangerTextShare` percent of them from a number
 	 * you don't have (`unknownNumberService`), the rest from someone in your
-	 * phone (`textService.textFirst`). If the one picked has nobody to send it,
-	 * the other kind gets the turn. In the background; not if you passed out.
+	 * phone (`textService.textFirst`). If no stranger can send one, someone in
+	 * your phone may; never the other way round, or an empty phone would mean
+	 * nothing but strangers. In the background; not if you passed out.
 	 * Scammers left on read nudge on their own clock either way.
 	 */
 	maybeTextFirst(game: Game, userId: number, passedOut: number | null): void {
@@ -427,10 +428,8 @@ class GameService {
 		if (!claimed || due === null) return;
 
 		const strangerFirst = Math.random() * 100 < (user?.strangerShare ?? DEFAULT_STRANGER_TEXT_SHARE);
-		const kinds = strangerFirst
-			? [() => unknownNumberService.textNow(game, userId), () => textService.textFirst(game, userId)]
-			: [() => textService.textFirst(game, userId), () => unknownNumberService.textNow(game, userId)];
-		for (const send of kinds) if (await send()) return;
+		if (strangerFirst && (await unknownNumberService.textNow(game, userId))) return;
+		await textService.textFirst(game, userId);
 	}
 
 	async deleteGame(gameId: number, userId: number): Promise<boolean> {

@@ -33,6 +33,9 @@ export function isWrongNumberContact(locationId: string): boolean {
 export const FOLLOW_UP_HOURS = 5;
 export const MAX_FOLLOW_UPS = 2;
 
+/** Days a number stays in Messages after the last text either way. One you block goes at once. */
+export const UNKNOWN_KEPT_DAYS = 2;
+
 /** From this logic level something tells you whether an unknown number is genuine (a line under the number). */
 export const SCAM_SENSE_LEVEL = 3;
 

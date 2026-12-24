@@ -271,7 +271,7 @@ context window, newest kept.
 - Texts out of the blue are paced by the game clock (`textPacing.ts`,
   `games.nextTextAt`), fired in the background after actions.
 - Strangers texting (`unknownNumbers.ts`, `unknownNumberService.ts`): wrong
-  numbers and scams.
+  numbers and scams. Blocked and silent numbers leave Messages (rows stay).
 - Meetups (`meetups.ts`, `contactService.planMeetup`) and their place
   (`placeService.ts`, generated text-only, id `place:<row id>`).
 

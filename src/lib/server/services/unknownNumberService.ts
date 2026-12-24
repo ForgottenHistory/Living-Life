@@ -21,6 +21,7 @@ import {
 	MAX_FOLLOW_UPS,
 	SCAMS,
 	SCAM_SENSE_LEVEL,
+	UNKNOWN_KEPT_DAYS,
 	WRONG_NUMBER_LOCATION_ID,
 	WRONG_NUMBER_SAVE_AFTER,
 	WRONG_NUMBER_SHARE,
@@ -250,9 +251,13 @@ class UnknownNumberService {
 		}
 	}
 
-	/** The active life's unknown threads, newest activity first, for the phone's Messages. */
-	async list(game: Pick<Game, 'id'>): Promise<UnknownListItem[]> {
-		const threads = await db.select().from(unknownThreads).where(eq(unknownThreads.gameId, game.id));
+	/**
+	 * The active life's unknown threads, newest activity first, for the phone's
+	 * Messages. Blocked numbers and ones gone silent (UNKNOWN_KEPT_DAYS) are
+	 * left out; their rows stay, so the same person doesn't get it wrong twice.
+	 */
+	async list(game: Pick<Game, 'id' | 'day'>): Promise<UnknownListItem[]> {
+		const threads = await db.select().from(unknownThreads).where(and(eq(unknownThreads.gameId, game.id), ne(unknownThreads.state, 'blocked')));
 		const items: { item: UnknownListItem; latest: number }[] = [];
 		for (const thread of threads) {
 			const [last] = await db
@@ -261,6 +266,7 @@ class UnknownNumberService {
 				.where(and(eq(unknownTexts.threadId, thread.id), ne(unknownTexts.role, 'system')))
 				.orderBy(desc(unknownTexts.id))
 				.limit(1);
+			if (game.day - (last?.sentDay ?? thread.day) > UNKNOWN_KEPT_DAYS) continue;
 			const unread = await db
 				.select({ id: unknownTexts.id })
 				.from(unknownTexts)
@@ -561,10 +567,7 @@ class UnknownNumberService {
 		return { view: await this.viewOf(game, blocked) };
 	}
 
-	/** Unread texts from unknown numbers (the Messages badge). */
-	async unread(gameId: number): Promise<number> {
-		return (await this.list({ id: gameId })).reduce((sum, t) => sum + (t.state === 'blocked' ? 0 : t.unread), 0);
-	}
+
 }
 
 export const unknownNumberService = new UnknownNumberService();
