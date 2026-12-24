@@ -1825,3 +1825,55 @@ export const undertowOrders = sqliteTable('undertow_orders', {
 });
 
 export type UndertowOrder = typeof undertowOrders.$inferSelect;
+
+// Your email in a life ($lib/game/mail.ts, mailService): when the next mail
+// comes (absMinutes), the last line of the feed that notices were written
+// from, and the addresses you've sent to spam (a JSON list).
+export const mailboxes = sqliteTable('mailboxes', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	nextAt: integer('next_at').notNull(),
+	eventId: integer('event_id').notNull().default(0),
+	blocked: text('blocked').notNull().default('[]')
+});
+
+// The mails themselves, as they were written. One whose `sentAt` is still to
+// come hasn't arrived: that's how an answer gets back to you a day later.
+export const mails = sqliteTable(
+	'mails',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		// A MAILS or NOTICES id, or what sent it
+		mailId: text('mail_id').notNull(),
+		fromName: text('from_name').notNull(),
+		address: text('address').notNull(),
+		subject: text('subject').notNull(),
+		body: text('body').notNull(),
+		folder: text('folder').$type<'inbox' | 'spam' | 'trash' | 'gone'>().notNull().default('inbox'),
+		read: integer('read', { mode: 'boolean' }).notNull().default(false),
+		state: text('state')
+			.$type<'none' | 'open' | 'accepted' | 'done' | 'declined' | 'expired' | 'missed' | 'reported'>()
+			.notNull()
+			.default('none'),
+		// What it pays, or a phishing fee
+		amount: real('amount').notNull().default(0),
+		// absMinutes: when it came, when an offer lapses, when a job starts and
+		// the last moment to start it
+		sentAt: integer('sent_at').notNull(),
+		answerBy: integer('answer_by'),
+		startAt: integer('start_at'),
+		endAt: integer('end_at'),
+		// A recruiter's job: "<career id>:<rank>"
+		career: text('career'),
+		// What happens when it arrives: 'pay' brings `amount`, 'skim' drains your card
+		effect: text('effect').$type<'pay' | 'skim'>()
+	},
+	(t) => [index('mails_game_sent').on(t.gameId, t.sentAt)]
+);
+
+export type Mail = typeof mails.$inferSelect;
+export type NewMail = typeof mails.$inferInsert;

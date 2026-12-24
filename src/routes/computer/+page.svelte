@@ -9,6 +9,7 @@
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import MarketsApp from '$lib/components/apps/MarketsApp.svelte';
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
+	import MailApp from '$lib/components/apps/MailApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import Window from '$lib/components/computer/Window.svelte';
 	import GigsApp from '$lib/components/computer/GigsApp.svelte';
@@ -23,6 +24,7 @@
 	import { durationLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { formatMoney } from '$lib/game/money';
 	import { getComputer } from '$lib/game/computer';
+	import type { MailView } from '$lib/game/mail';
 	import { HACK_APP_NAME } from '$lib/game/hacking';
 	import { UNDERTOW_NAME } from '$lib/game/undertow';
 
@@ -30,7 +32,7 @@
 	 * The home computer: a desktop on the big screen. Apps open in windows you
 	 * can drag, resize, stack, minimise and maximise; the taskbar has the start
 	 * menu, what's open, your cash and the clock. Some apps are the phone's on
-	 * a bigger screen (Messages, Markets, Lens, Spark, Activity), the rest only
+	 * a bigger screen (Mail, Messages, Markets, Lens, Spark, Activity), the rest only
 	 * the computer has (Gigs, Blackout, Undertow, Arcade, Notes, Terminal, System).
 	 * Shut down goes back to the city page.
 	 */
@@ -46,6 +48,7 @@
 	// ---- Apps
 
 	const ICONS = {
+		mail: ['M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
 		messages: ['M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'],
 		markets: ['M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'],
 		lens: ['M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z', 'M15 13a3 3 0 11-6 0 3 3 0 016 0z'],
@@ -61,7 +64,7 @@
 		power: ['M5.636 5.636a9 9 0 1012.728 0M12 3v9']
 	} as const;
 
-	type AppId = 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
+	type AppId = 'mail' | 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
 
 	interface App {
 		id: AppId;
@@ -81,6 +84,7 @@
 		{ id: 'notes', label: 'Notes', icon: ICONS.notes, pcOnly: true, size: { w: 760, h: 520 } },
 		{ id: 'terminal', label: 'Terminal', icon: ICONS.terminal, pcOnly: true, size: { w: 680, h: 420 } },
 		{ id: 'system', label: 'System', icon: ICONS.system, pcOnly: true, size: { w: 820, h: 600 } },
+		{ id: 'mail', label: 'Mail', icon: ICONS.mail, pcOnly: false, size: { w: 1100, h: 700 } },
 		{ id: 'messages', label: 'Messages', icon: ICONS.messages, pcOnly: false, size: { w: 920, h: 640 } },
 		{ id: 'markets', label: 'Markets', icon: ICONS.markets, pcOnly: false, size: { w: 1100, h: 720 } },
 		{ id: 'lens', label: 'Lens', icon: ICONS.lens, pcOnly: false, size: { w: 1000, h: 720 } },
@@ -90,7 +94,7 @@
 	const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
 
 	// The bigger phone apps fetch what their pages load, and so do Blackout and Undertow
-	const BIG_APPS = ['markets', 'spark', 'lens', 'blackout', 'undertow'] as const;
+	const BIG_APPS = ['markets', 'spark', 'lens', 'mail', 'blackout', 'undertow'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	const isBig = (id: AppId): id is BigApp => (BIG_APPS as readonly string[]).includes(id);
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -104,6 +108,11 @@
 			console.error(`Failed to load ${id}:`, error);
 		}
 	}
+
+	// Unread email, on its icon: the app's own count once it's open
+	let unreadMail = $derived<number>(
+		appData.mail ? appData.mail.mails.filter((m: MailView) => m.folder === 'inbox' && !m.read).length : data.unreadMail
+	);
 
 	// ---- Windows
 
@@ -302,11 +311,19 @@
 						title="Double-click to open {app.label}"
 					>
 						<span
-							class="w-12 h-12 rounded-xl flex items-center justify-center border transition group-hover:scale-105 {app.pcOnly
+							class="relative w-12 h-12 rounded-xl flex items-center justify-center border transition group-hover:scale-105 {app.pcOnly
 								? 'bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--on-accent)] border-transparent'
 								: 'bg-[var(--bg-tertiary)]/90 text-[var(--text-primary)] border-[var(--border-secondary)]'}"
 						>
 							{@render glyph(app.icon, 'w-6 h-6')}
+							{#if app.id === 'mail' && unreadMail > 0}
+								<span
+									class="absolute -top-1.5 -right-1.5 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] text-xs font-bold tabular-nums border-2 border-[var(--bg-primary)] box-content"
+									aria-label="{unreadMail} unread"
+								>
+									{unreadMail}
+								</span>
+							{/if}
 						</span>
 						<span class="text-xs text-[var(--text-primary)] text-center leading-tight [text-shadow:0_1px_3px_var(--bg-primary)]">{app.label}</span>
 					</button>
@@ -342,6 +359,8 @@
 							<HackApp {game} data={appData.blackout} reload={() => loadApp('blackout')} openMarket={() => launch('undertow')} />
 						{:else if win.app === 'undertow'}
 							<UndertowApp {game} data={appData.undertow} openBlackout={() => launch('blackout')} />
+						{:else if win.app === 'mail'}
+							<div class="h-full select-text"><MailApp data={appData.mail} windowed wide={win.maximized || win.w >= 820} onRead={() => loadApp('mail')} /></div>
 						{:else}
 							<div class="h-full overflow-y-auto p-5 select-text">
 								{#if win.app === 'markets'}

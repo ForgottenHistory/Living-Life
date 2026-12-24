@@ -9,10 +9,11 @@
 	import SparkApp from '$lib/components/apps/SparkApp.svelte';
 	import LensApp from '$lib/components/apps/LensApp.svelte';
 	import CasinoApp from '$lib/components/apps/CasinoApp.svelte';
+	import MailApp from '$lib/components/apps/MailApp.svelte';
 	import TextThread from '$lib/components/apps/TextThread.svelte';
 	import UnknownThread from '$lib/components/apps/UnknownThread.svelte';
 	import { getLocation, sceneImage } from '$lib/game/city';
-	import { hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+	import { addMinutes, hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { DELIVERY_APP_NAME, orderOf } from '$lib/game/delivery';
 	import { getHome } from '$lib/game/homes';
 	import { roommateShare } from '$lib/game/homeLife';
@@ -70,7 +71,7 @@
 	let wallpaper = $derived(sceneImage(getLocation(game.locationId), game.hour));
 
 	// The bigger apps fetch their own data when opened (what their pages load)
-	const BIG_APPS = ['markets', 'hopium', 'spark', 'lens', 'casino'] as const;
+	const BIG_APPS = ['markets', 'hopium', 'spark', 'lens', 'casino', 'mail'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let appData = $state<Partial<Record<BigApp, any>>>({});
@@ -221,6 +222,8 @@
 	}
 
 	const ICONS = {
+		// An envelope
+		mail: ['M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
 		messages: ['M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'],
 		activity: ['M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'],
 		calendar: ['M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
@@ -255,6 +258,7 @@
 
 	// The home screen's grid, then the dock (the four you reach for most)
 	let grid = $derived<App[]>([
+		{ id: 'mail', label: 'Mail', icon: [...ICONS.mail], badge: data.mail.unread },
 		{ id: 'news', label: 'News', icon: [...ICONS.news] },
 		{ id: 'career', label: 'Career', icon: [...ICONS.career] },
 		{ id: 'skills', label: 'Skills', icon: [...ICONS.skills] },
@@ -519,6 +523,19 @@
 				title: `Meet ${plan.name}`,
 				detail: meetupLabel(plan.meetup, game.day),
 				href: `/phone/${plan.characterId}`
+			});
+		}
+		// Work you've agreed to by email
+		for (const job of data.mail.jobs) {
+			const at = addMinutes(1, 0, 0, job.startAt ?? job.endAt);
+			items.push({
+				day: at.day,
+				hour: at.hour,
+				title: `Job · ${job.from}`,
+				detail:
+					job.locationId !== null
+						? `${dayWord(at.day)} at ${hourLabel(at.hour)} · ${getLocation(job.locationId).name}`
+						: `${dayWord(at.day)} by ${timeLabel(at.hour, at.minute)} · On your computer`
 			});
 		}
 		if (myHome) {
@@ -850,6 +867,8 @@
 									<SparkApp data={appData.spark} embedded />
 								{:else if app === 'casino'}
 									<CasinoApp bind:this={bigApp} data={appData.casino} embedded />
+								{:else if app === 'mail'}
+									<MailApp bind:this={bigApp} data={appData.mail} />
 								{:else}
 									<LensApp bind:this={bigApp} data={appData.lens} embedded />
 								{/if}
@@ -995,12 +1014,12 @@
 								{/if}
 							{:else if app === 'calendar'}
 								{#if upcoming.length === 0}
-									<p class={EMPTY}>Nothing coming up. Shifts, meetups and rent show here.</p>
+									<p class={EMPTY}>Nothing coming up. Shifts, meetups, jobs and rent show here.</p>
 								{:else}
 									<section>
 										<h2 class={HEADING}>Coming up</h2>
 										<div class={LIST}>
-											{#each upcoming as item (item.title + item.day)}
+											{#each upcoming as item (`${item.title}:${item.day}:${item.hour}`)}
 												<svelte:element
 													this={item.href ? 'a' : 'div'}
 													href={item.href}

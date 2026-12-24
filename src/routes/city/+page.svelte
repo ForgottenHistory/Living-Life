@@ -39,6 +39,7 @@
 
 	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
 	import TwistModal from '$lib/components/game/TwistModal.svelte';
+	import MailJobsPanel from '$lib/components/game/MailJobsPanel.svelte';
 	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
@@ -849,6 +850,8 @@
 							{/if}
 
 							<FavoursPanel {game} favours={data.favours} />
+
+							<MailJobsPanel {game} jobs={data.mailJobs} />
 
 							<HousingPanel {game} part="listings" />
 

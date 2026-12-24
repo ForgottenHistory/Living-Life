@@ -137,6 +137,27 @@ class EmploymentService {
 		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
+	/**
+	 * Start in a job someone got you by email (a recruiter, mailService): at
+	 * `rank`, from anywhere, taking no time. The job you had, if any, is left.
+	 */
+	async startAt(game: Game, userId: number, careerId: string, rank: number): Promise<Game> {
+		const career = getCareer(careerId);
+		if (!career) throw new GameActionError('That job is gone', 409);
+		if (game.jobId === career.id) throw new GameActionError('You already work there', 409);
+		if (jobFor(game)) await this.quit(game.id, userId);
+		const job = jobAtRank(career, rank);
+		const now = absMinutes(game.day, game.hour, game.minute);
+		const [updated] = await db
+			.update(games)
+			.set({ ...NO_CAREER, jobId: career.id, jobRank: job.rank, jobSince: now, careerCheckedTo: now, updatedAt: new Date() })
+			.where(eq(games.id, game.id))
+			.returning();
+		await peopleService.hire(updated, userId);
+		await lifeService.log(updated, 'career', `Started as ${job.title} at ${getLocation(job.locationId).name}. ${formatMoney(job.hourlyPay)} an hour.`, 'good');
+		return updated;
+	}
+
 	/** Whether you've already clocked out of today's shift at the job you hold. */
 	async workedToday(game: Game): Promise<boolean> {
 		if (!game.jobId) return false;

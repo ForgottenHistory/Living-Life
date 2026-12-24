@@ -22,6 +22,7 @@ import { memecoinService } from './services/memecoinService';
 import { personaService } from './services/personaService';
 import { textService } from './services/textService';
 import { peopleService } from './services/peopleService';
+import { mailService } from './services/mailService';
 import { casinoService, blackjackView, minesView, rocketView, atTables } from './services/casinoService';
 import { loadCharacterStates } from './characterStates';
 import './services/catchUps';
@@ -80,6 +81,8 @@ export async function phoneView(game: Game, user: Viewer) {
 		underworld: await underworldService.view(game, user.id),
 		// Your place on the fight club's ladder
 		fightClub: await fightService.view(game),
+		// Email: what's unread, and the jobs you've said yes to
+		mail: { unread: await mailService.unread(game), jobs: await mailService.jobs(game) },
 		phoneApps: {
 			matches: (await datingService.matches(game.id)).length
 		},
@@ -156,6 +159,11 @@ export async function sparkData(game: Game, user: Viewer) {
 /** Lens, the social app: the feed, accounts, trends, notifications and you. */
 export async function lensData(game: Game, user: Viewer) {
 	return { game, ...(await socialService.view(game, user.id)) };
+}
+
+/** Mail: everything that has come, newest first. */
+export async function mailData(game: Game) {
+	return { game, mails: await mailService.view(game) };
 }
 
 /** The active life with whatever fell due settled, or null without one. */

@@ -14,7 +14,7 @@ city and travel, needs (hunger, fatigue), careers and side hustles, housing,
 skills and training, mini games, people from your routine, city life (events,
 news, transport, wardrobe), money (stocks, bank, credit, orders, lottery,
 casino, Hopium meme coins), businesses, the underworld, the fight club, Spark and Lens, life
-goals and seasons, the home computer, random encounters with encounter chat,
+goals and seasons, email, the home computer, random encounters with encounter chat,
 the arcade, hacking (Blackout) and its dark market (Undertow), and the phone (contacts, texting, photos, texts from strangers).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
@@ -225,6 +225,16 @@ Read the code for details; these are the entry points and the non-obvious bits.
   Catch-ups: `hacking` (leeches, a line left open) and `undertow` (parcels,
   washes, jobs past due). A new mark, listing or job is only data; ids are
   stored. Balance: `scripts/sim_hacks.ts`.
+- **Mail** (`mail.ts`, `mailService.ts`, `MailApp.svelte`, `MailJobsPanel.svelte`):
+  email on the phone and the computer. The catch-up `mail` writes notices from
+  the feed (`NOTICES`, matched on kind and text) and brings `MAILS_PER_DAY`
+  others: jobs, brand deals, recruiters, surveys, windfalls, letters, ads and
+  phishing. A new mail is only data; ids are stored. **A genuine mail uses your
+  name, never asks for money and has an address ending in `.city`**; phishing
+  breaks at least two of those, and **the client is never told which is which**.
+  A row whose `sentAt` is still to come hasn't arrived: that's how answers,
+  payments and skimmed cards come later (`effect`). Another system sends one
+  with `mailService.send`. Jobs at a place are done in Do here.
 - **Spark and Lens** (`apps.ts`, `spark.ts`, `lens.ts`, `datingService.ts`,
   `socialService.ts`): matches are contacts with a pseudo location
   (`'app:spark'`, `'app:lens'`; read through `metPlaceLabel`). Match chance is

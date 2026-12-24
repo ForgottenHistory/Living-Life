@@ -9,6 +9,7 @@ import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
 
 import { businessService } from '$lib/server/services/businessService';
+import { mailService } from '$lib/server/services/mailService';
 import { propertyService } from '$lib/server/services/propertyService';
 
 import { undertowService } from '$lib/server/services/undertowService';
@@ -128,6 +129,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		fightClub,
 		homeLife,
 		favours,
+		// Work agreed to by email, done from Do here at its place
+		mailJobs: await mailService.jobs(game),
 		workedToday
 	};
 };
