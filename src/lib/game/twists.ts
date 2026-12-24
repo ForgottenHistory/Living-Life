@@ -14,6 +14,7 @@ import type { Game } from '$lib/server/db/schema';
 import { getHome } from './homes';
 import { getLocation } from './city';
 import { MINUTES_PER_DAY, phaseAt } from './clock';
+import { jobFor } from './jobs';
 import { skillLevel, type SkillId } from './skills';
 
 // ── Tunables ──
@@ -78,8 +79,12 @@ export interface TwistChoice {
 export interface TwistStep {
 	title: string;
 	text: string;
-	/** Where you have to be for it to happen: your own home, or out in the city. Anywhere if left out. */
-	where?: 'home' | 'out';
+	/**
+	 * Where you have to be for it to happen: your own home, the place you work,
+	 * or out in the city. Leave it out only for what reaches you anywhere (a
+	 * phone call, something in the paper).
+	 */
+	where?: 'home' | 'work' | 'out';
 	/** Only at night. */
 	night?: boolean;
 	/** What has already happened by the time you read it. */
@@ -148,6 +153,7 @@ export const TWISTS: readonly TwistStory[] = [
 			owner: {
 				title: 'The owner of the bag',
 				text: 'A man in a very good coat falls into step beside you. He uses your full name. "You picked up something of ours. I\'m sure it was a mistake. $4,800, and we both forget it."',
+				where: 'out',
 				hours: 12,
 				choices: [
 					{
@@ -447,6 +453,7 @@ export const TWISTS: readonly TwistStory[] = [
 			numbers: {
 				title: 'He knows',
 				text: 'Admiral has been saying the same thing since four in the morning. "Locker nineteen. Left, left, right. Don\'t tell Gerald." There are storage lockers by the station.',
+				where: 'home',
 				hours: 48,
 				choices: [
 					{
@@ -554,6 +561,7 @@ export const TWISTS: readonly TwistStory[] = [
 			tithe: {
 				title: 'A small gift to the dawn',
 				text: 'The yellow jumpers are back. They have learned your birthday, and your favourite soup. All that stands between you and Second Light is a gift of $500. There are forty of them outside, humming.',
+				where: 'home',
 				hours: 12,
 				choices: [
 					{ id: 'pay', label: 'Reach Second Light', cost: 500, outcome: { text: "There's a ceremony with a gong. You are now a Second Light. You have a slightly longer jumper, and a meeting about the parking.", next: { step: 'vote', days: [2, 4] }, talk: '{user} has joined The Bright Morning, wears the yellow jumper, and has given them money.' } },
@@ -571,6 +579,7 @@ export const TWISTS: readonly TwistStory[] = [
 			vote: {
 				title: 'The Founder has left',
 				text: 'The Founder of The Bright Morning has gone to Portugal with the dental fund. Forty people in yellow jumpers are looking at you. Someone is holding out the big hat.',
+				where: 'out',
 				hours: 12,
 				choices: [
 					{ id: 'lead', label: 'Put on the hat', minutes: 120, outcome: { text: 'Your first act is a donation drive. {amount} by the evening. Your second act is to ask who does the books. Nobody does. Oh no.', effects: { money: 2600, notoriety: 8, standing: -6, heat: 15 }, tone: 'good', next: { step: 'books', days: [3, 5] }, talk: '{user} is the new leader of The Bright Morning, the yellow jumper cult. There is a hat.' } },
@@ -582,6 +591,7 @@ export const TWISTS: readonly TwistStory[] = [
 			books: {
 				title: 'A visit from the tax office',
 				text: "She has a grey suit, a grey folder, and the only other calm eyes you've seen this month. \"You're the one with the hat,\" she says. \"Let's talk about the donations.\"",
+				where: 'home',
 				hours: 24,
 				choices: [
 					{ id: 'pay', label: 'Pay what is owed', cost: 1500, outcome: { text: 'She stamps something. "Between us," she says, "the lentils really are incredible."' } },
@@ -605,6 +615,7 @@ export const TWISTS: readonly TwistStory[] = [
 			envelope: {
 				title: 'An envelope with no name',
 				text: 'Photos. You, late at night, in places you would rather not explain. On the back of the last one, in green ink: "$600 or everybody sees them. I am not a bad person."',
+				where: 'home',
 				hours: 24,
 				choices: [
 					{ id: 'pay', label: 'Pay up', cost: 600, outcome: { text: 'You leave the money where the note says. The next morning: a thank you card, in green ink.', next: { step: 'more', days: [3, 5] } } },
@@ -623,6 +634,7 @@ export const TWISTS: readonly TwistStory[] = [
 			more: {
 				title: 'Green ink, again',
 				text: '"$900 this time. I am so sorry about this. The roof."',
+				where: 'home',
 				hours: 24,
 				choices: [
 					{ id: 'pay', label: 'Pay it', cost: 900, outcome: { text: 'You pay. The negatives come by return post, with a drawing of a finished roof.' } },
@@ -641,6 +653,7 @@ export const TWISTS: readonly TwistStory[] = [
 			neighbour: {
 				title: 'The man from downstairs',
 				text: 'He opens the door, sees the envelope in your hand, and sits down on the stairs. "It\'s the roof," he says. "And the cat needs an operation. You always looked like you were doing so well."',
+				where: 'home',
 				hours: 12,
 				choices: [
 					{ id: 'help', label: 'Pay for the cat', cost: 300, outcome: { text: 'He burns the photos in the sink and cries a bit. From now on there is soup outside your door whenever you look tired.', tone: 'good', effects: { standing: 4, hunger: -40 }, talk: '{user} found out who was blackmailing them, and paid for the blackmailer\'s sick cat.' } },
@@ -713,6 +726,7 @@ export const TWISTS: readonly TwistStory[] = [
 			repaid: {
 				title: 'An envelope from {who}',
 				text: 'Your $350, in an envelope with your name on it, and a bit extra. "For coming," it says.',
+				where: 'home',
 				hours: 48,
 				choices: [
 					{ id: 'take', label: 'Take it', outcome: { text: '{amount}. You\'re even, more or less.', tone: 'good', effects: { money: 400 } } },
@@ -754,6 +768,7 @@ export const TWISTS: readonly TwistStory[] = [
 			seen: {
 				title: '{who} saw you',
 				text: '"That was you, across the street," says {who}. It isn\'t a question. "When that man had my bag."',
+				where: 'out',
 				hours: 12,
 				choices: [
 					{ id: 'sorry', label: 'Admit it, and say sorry', outcome: { text: '{who} is quiet for a bit. "Thanks for not lying," they say.', effects: { points: -4 }, tell: '{who} was grabbed by a man in the street and saw {user} notice and walk on. When {who} asked, {user} admitted it and said sorry.' } },
@@ -770,6 +785,7 @@ export const TWISTS: readonly TwistStory[] = [
 			brother: {
 				title: "The big man's brother",
 				text: 'A man twice as big as the last one sits down next to you. "You embarrassed my little brother," he says. Then he puts a coffee in front of you. "About time somebody did. You ever thought about doing that for money?"',
+				where: 'out',
 				hours: 6,
 				choices: [
 					{ id: 'door', label: 'Work his door for a night', minutes: 240, outcome: { text: 'Four hours of looking calm in a dark coat. {amount} in your hand, and nobody in the queue will ever forget your face.', tone: 'good', effects: { money: 380, notoriety: 4 }, talk: '{user} has been working security on a nightclub door.' } },
@@ -788,6 +804,7 @@ export const TWISTS: readonly TwistStory[] = [
 			ledger: {
 				title: 'The other set of books',
 				text: "You weren't meant to see this. It fell out of a folder at work: a second set of numbers, in your boss's handwriting, and they don't match the first. Somebody has been skimming thousands.",
+				where: 'work',
 				hours: 24,
 				choices: [
 					{ id: 'report', label: 'Report it upstairs', outcome: { text: 'You put it on the right desk and say nothing more. It goes very quiet at work.', next: { step: 'fallout', days: [2, 4] } } },
@@ -805,6 +822,7 @@ export const TWISTS: readonly TwistStory[] = [
 			fallout: {
 				title: 'Somebody upstairs read it',
 				text: 'Your boss is carrying a box to the car, with a plant on top. The person from upstairs shakes your hand for a long time. "We look after people who look after us."',
+				where: 'work',
 				hours: 48,
 				choices: [
 					{ id: 'bonus', label: 'Ask for a bonus', outcome: { text: '{amount}, by the end of the day.', tone: 'good', effects: { money: 800, performance: 10 } } },
@@ -815,6 +833,7 @@ export const TWISTS: readonly TwistStory[] = [
 			pinned: {
 				title: 'Your name is on it',
 				text: 'The accountants are in, and the second set of books has turned up in your locker. Your boss is looking at the ceiling. "I\'m as shocked as anyone," your boss says.',
+				where: 'work',
 				hours: 12,
 				choices: [
 					{
@@ -887,8 +906,9 @@ export function getTwist(id: string): TwistStory | null {
 }
 
 /** Whether a step can happen where you are right now. */
-export function stepFits(step: TwistStep, game: Pick<Game, 'locationId' | 'homeId' | 'hour'>): boolean {
+export function stepFits(step: TwistStep, game: Pick<Game, 'locationId' | 'homeId' | 'jobId' | 'hour'>): boolean {
 	if (step.where === 'home' && game.locationId !== getHome(game.homeId)?.id) return false;
+	if (step.where === 'work' && game.locationId !== jobFor(game)?.locationId) return false;
 	if (step.where === 'out' && !getLocation(game.locationId).isPublic) return false;
 	return !step.night || phaseAt(game.hour).id === 'night';
 }
