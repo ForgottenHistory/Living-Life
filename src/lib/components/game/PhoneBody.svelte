@@ -1000,7 +1000,7 @@
 								<HousingPanel {game} part="owed" />
 								<PortfolioCard portfolio={data.portfolio} tickets={data.lottery} day={game.day} />
 							{:else if app === 'news'}
-								<WhatsOnPanel {game} headline={data.headline} recaps={data.recaps} />
+								<WhatsOnPanel {game} headline={data.headline} gossip={data.gossip} recaps={data.recaps} />
 							{:else if app === 'career'}
 								{#if myJob}
 									<CareerPanel {game} part="mine" />

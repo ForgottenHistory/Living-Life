@@ -11,6 +11,7 @@ import { propertyService } from './services/propertyService';
 import { underworldService } from './services/underworldService';
 import { datingService } from './services/datingService';
 import { socialService } from './services/socialService';
+import { tieService } from './services/tieService';
 import { goalsService } from './services/goalsService';
 import { trainingService } from './services/trainingService';
 import { cityLifeService } from './services/cityLifeService';
@@ -64,6 +65,8 @@ export async function phoneView(game: Game, user: Viewer) {
 		),
 		// Today's paper and the last few "your week" recaps
 		headline: headlineText(game.id, game.day, game.cityName),
+		// What characters have been up to among themselves
+		gossip: await tieService.talk(game),
 		recaps: (await cityLifeService.recaps(game.id)).map(({ week, text }) => ({ week, text })),
 		// Shares priced now, and lottery tickets waiting on a draw
 		portfolio: await marketService.portfolio(game),

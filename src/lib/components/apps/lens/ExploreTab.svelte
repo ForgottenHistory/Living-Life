@@ -1,10 +1,12 @@
 <script lang="ts">
 	import AccountRow from './AccountRow.svelte';
+	import Avatar from './Avatar.svelte';
 	import { TREND_REACH } from '$lib/game/lens';
-	import { CARD, HEADING, INPUT, countLabel, getLens, type LensData } from './shared';
+	import { CARD, HEADING, INPUT, agoLabel, countLabel, getLens, type LensData } from './shared';
 
 	/**
-	 * Explore: search the people the app knows, what the city is posting about
+	 * Explore: search the people the app knows, what's going on between them
+	 * (a tap opens the post about it, or whoever started it), what the city is posting about
 	 * today (a trending tag in your post adds reach), accounts to follow (a
 	 * fresh few each day) and a grid of recent photos.
 	 */
@@ -35,6 +37,32 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if data.drama.length > 0}
+		<section>
+			<h3 class={HEADING}>The tea</h3>
+			<div class="{CARD} divide-y divide-[var(--border-primary)]">
+				{#each data.drama as item (item.id)}
+					<button
+						type="button"
+						class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[var(--bg-tertiary)] transition"
+						onclick={() => (item.postId !== null ? lens.openPost(item.postId) : lens.openProfile(item.characterId))}
+					>
+						<span class="flex -space-x-3 flex-shrink-0">
+							<Avatar image={lens.account(item.characterId)?.image ?? null} name={item.name} size="w-9 h-9" text="text-sm" />
+							<Avatar image={lens.account(item.otherId)?.image ?? null} name={item.otherName} size="w-9 h-9" text="text-sm" />
+						</span>
+						<span class="min-w-0 flex-1">
+							<span class="block text-sm text-[var(--text-primary)]">{item.text}</span>
+							<span class="block text-xs text-[var(--text-muted)] mt-0.5">
+								{agoLabel(item.day, item.hour, item.minute, data.game)} ago{#if item.postId !== null}&nbsp;· See the post{/if}
+							</span>
+						</span>
+					</button>
+				{/each}
+			</div>
+		</section>
+	{/if}
 
 	<section>
 		<h3 class={HEADING}>Trending in {data.game.cityName}</h3>

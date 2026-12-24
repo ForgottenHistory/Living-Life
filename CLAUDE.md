@@ -176,6 +176,13 @@ Read the code for details; these are the entry points and the non-obvious bits.
   none during an encounter chat. `talk` reaches your contacts' scenarios for a
   week (`twistTalk.ts`); `tell` has the contact it's about text you
   (`text_twist.txt`). A new story is only data; story/step/choice ids are stored.
+- **Characters among themselves** (`drama.ts`, `dramaService.ts`,
+  `tieService.ts`): the catch-up `drama` has something happen between two
+  characters every half day or so, people you know more often. Each pair has a
+  score (`character_ties`) that makes them friends or rivals. Incidents are
+  authored data (ids are stored); most become a Lens post with the other one
+  answering. Shown in Lens (The tea, profiles), the News app, as talk
+  overheard at public places, and in scenarios. `tieService` is the read side.
 - **Arcade** (`arcade.ts`, `arcadeService.ts`, `ArcadeApp.svelte`,
   `components/computer/arcade/`): five canvas games on the computer, scored in
   the browser (the server only checks for a whole number). Time passes as you

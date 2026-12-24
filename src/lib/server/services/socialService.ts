@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
+import { characterDrama, characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
 import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
 import type { PostKind } from '$lib/game/lens';
 import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
@@ -8,6 +8,7 @@ import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { personaService } from './personaService';
 import { peopleService } from './peopleService';
+import { tieService, type Tie } from './tieService';
 import { contactService } from './contactService';
 import { textService } from './textService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
@@ -69,6 +70,16 @@ import {
 	type LensNotice,
 	type Trend
 } from '$lib/game/lens';
+import {
+	DRAMA_ANSWER_BACK_CHANCE,
+	DRAMA_ANSWER_CHANCE,
+	DRAMA_POST_LINES,
+	RIVAL_COMMENT_CHANCE,
+	isFriendly,
+	isHostile,
+	type DramaItem,
+	type DramaTone
+} from '$lib/game/drama';
 
 /** A comment as the feed shows it. */
 export interface FeedComment {
@@ -104,6 +115,8 @@ export interface FeedPost {
 	followersGained: number;
 	/** In your home feed (yours, your contacts', people you follow); the rest show on profiles, Explore and tags. */
 	inFeed: boolean;
+	/** Who else it's about, when it's about something between them (drama.ts). */
+	about: { characterId: number; name: string; tone: DramaTone } | null;
 	comments: FeedComment[];
 }
 
@@ -122,6 +135,8 @@ export interface LensAccount {
 	closeness: string | null;
 	youFollow: boolean;
 	followsYou: boolean;
+	/** Their friends and rivals among the other characters, closest (or worst) first. */
+	ties: Tie[];
 }
 
 /** You, as your profile shows you. */
@@ -141,6 +156,8 @@ export interface LensView {
 	/** Accounts to follow (ids into `accounts`), a fresh set each day. */
 	suggested: number[];
 	trends: Trend[];
+	/** What has been going on between characters lately, newest first. */
+	drama: DramaItem[];
 	notices: LensNotice[];
 }
 
@@ -285,14 +302,13 @@ class SocialService {
 		const library = await db.select().from(characters).where(eq(characters.userId, userId));
 		const byId = new Map(library.map((c) => [c.id, c]));
 		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		const dramaOf = await tieService.byPost(stale.map((p) => p.id));
 		for (const post of stale) {
 			const character = byId.get(post.characterId!);
 			if (!character) continue;
 			const tag = post.content.match(/(#\w+)$/)?.[1] ?? '';
-			const others = library.filter((c) => c.id !== character.id);
-			const other = others.length > 0 ? pick(others).name : '';
-			const kind = pickPostKind(post.photo, other !== '');
-			this.writePostLater(game, userId, character, post, tag, kind, kind.other ? other : '');
+			const drama = dramaOf.get(post.id);
+			this.writePostLater(game, userId, character, post, tag, drama ? this.dramaKind(drama) : pickPostKind(post.photo), drama?.otherName ?? '');
 		}
 		for (const { comment, post } of staleComments) {
 			const character = byId.get(comment.characterId!);
@@ -368,11 +384,20 @@ class SocialService {
 			.slice(0, SUGGESTED_ACCOUNTS)
 			.map((c) => c.id);
 
+		// Friends, rivals and what's been going on between them
+		const ties = await tieService.all(game.id);
+		const shownPosts = new Set(postIds);
+		const drama = (await tieService.talk(game)).map((d) => ({ ...d, postId: d.postId !== null && shownPosts.has(d.postId) ? d.postId : null }));
+		const aboutPost = await tieService.byPost(postIds);
+
 		// Every account the app might show: feed people, posters, followers, commenters, likers, suggestions
 		const accountIds = new Set<number>([...inFeed, ...follows.map((f) => f.characterId), ...suggested]);
 		for (const p of visible) if (p.characterId !== null) accountIds.add(p.characterId);
 		for (const c of commentRows) if (c.characterId !== null) accountIds.add(c.characterId);
 		for (const l of likeRows) accountIds.add(l.characterId);
+		for (const d of [...drama, ...aboutPost.values()]) accountIds.add(d.characterId).add(d.otherId);
+		// Their friends and rivals too, so those open from a profile
+		for (const id of [...accountIds]) for (const t of ties.get(id) ?? []) accountIds.add(t.characterId);
 		const people = accountIds.size
 			? await db
 					.select({
@@ -406,7 +431,8 @@ class SocialService {
 				isContact,
 				closeness: isContact ? relationshipLevel(contactIds.get(p.id) ?? 0).label : null,
 				youFollow,
-				followsYou: isContact || (!!follow && followsYouBy(follow, now))
+				followsYou: isContact || (!!follow && followsYouBy(follow, now)),
+				ties: ties.get(p.id) ?? []
 			};
 		});
 
@@ -417,6 +443,7 @@ class SocialService {
 		};
 		const posts: FeedPost[] = visible.map((post) => {
 			const named = likeRows.filter((l) => l.postId === post.id);
+			const about = aboutPost.get(post.id);
 			return {
 				id: post.id,
 				characterId: post.characterId,
@@ -433,6 +460,7 @@ class SocialService {
 				likedBy: named.map((l) => ({ characterId: l.characterId, name: nameOf(l.characterId) })),
 				followersGained: post.followersGained,
 				inFeed: feedOf(post),
+				about: about ? { characterId: about.otherId, name: about.otherName, tone: about.tone } : null,
 				comments: commentRows
 					.filter((c) => c.postId === post.id)
 					.map((c) => ({
@@ -454,12 +482,14 @@ class SocialService {
 			if (!mine.has(l.postId)) continue;
 			notices.push({ kind: 'like', characterId: l.characterId, name: nameOf(l.characterId), image: imageOf(l.characterId), postId: l.postId, text: null, day: l.day, hour: l.hour, minute: l.minute });
 		}
-		const youCommented = new Set(commentRows.filter((c) => c.characterId === null).map((c) => c.postId));
+		// Your first comment under each post (rows are in order): what the poster says after it is to you
+		const youCommented = new Map<number, number>();
+		for (const c of commentRows) if (c.characterId === null && !youCommented.has(c.postId)) youCommented.set(c.postId, c.id);
 		const ownerOf = new Map(visible.map((p) => [p.id, p.characterId]));
 		for (const c of commentRows) {
 			if (c.characterId === null) continue;
 			// A reply is the poster answering under a post you commented on (not their friends chiming in)
-			const kind = mine.has(c.postId) ? 'comment' : youCommented.has(c.postId) && ownerOf.get(c.postId) === c.characterId ? 'reply' : null;
+			const kind = mine.has(c.postId) ? 'comment' : c.id > (youCommented.get(c.postId) ?? Infinity) && ownerOf.get(c.postId) === c.characterId ? 'reply' : null;
 			if (!kind) continue;
 			notices.push({ kind, characterId: c.characterId, name: nameOf(c.characterId), image: imageOf(c.characterId), postId: c.postId, text: c.content, day: c.day, hour: c.hour, minute: c.minute });
 		}
@@ -482,6 +512,7 @@ class SocialService {
 			accounts,
 			suggested,
 			trends: trendingTags(game.id, game.day, game.cityName),
+			drama,
 			notices
 		};
 	}
@@ -498,13 +529,7 @@ class SocialService {
 		const trends = trendingTags(game.id, at.day, game.cityName);
 		const tag = trends.length > 0 && Math.random() < TAG_IN_POST_CHANCE ? pick(trends).tag : '';
 		const photo = postPhoto(place.id, at.hour) !== null && Math.random() < PHOTO_POST_CHANCE;
-		// Someone to have beef with: anyone else in the library, a person they don't follow first
-		const others = (
-			await db.select({ id: characters.id, name: characters.name }).from(characters).where(eq(characters.userId, userId))
-		).filter((c) => c.id !== character.id);
-		const strangers = others.filter((c) => !areMutuals(game.id, character.id, c.id));
-		const other = others.length > 0 ? pick(strangers.length > 0 ? strangers : others).name : '';
-		const kind = pickPostKind(photo, other !== '');
+		const kind = pickPostKind(photo);
 		const line = pick(TEMPLATE_POSTS[phaseAt(at.hour).id]).replace('{place}', place.name);
 		const [post] = await db
 			.insert(socialPosts)
@@ -519,35 +544,86 @@ class SocialService {
 				pending: true
 			})
 			.returning();
-		this.writePostLater(game, userId, character, post, tag, kind, kind.other ? other : '');
+		this.writePostLater(game, userId, character, post, tag, kind, '');
 		await this.mutualsReact(game, userId, character, post);
+	}
+
+	/** What a post about something between two characters is, for the writer. */
+	private dramaKind(drama: DramaItem): PostKind {
+		return { id: 'drama', weight: 0, photo: false, line: `${DRAMA_POST_LINES[drama.tone].replace(/\{\{char\}\}/g, drama.name)}\nWHAT HAPPENED: ${drama.text}` };
+	}
+
+	/**
+	 * Something happened between two characters (dramaService) and one of them
+	 * posts about it: the other may answer under it and get an answer back, and
+	 * their friends and rivals weigh in as on any post.
+	 */
+	async postDrama(game: Game, userId: number, drama: DramaItem): Promise<void> {
+		const people = await db.select().from(characters).where(inArray(characters.id, [drama.characterId, drama.otherId]));
+		const poster = people.find((c) => c.id === drama.characterId);
+		const other = people.find((c) => c.id === drama.otherId);
+		if (!poster || !other) return;
+		const [post] = await db
+			.insert(socialPosts)
+			.values({
+				gameId: game.id,
+				characterId: poster.id,
+				locationId: drama.locationId,
+				content: drama.text,
+				day: drama.day,
+				hour: drama.hour,
+				minute: drama.minute,
+				likesTarget: Math.floor(Math.random() * (NPC_POST_LIKES + 1)),
+				pending: true
+			})
+			.returning();
+		await db.update(characterDrama).set({ postId: post.id }).where(eq(characterDrama.id, drama.id));
+		this.writePostLater(game, userId, poster, post, '', this.dramaKind(drama), other.name);
+		if (Math.random() < DRAMA_ANSWER_CHANCE) {
+			const answered = later(post);
+			await this.commentLater(userId, poster.name, other, post.id, answered);
+			if (Math.random() < DRAMA_ANSWER_BACK_CHANCE) await this.commentLater(userId, poster.name, poster, post.id, later(answered));
+		}
+		await this.mutualsReact(game, userId, poster, post, other.id);
+	}
+
+	/** Line up a comment stamped `at`: a templated line now, hidden until the Content LLM has written the real one. */
+	private async commentLater(userId: number, posterName: string, character: Character, postId: number, at: At): Promise<void> {
+		const [comment] = await db
+			.insert(socialComments)
+			.values({ postId, characterId: character.id, content: pick(TEMPLATE_COMMENTS), ...at, pending: true })
+			.returning();
+		this.writeCommentLater(userId, posterName, character, postId, comment.id);
 	}
 
 	/**
 	 * The poster's friends on Lens (`areMutuals`: other characters, seeded per
 	 * life) see the post: each may like it and a few comment, stamped over the
-	 * hours after it (`later`), so they turn up as the day goes on.
+	 * hours after it (`later`), so they turn up as the day goes on. Friends
+	 * (tieService) always see it; a rival never likes it but may leave a dig.
+	 * `except` is someone who has already had their say.
 	 */
-	private async mutualsReact(game: Game, userId: number, poster: Poster, post: SocialPost): Promise<void> {
+	private async mutualsReact(game: Game, userId: number, poster: Poster, post: SocialPost, except?: number): Promise<void> {
 		const library = await db
 			.select({ id: characters.id })
 			.from(characters)
 			.where(eq(characters.userId, userId));
+		const ties = new Map((await tieService.of(game.id, poster.id)).map((t) => [t.characterId, t.level.id]));
 		const commenters: number[] = [];
 		for (const { id } of library) {
-			if (!areMutuals(game.id, poster.id, id) || Math.random() >= NPC_FRIEND_LIKE_CHANCE) continue;
+			if (id === except) continue;
+			const tie = ties.get(id) ?? 'none';
+			if (isHostile(tie)) {
+				if (Math.random() < RIVAL_COMMENT_CHANCE) commenters.push(id);
+				continue;
+			}
+			if (!(isFriendly(tie) || areMutuals(game.id, poster.id, id)) || Math.random() >= NPC_FRIEND_LIKE_CHANCE) continue;
 			await db.insert(socialLikes).values({ postId: post.id, characterId: id, ...later(post) }).onConflictDoNothing();
 			if (Math.random() < NPC_FRIEND_COMMENT_CHANCE) commenters.push(id);
 		}
 		if (commenters.length === 0) return;
 		const people = await db.select().from(characters).where(inArray(characters.id, commenters));
-		for (const person of people) {
-			const [comment] = await db
-				.insert(socialComments)
-				.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(post), pending: true })
-				.returning();
-			this.writeCommentLater(userId, poster.name, person, post.id, comment.id);
-		}
+		for (const person of people) await this.commentLater(userId, poster.name, person, post.id, later(post));
 	}
 
 	private async writePost(
@@ -779,11 +855,7 @@ class SocialService {
 			const people = await db.select().from(characters).where(inArray(characters.id, commenters));
 			const userName = (await personaService.getActiveUserInfo(userId)).name;
 			for (const person of people) {
-				const [comment] = await db
-					.insert(socialComments)
-					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(nowOf(game)), pending: true })
-					.returning();
-				this.writeCommentLater(userId, userName, person, post.id, comment.id);
+				await this.commentLater(userId, userName, person, post.id, later(nowOf(game)));
 			}
 		}
 
@@ -805,8 +877,9 @@ class SocialService {
 		// Dropped (its comments went with it), or still to be written (`retryPending` comes back to it)
 		if (!post || post.pending) return;
 		const others = await db
-			.select({ content: socialComments.content })
+			.select({ content: socialComments.content, name: characters.name })
 			.from(socialComments)
+			.leftJoin(characters, eq(characters.id, socialComments.characterId))
 			.where(and(eq(socialComments.postId, postId), eq(socialComments.pending, false)))
 			.orderBy(socialComments.id);
 		// Their last few comments elsewhere, so they don't lean on the same line
@@ -832,7 +905,8 @@ class SocialService {
 			place: getLocation(post.locationId).name,
 			photo: post.photo ? 'yes' : '',
 			description: descriptionOf(character),
-			others: others.map((c) => `- ${c.content}`).join('\n'),
+			stance: await this.stance(post, userName, character),
+			others: others.map((c) => `- ${c.name ?? 'Someone'}: ${c.content}`).join('\n'),
 			recent: recent.map((c) => `- ${c.content}`).join('\n')
 		});
 		const settings = await contentLlmSettingsService.getUserSettings(userId);
@@ -845,6 +919,34 @@ class SocialService {
 		const text = result.content.trim().replace(/^["']|["']$/g, '');
 		if (!text) throw new Error('empty comment');
 		await db.update(socialComments).set({ content: text, pending: false }).where(eq(socialComments.id, commentId));
+	}
+
+	/**
+	 * Where a commenter stands on a character's post, for the writer: it's about
+	 * them, it's their own and they're answering, or they're a friend or rival of
+	 * whoever posted it. Empty when there's nothing between them (or it's yours).
+	 */
+	private async stance(post: SocialPost, posterName: string, character: Character): Promise<string> {
+		if (post.characterId === null) return '';
+		const char = character.name;
+		const drama = (await tieService.byPost([post.id])).get(post.id);
+		if (drama?.otherId === character.id) {
+			const how =
+				drama.tone === 'beef'
+					? `${char} claps back in front of everyone: petty, quick and funny, not hateful.`
+					: `${char} answers in front of everyone, the way they would with someone they've just had a good moment with.`;
+			return `The post is about ${char}. What happened: ${drama.text} ${how}`;
+		}
+		if (post.characterId === character.id) {
+			return `This is ${char}'s own post, and ${char} is back in the comments answering ${drama?.otherName ?? 'the last one there'}.${drama ? ` What happened: ${drama.text}` : ''}`;
+		}
+		const tie = (await tieService.of(post.gameId, character.id)).find((t) => t.characterId === post.characterId);
+		const lines: string[] = [];
+		if (tie && isHostile(tie.level.id)) lines.push(`${char} and ${posterName} can't stand each other, and ${char} can't resist a dig: petty and funny, not hateful.`);
+		else if (tie) lines.push(`${char} and ${posterName} are ${tie.level.label.toLowerCase()}.`);
+		if (drama) lines.push(`What the post is about: ${drama.text}`);
+		if (drama?.tone === 'beef' && tie && isFriendly(tie.level.id)) lines.push(`${char} is on ${posterName}'s side against ${drama.otherName}.`);
+		return lines.join(' ');
 	}
 
 	/** A post in this life, or a 404. */

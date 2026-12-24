@@ -225,15 +225,15 @@ export function areMutuals(gameId: number, a: number, b: number): boolean {
  * The kind of post a character writes, picked at random per post (by
  * `weight`) so the feed isn't the same "nice coffee at the café" over and
  * over. `line` goes into `content_social_post.txt` as what to write.
- * `photo`: fits a photo caption (a photo of the place around them). `other`:
- * it's about someone else in the library, named in the post (beef).
+ * `photo`: fits a photo caption (a photo of the place around them). Posts
+ * about other characters aren't here: they come from what happens between them
+ * (`drama.ts`).
  */
 export interface PostKind {
 	id: string;
 	weight: number;
 	line: string;
 	photo: boolean;
-	other?: boolean;
 }
 
 export const POST_KINDS: readonly PostKind[] = [
@@ -247,13 +247,12 @@ export const POST_KINDS: readonly PostKind[] = [
 	{ id: 'brag', weight: 1, photo: true, line: 'A humblebrag or a flex: a small win they want everyone to know about, pretending to be modest or not pretending at all.' },
 	{ id: 'confession', weight: 1, photo: false, line: 'An overshare: a slightly too honest confession or late-night thought they might regret posting.' },
 	{ id: 'city', weight: 1.5, photo: true, line: 'Their reaction to what is going on in the city today (the news, the weather, an event on), with an opinion about it.' },
-	{ id: 'place', weight: 1, photo: true, line: 'What is happening around them right here, right now: something they saw or overheard, with their take on it.' },
-	{ id: 'beef', weight: 1, photo: false, other: true, line: 'Beef: a petty, dramatic callout or subtweet aimed at {{other}}, named or so obvious everyone knows who it is (something {{other}} said, did or posted). Shady and funny, not hateful.' }
+	{ id: 'place', weight: 1, photo: true, line: 'What is happening around them right here, right now: something they saw or overheard, with their take on it.' }
 ];
 
-/** Pick a post kind: photo posts only from the ones that fit a photo, beef only with someone to aim it at. */
-export function pickPostKind(photo: boolean, hasOther: boolean, roll: number = Math.random()): PostKind {
-	const pool = POST_KINDS.filter((k) => (!photo || k.photo) && (hasOther || !k.other));
+/** Pick a post kind: photo posts only from the ones that fit a photo. */
+export function pickPostKind(photo: boolean, roll: number = Math.random()): PostKind {
+	const pool = POST_KINDS.filter((k) => !photo || k.photo);
 	const total = pool.reduce((sum, k) => sum + k.weight, 0);
 	let at = roll * total;
 	for (const kind of pool) {

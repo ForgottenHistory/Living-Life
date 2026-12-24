@@ -1102,6 +1102,60 @@ export const twistState = sqliteTable('twist_state', {
 	nextAt: integer('next_at').notNull()
 });
 
+// How two characters stand with each other in a life ($lib/game/drama.ts): one
+// row per pair that has had something happen between them, the lower id first.
+export const characterTies = sqliteTable(
+	'character_ties',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		firstId: integer('first_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		secondId: integer('second_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		// -100 (sworn enemies) to 100 (best friends)
+		score: integer('score').notNull()
+	},
+	(t) => [uniqueIndex('character_ties_game_pair').on(t.gameId, t.firstId, t.secondId)]
+);
+
+export type CharacterTie = typeof characterTies.$inferSelect;
+
+// What happened between characters: an incident of drama.ts, who did it to
+// whom, where and when, and the Lens post about it if there is one.
+export const characterDrama = sqliteTable('character_drama', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	incidentId: text('incident_id').notNull(),
+	characterId: integer('character_id')
+		.notNull()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	otherId: integer('other_id')
+		.notNull()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	locationId: text('location_id').notNull(),
+	postId: integer('post_id').references(() => socialPosts.id, { onDelete: 'set null' }),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull()
+});
+
+export type CharacterDrama = typeof characterDrama.$inferSelect;
+
+// When something next happens between characters, one row per life (minutes since day 1 00:00).
+export const dramaState = sqliteTable('drama_state', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	nextAt: integer('next_at').notNull()
+});
+
 /**
  * Your rival, one per life: a library character who can't stand you.
  * 'promotion' = a coworker going for the same promotion (jobId and the rank

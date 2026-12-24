@@ -661,6 +661,11 @@
 						<h2 class="text-4xl font-semibold text-[var(--text-primary)]">{here.name}</h2>
 						<p class="text-[var(--text-primary)] leading-relaxed mt-2">{placeAt(here, game.hour)}</p>
 						<p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-1">{here.description}</p>
+						{#if data.overheard}
+							<p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-3 pl-3 border-l-2 border-[var(--border-secondary)]">
+								<span class="text-[var(--text-muted)]">Overheard:</span> “{data.overheard}”
+							</p>
+						{/if}
 					</div>
 				</div>
 

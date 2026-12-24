@@ -5,11 +5,12 @@
 	import { BIO_MAX } from '$lib/game/lens';
 	import { influencerTier, nextInfluencerTier } from '$lib/game/apps';
 	import { formatMoney } from '$lib/game/money';
+	import { isFriendly } from '$lib/game/drama';
 	import { CARD, INPUT, captionParts, countLabel, getLens, type LensData } from './shared';
 
 	/**
 	 * A profile: yours (null) or someone's. Portrait, posts / followers /
-	 * following, the bio, Follow and Message (contacts open the thread;
+	 * following, the bio, their friends and rivals, Follow and Message (contacts open the thread;
 	 * someone who follows you back can be messaged, which puts them in your
 	 * phone), then their posts as a grid or a list. Yours adds your bio to
 	 * edit and how far the next influencer tier is.
@@ -22,6 +23,14 @@
 	let posts = $derived(data.posts.filter((p) => p.characterId === characterId));
 	let tier = $derived(influencerTier(data.game.followers));
 	let next = $derived(nextInfluencerTier(data.game.followers));
+
+	// Friends and rivals among the other characters
+	let circles = $derived(
+		[
+			{ label: 'Friends with', tone: 'text-[var(--success)]', ties: (account?.ties ?? []).filter((t) => isFriendly(t.level.id)) },
+			{ label: 'Beef with', tone: 'text-[var(--error)]', ties: (account?.ties ?? []).filter((t) => !isFriendly(t.level.id)) }
+		].filter((c) => c.ties.length > 0)
+	);
 
 	let layout = $state<'grid' | 'list'>('grid');
 	let editing = $state(false);
@@ -83,6 +92,16 @@
 		{:else if mine}
 			<p class="mt-2 text-sm text-[var(--text-muted)]">No bio yet.</p>
 		{/if}
+		{#each circles as circle (circle.label)}
+			<p class="mt-2 text-sm text-[var(--text-secondary)]">
+				<span class={circle.tone}>{circle.label}</span>
+				{#each circle.ties as tie, i (tie.characterId)}{#if i > 0}{', '}{/if}<button
+						type="button"
+						class="font-semibold text-[var(--text-primary)] hover:underline underline-offset-2"
+						title={tie.level.label}
+						onclick={() => lens.openProfile(tie.characterId)}>{tie.name}</button>{/each}
+			</p>
+		{/each}
 	</div>
 
 	<div class="flex gap-2">

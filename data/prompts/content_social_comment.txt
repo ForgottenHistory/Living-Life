@@ -1,7 +1,10 @@
 {{user}} posted this on {{app}}, a social app, from {{place}}{{#if photo}} (a photo of the place){{/if}}:
 "{{post}}"
 
-{{char}} knows {{user}} and is commenting under the post.
+{{char}} is commenting under the post.{{#unless stance}} {{char}} knows {{user}}.{{/unless}}
+{{#if stance}}
+HOW THINGS STAND: {{stance}}
+{{/if}}
 
 WHO {{char}} IS:
 {{description}}
@@ -17,10 +20,13 @@ ALREADY COMMENTED UNDER THIS POST, by other people:
 {{/if}}
 
 Write {{char}}'s comment, in their voice: one short line, like a real comment
-under a friend's post (an emoji is fine if it suits them).
+under a post (an emoji is fine if it suits them).
 
 Rules:
 - About what {{user}} posted: pick up on something specific in it.
+{{#if stance}}
+- How things stand between them shows in it.
+{{/if}}
 {{#if others}}
 - Say something different from the comments already there: another angle,
   another joke, other words, another opening.

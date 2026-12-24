@@ -1,21 +1,25 @@
 <script lang="ts">
 	import type { Game } from '$lib/server/db/schema';
 	import { getLocation } from '$lib/game/city';
-	import { hourLabel, weekdayLabel } from '$lib/game/clock';
+	import { hourLabel, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { newsEffect } from '$lib/game/news';
 	import { upcomingEvents } from '$lib/game/events';
+	import type { DramaItem } from '$lib/game/drama';
 
 	/**
-	 * The city page's side column: today's paper, what's on (each event's next
-	 * time, on now first), and the latest "your week" recaps.
+	 * The city page's side column: today's paper, what characters
+	 * have been up to among themselves, what's on (each event's next time, on
+	 * now first), and the latest "your week" recaps.
 	 */
 	let {
 		game,
 		headline,
+		gossip,
 		recaps
 	}: {
 		game: Game;
 		headline: string;
+		gossip: DramaItem[];
 		recaps: { week: number; text: string }[];
 	} = $props();
 
@@ -45,6 +49,22 @@
 		{/if}
 	</div>
 </section>
+
+{#if gossip.length > 0}
+	<section>
+		<h2 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Word around town</h2>
+		<div class="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
+			{#each gossip as item (item.id)}
+				<div class="px-4 py-2.5 border-b border-[var(--border-primary)] last:border-b-0">
+					<p class="text-sm text-[var(--text-primary)]">{item.text}</p>
+					<p class="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+						{item.day === game.day ? 'Today' : item.day === game.day - 1 ? 'Yesterday' : weekdayLabel(item.day)} {timeLabel(item.hour, item.minute)}
+					</p>
+				</div>
+			{/each}
+		</div>
+	</section>
+{/if}
 
 {#if upcoming.length > 0}
 	<section>

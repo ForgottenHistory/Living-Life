@@ -20,6 +20,7 @@ import { twistService } from '$lib/server/services/twistService';
 import { trainingService } from '$lib/server/services/trainingService';
 import { employmentService } from '$lib/server/services/employmentService';
 import { peopleService } from '$lib/server/services/peopleService';
+import { tieService } from '$lib/server/services/tieService';
 
 
 export const load: PageServerLoad = async ({ cookies }) => {
@@ -98,9 +99,13 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// A plot twist waiting on what you'll do
 	const twist = await twistService.view(game);
 
+	// Talk about other characters, at some public places
+	const overheard = await tieService.overheard(game);
+
 	return {
 		user,
 		game,
+		overheard,
 		twist,
 		encounter,
 		pulledIntoChat,
