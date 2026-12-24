@@ -60,7 +60,7 @@ export const LISTINGS: readonly (Listing & ({ id: ToolId | SupplyId | FavourId |
 	{ id: 'mesh', kind: 'software', name: 'Nightrail Mesh', pitch: 'Forty thousand strangers, each holding one word of your name.', effect: 'The trace takes 45% longer (instead of 20%)', price: 1900, vendor: 'conductor', rating: 5, review: 'who am I. genuinely', minRep: 10, minPower: 2 },
 	// Used up
 	{ id: 'smoke', kind: 'supply', name: 'Smoke', pitch: 'For when they are close. Points them at a man called Terry.', effect: 'Takes 30 points off the trace, once', price: 120, vendor: 'terrys_friend', rating: 4.5, review: 'sorry Terry', minRep: 0 },
-	{ id: 'leech', kind: 'supply', name: 'Leech', pitch: 'Small, quiet, always hungry.', effect: 'Leave it on a bank account: it feeds you daily until it\'s found', price: 160, vendor: 'pondlife', rating: 4.3, review: 'named mine Gary', minRep: 2 },
+	{ id: 'leech', kind: 'supply', name: 'Leech', pitch: 'Small, quiet, always hungry.', effect: 'Leave it on a bank account: it feeds you daily until it\'s found', price: 50, vendor: 'pondlife', rating: 4.3, review: 'named mine Gary', minRep: 2 },
 	{ id: 'zeroday', kind: 'supply', name: 'Zero-day', pitch: 'A door nobody has told them about yet.', effect: 'Opens any one lock at once', price: 480, vendor: 'n0body', rating: 4.9, review: '', minRep: 6 },
 	// Favours
 	{ id: 'cooler', kind: 'favour', name: 'Mislaid evidence', pitch: 'A box falls behind a cabinet at Central Precinct. It happens.', effect: 'Police heat −40', price: 900, vendor: 'desk_sergeant', rating: 4.7, review: 'he is so clumsy. bless him', minRep: 0 },
@@ -177,7 +177,7 @@ export interface JobOffer {
 	dueDay: number;
 }
 const CLIENTS = ['anon_4417', 'a_friend', 'moth', 'the_neighbour', 'mr_nobody', 'lighthouse', 'second_wife', 'quietly', 'red_umbrella'];
-const JOB_PAY: Record<Tier, readonly [number, number]> = { 1: [320, 560], 2: [900, 1500], 3: [2200, 3600] };
+const JOB_PAY: Record<Tier, readonly [number, number]> = { 1: [100, 170], 2: [270, 450], 3: [660, 1080] };
 /** Offers change over every this many days. */
 const OFFER_DAYS = 2;
 export const JOB_DAYS = 3;

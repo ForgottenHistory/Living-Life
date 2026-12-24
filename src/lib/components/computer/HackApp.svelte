@@ -61,7 +61,7 @@
 
 	// While a file is being decrypted, look again now and then
 	const poll = setInterval(() => {
-		if (!session && data.files.some((f) => f.pending)) reload();
+		if (!session && data.files.some((f) => f.pending && !f.readyAt)) reload();
 	}, 3000);
 	onDestroy(() => clearInterval(poll));
 
@@ -226,7 +226,7 @@
 											<p>{debrief.outcome}</p>
 										{:else}
 											{#if debrief.money > 0}<p>{veil(debrief.money)} in your wallet.</p>{/if}
-											{#if debrief.files.length > 0}<p>In your Vault: {debrief.files.join(', ')}.</p>{/if}
+											{#if debrief.files.length > 0}<p>Decrypting in your Vault: {debrief.files.join(', ')}.</p>{/if}
 											{#if debrief.leech}<p>Your leech is feeding.</p>{/if}
 											{#if debrief.reward > 0}<p class="hack-amber">The job paid {veil(debrief.reward)}. {debrief.after}</p>{/if}
 											{#if debrief.knowsYou}
@@ -242,7 +242,7 @@
 										{/if}
 									</div>
 									{#if debrief.files.length > 0}
-										<button type="button" class="hack-btn mt-3" onclick={() => (tab = 'vault')}>Read what you took</button>
+										<button type="button" class="hack-btn mt-3" onclick={() => (tab = 'vault')}>Open the Vault</button>
 									{/if}
 								</section>
 							{/if}
@@ -303,7 +303,7 @@
 											<p class="font-bold {mine ? 'hack-green' : ''}">{c.name}</p>
 											<p class="text-xs hack-dim">{mine ? 'Yours' : formatMoney(c.price)}</p>
 											<dl class="mt-3 text-xs space-y-1.5">
-												{#each [['Breaks into', c.power === 1 ? 'Soft' : c.power === 2 ? 'up to Hardened' : 'everything'], ['Trace takes', `${Math.round(traceMs({ ...rig!, power: c.power }) / 1000)}s`], ['Copying', `${r.speed}× speed`], ['Breach buffer', `${r.buffer} codes`], ['Leeches at once', String(r.slots)]] as [what, much] (what)}
+												{#each [['Breaks into', c.power === 1 ? 'Soft' : c.power === 2 ? 'up to Hardened' : 'everything'], ['Trace takes', `${Math.round(traceMs({ ...rig!, power: c.power }) / 1000)}s`], ['Copies and decrypts', `${r.speed}× speed`], ['Breach buffer', `${r.buffer} codes`], ['Leeches at once', String(r.slots)]] as [what, much] (what)}
 													<div class="flex justify-between gap-2"><dt class="hack-dim">{what}</dt><dd class="tabular-nums {mine ? 'hack-green' : ''}">{much}</dd></div>
 												{/each}
 											</dl>

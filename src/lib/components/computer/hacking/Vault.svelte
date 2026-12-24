@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { FileView } from '$lib/server/services/hackService';
 	import { UNDERTOW_NAME, veil } from '$lib/game/undertow';
+	import { timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { getCityActions } from '$lib/components/game/cityContext';
 	import Decrypt from './Decrypt.svelte';
 	import { bad, good, tick } from './sounds.svelte';
@@ -64,7 +65,7 @@
 							<span class="block text-xs hack-dim truncate">{file.owner ?? UNDERTOW_NAME} · day {file.day}</span>
 						</span>
 						{#if file.pending}
-							<span class="text-[0.65rem] hack-amber hack-pulse">decrypting</span>
+							<span class="text-[0.65rem] hack-amber hack-pulse tabular-nums">{file.readyAt ? `${weekdayLabel(file.readyAt.day).slice(0, 3)} ${timeLabel(file.readyAt.hour, file.readyAt.minute)}` : 'decrypting'}</span>
 						{:else if file.state !== 'kept'}
 							<span class="text-[0.65rem] hack-dim">{STATE[file.state]}</span>
 						{/if}
@@ -86,7 +87,7 @@
 						<div class="hack-panel p-4 text-sm hack-dim">
 							<Decrypt endless text={SCRAMBLE} />
 						</div>
-						<p class="text-xs hack-amber" role="status">Decrypting. You can leave it running.</p>
+						<p class="text-xs hack-amber" role="status">{open.readyAt ? `Decrypting. Done on ${weekdayLabel(open.readyAt.day)} at ${timeLabel(open.readyAt.hour, open.readyAt.minute)}. You can leave it running.` : 'Decrypting. Almost done.'}</p>
 					{:else}
 						{#if open.secret}
 							<div class="border-l-2 border-[var(--hack-amber)] pl-3">

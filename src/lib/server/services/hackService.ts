@@ -36,6 +36,8 @@ import { processConditionals } from '../llm';
 import { readPrompt } from '../prompts';
 import { computerReady, getComputer } from '$lib/game/computer';
 import { weekOf } from '$lib/game/finance';
+import { addMinutes } from '$lib/game/clock';
+import { absMinutes } from '$lib/game/jobs';
 import { formatMoney } from '$lib/game/money';
 import { spendTime } from '$lib/game/needs';
 import { seeded } from '$lib/game/news';
@@ -66,6 +68,7 @@ import {
 	accountBalance,
 	blackmailChance,
 	cleanHandle,
+	decryptMinutes,
 	hackStep,
 	hackView,
 	hackerRank,
@@ -129,7 +132,10 @@ export interface FileView {
 	title: string;
 	body: string;
 	secret: string;
+	/** Not to be read yet: your computer is still on it, or it's still being written. */
 	pending: boolean;
+	/** When your computer is done with it, while it isn't. */
+	readyAt: { day: number; hour: number; minute: number } | null;
 	state: HackFile['state'];
 	owner: string | null;
 	image: string | null;
@@ -352,21 +358,28 @@ class HackService {
 			.orderBy(desc(hackFiles.id));
 		// One the writer was on when the server went down is started again
 		for (const { file } of rows) if (file.pending) this.write(game, userId, file);
-		return rows.map(({ file, name, thumb, full }) => ({
-			id: file.id,
-			kind: file.kind,
-			title: file.title,
-			body: file.body,
-			secret: file.secret,
-			pending: file.pending,
-			state: file.state,
-			owner: name ?? getMark(file.markId)?.name ?? null,
-			image: thumb || full || null,
-			characterId: file.characterId,
-			day: file.day,
-			price: file.state === 'kept' && file.kind !== 'tip' && !file.pending ? salePrice(game.id, game.day, file.kind, file.value) : null,
-			ask: file.state === 'kept' && file.kind === 'secret' && !file.pending ? file.value * BLACKMAIL_TIMES : null
-		}));
+		const now = absMinutes(game.day, game.hour, game.minute);
+		return rows.map(({ file, name, thumb, full }) => {
+			const decrypting = file.readyAt > now;
+			const pending = file.pending || decrypting;
+			return {
+				id: file.id,
+				kind: file.kind,
+				title: file.title,
+				// What's in it stays here until it's decrypted
+				body: pending ? '' : file.body,
+				secret: pending ? '' : file.secret,
+				pending,
+				readyAt: decrypting ? addMinutes(1, 0, 0, file.readyAt) : null,
+				state: file.state,
+				owner: name ?? getMark(file.markId)?.name ?? null,
+				image: thumb || full || null,
+				characterId: file.characterId,
+				day: file.day,
+				price: file.state === 'kept' && file.kind !== 'tip' && !pending ? salePrice(game.id, game.day, file.kind, file.value) : null,
+				ask: file.state === 'kept' && file.kind === 'secret' && !pending ? file.value * BLACKMAIL_TIMES : null
+			};
+		});
 	}
 
 	private async leeches(game: Game) {
@@ -674,7 +687,7 @@ class HackService {
 
 	// ── The Vault ──
 
-	/** Put what you copied in the Vault. A person's private files still have to be written. */
+	/** Put what you copied in the Vault, in line to be decrypted. A person's private files still have to be written. */
 	private async keepFiles(
 		game: Game,
 		row: Pick<HackSession, 'characterId' | 'markId'>,
@@ -685,8 +698,12 @@ class HackService {
 		if (ids.length === 0) return [];
 		const mark = getMark(row.markId);
 		const when = { day: at.day, hour: at.hour, minute: at.minute };
-		const values = ids.map((id) => {
-			const base = { gameId: game.id, characterId: row.characterId, markId: row.markId, fileId: id, ...when };
+		// One at a time, after whatever the computer is still on
+		const [last] = await db.select({ readyAt: hackFiles.readyAt }).from(hackFiles).where(eq(hackFiles.gameId, game.id)).orderBy(desc(hackFiles.readyAt)).limit(1);
+		const from = Math.max(absMinutes(at.day, at.hour, at.minute), last?.readyAt ?? 0);
+		const each = decryptMinutes(tier, getComputer(game.computerId)?.power ?? 1);
+		const values = ids.map((id, i) => {
+			const base = { gameId: game.id, characterId: row.characterId, markId: row.markId, fileId: id, readyAt: from + each * (i + 1), ...when };
 			const worth = (kind: LootKind) => within(FILE_VALUE[kind][tier]);
 			if (id === 'dump') return { ...base, kind: 'dump' as const, title: 'full_dump.zip', body: this.dumpListing(mark !== null), value: worth('dump') };
 			const paper = mark?.files[Number(id.slice('mark:'.length))];
@@ -782,7 +799,7 @@ class HackService {
 			await db.delete(hackFiles).where(eq(hackFiles.id, file.id));
 			return { outcome: 'Deleted. Nobody will ever know, except you.' };
 		}
-		if (file.pending) throw new GameActionError("It's still being decrypted", 409);
+		if (file.pending || file.readyAt > absMinutes(game.day, game.hour, game.minute)) throw new GameActionError("It's still being decrypted", 409);
 		if (file.state !== 'kept') throw new GameActionError("You've already used it", 409);
 		const settle = async (state: HackFile['state']) => {
 			const done = await db

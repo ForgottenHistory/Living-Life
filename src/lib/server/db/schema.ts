@@ -1749,6 +1749,8 @@ export const hackFiles = sqliteTable('hack_files', {
 	secret: text('secret').notNull().default(''),
 	value: real('value').notNull().default(0),
 	pending: integer('pending', { mode: 'boolean' }).notNull().default(false),
+	// When your computer is done decrypting it, in absolute game minutes
+	readyAt: integer('ready_at').notNull().default(0),
 	state: text('state').$type<'kept' | 'sold' | 'leaked' | 'paid' | 'refused'>().notNull().default('kept'),
 	stateDay: integer('state_day'),
 	day: integer('day').notNull(),

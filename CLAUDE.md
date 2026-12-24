@@ -216,7 +216,8 @@ Read the code for details; these are the entry points and the non-obvious bits.
   `hack_sessions`, and `hackView` is all the client gets (**never send the
   password or closed machines' contents**). What you took is only yours if you
   disconnect before 100%; the in-game time is spent then. The computer's `power`
-  sets the targets, trace, copy speed and leech slots (`RIG`). Stolen private
+  sets the targets, trace, copy speed and leech slots (`RIG`). Stolen files are
+  decrypted one at a time in game time (`hack_files.readyAt`). Stolen private
   files are written by the Content LLM (`content_hack_file.txt`) with an
   authored fallback, and are true: `hackTalk.ts` puts them in the character's
   scenarios. Money is VEIL (1 = $1) in `hackers.wallet`, washed into cash.

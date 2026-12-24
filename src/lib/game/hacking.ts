@@ -14,7 +14,7 @@
  *   does a watchdog you don't kill in time. At 100 you're traced: everything
  *   you took is lost. Leave with `disconnect` before that and it's yours.
  * - **The computer matters**: its power decides which targets it can take on
- *   (`tier`), how long a trace takes, how fast files copy, how many codes fit
+ *   (`tier`), how long a trace takes, how fast files copy and decrypt, how many codes fit
  *   in the breach buffer and how many leeches it can run.
  */
 import { COMPUTERS } from './computer';
@@ -674,8 +674,8 @@ export function personTier(gameId: number, characterId: number): Tier {
 }
 
 /** What's in the account this week, before anything you've taken. */
-const PERSON_BALANCE: Record<Tier, readonly [number, number]> = { 1: [350, 1300], 2: [1200, 3400], 3: [3000, 7000] };
-const MARK_BALANCE: Record<Tier, readonly [number, number]> = { 1: [400, 900], 2: [1300, 3000], 3: [3500, 7500] };
+const PERSON_BALANCE: Record<Tier, readonly [number, number]> = { 1: [105, 390], 2: [360, 1020], 3: [900, 2100] };
+const MARK_BALANCE: Record<Tier, readonly [number, number]> = { 1: [120, 270], 2: [390, 900], 3: [1050, 2250] };
 
 export function accountBalance(gameId: number, key: string, tier: Tier, day: number, isMark: boolean): number {
 	const [min, max] = (isMark ? MARK_BALANCE : PERSON_BALANCE)[tier];
@@ -725,23 +725,28 @@ export const HACK_TALK_DAYS = 10;
 // ── Leeches ──
 
 /** What a leech brings in a day, and the chance each day that it's found. */
-export const LEECH_DAILY: Record<Tier, readonly [number, number]> = { 1: [18, 32], 2: [45, 75], 3: [90, 150] };
+export const LEECH_DAILY: Record<Tier, readonly [number, number]> = { 1: [5, 10], 2: [14, 22], 3: [27, 45] };
 export const LEECH_FOUND_CHANCE = 0.05;
 
 // ── What you've stolen ──
+
+/** Game hours a slow computer needs to decrypt one file, by how careful its owner is. */
+const DECRYPT_HOURS: Record<Tier, number> = { 1: 3, 2: 6, 3: 12 };
+/** Minutes it takes yours. Files are done one after the other. */
+export const decryptMinutes = (tier: Tier, power: number) => Math.round((DECRYPT_HOURS[tier] * 60) / rigOf(power).speed);
 
 /** What the brokers on Undertow pay for a file, before the day's demand. */
 export const FILE_VALUE = {
 	/** Little to a broker: a private life is only worth much to its owner (BLACKMAIL_TIMES). */
 	secret: { 1: [20, 55], 2: [55, 120], 3: [110, 225] },
-	dump: { 1: [110, 240], 2: [300, 600], 3: [700, 1400] },
+	dump: { 1: [28, 60], 2: [75, 150], 3: [175, 350] },
 	/** A mark's own papers: worth a look, and a little money. */
 	paper: { 1: [30, 70], 2: [80, 180], 3: [200, 420] }
 } as const satisfies Record<string, Record<Tier, readonly [number, number]>>;
 export type LootKind = keyof typeof FILE_VALUE;
 
 /** Asking someone for money to keep their secret: this many times what a broker pays. */
-export const BLACKMAIL_TIMES = 12;
+export const BLACKMAIL_TIMES = 6;
 export const BLACKMAIL_PAYS = 0.5;
 export const BLACKMAIL_PER_LEVEL = 0.03;
 export const blackmailChance = (level: number) => Math.min(0.85, BLACKMAIL_PAYS + BLACKMAIL_PER_LEVEL * level);
