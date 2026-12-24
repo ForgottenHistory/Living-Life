@@ -15,6 +15,7 @@ import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { processConditionals } from '../llm';
 import { readPrompt } from '../prompts';
+import { getSocketServer } from '../socket';
 import { absMinutes } from '$lib/game/jobs';
 import { DAYS_PER_WEEK, MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
@@ -1030,8 +1031,7 @@ class SocialService {
 
 	/**
 	 * Comment on a post. Takes no time. On someone's post they may reply under
-	 * it (COMMENT_REPLY_CHANCE; Content LLM, `content_social_reply.txt`, a
-	 * templated line without it), and for a contact it counts a little toward
+	 * it (COMMENT_REPLY_CHANCE; written in the background, `writeReply`), and for a contact it counts a little toward
 	 * how close you are. On your own post it's a reply to the comments there.
 	 */
 	async comment(gameId: number, userId: number, postId: unknown, text: unknown) {
@@ -1043,37 +1043,51 @@ class SocialService {
 		if (content.length > CAPTION_MAX) throw new GameActionError(`Keep it under ${CAPTION_MAX} characters`, 400);
 		const at = nowOf(game);
 		await db.insert(socialComments).values({ postId: post.id, characterId: null, content, ...at });
-		if (post.characterId === null) return { replied: false };
+		if (post.characterId === null) return {};
 
 		await peopleService.addPoints(gameId, post.characterId, COMMENT_RELATIONSHIP_POINTS);
-		if (Math.random() >= COMMENT_REPLY_CHANCE) return { replied: false };
+		if (Math.random() >= COMMENT_REPLY_CHANCE) return {};
 		const [character] = await db.select().from(characters).where(eq(characters.id, post.characterId)).limit(1);
-		if (!character) return { replied: false };
-		let reply = pick(TEMPLATE_REPLIES);
-		try {
-			const userName = (await personaService.getActiveUserInfo(userId)).name;
-			const prompt = fillPrompt(await readPrompt('content_social_reply'), {
-				char: character.name,
-				user: userName,
-				app: SOCIAL_APP_NAME,
-				post: post.content,
-				comment: content,
-				description: descriptionOf(character)
-			});
-			const settings = await contentLlmSettingsService.getUserSettings(userId);
-			const result = await callLlm({
-				messages: [{ role: 'user', content: prompt }],
-				settings,
-				logType: 'content-social_reply',
-				logCharacterName: character.name
-			});
-			const written = result.content.trim().replace(/^["']|["']$/g, '');
-			if (written) reply = written;
-		} catch (error) {
-			this.llmFailed('reply', error);
-		}
-		await db.insert(socialComments).values({ postId: post.id, characterId: character.id, content: reply, ...at });
-		return { replied: true };
+		if (!character) return {};
+		// Your comment is up at once; the reply shows when it's written (`lens-updated`)
+		const [reply] = await db
+			.insert(socialComments)
+			.values({ postId: post.id, characterId: character.id, content: pick(TEMPLATE_REPLIES), ...at, pending: true })
+			.returning();
+		this.writeInTurn(
+			`replies:${post.id}`,
+			`comment:${reply.id}`,
+			'reply',
+			async () => {
+				await this.writeReply(userId, character, post, content, reply.id);
+				getSocketServer()?.to(`user-${userId}`).emit('lens-updated');
+			},
+			() => db.delete(socialComments).where(eq(socialComments.id, reply.id))
+		);
+		return {};
+	}
+
+	/** Write the poster's reply to your comment (`content_social_reply.txt`). */
+	private async writeReply(userId: number, character: Character, post: SocialPost, comment: string, replyId: number): Promise<void> {
+		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		const prompt = fillPrompt(await readPrompt('content_social_reply'), {
+			char: character.name,
+			user: userName,
+			app: SOCIAL_APP_NAME,
+			post: post.content,
+			comment,
+			description: descriptionOf(character)
+		});
+		const settings = await contentLlmSettingsService.getUserSettings(userId);
+		const result = await callLlm({
+			messages: [{ role: 'user', content: prompt }],
+			settings,
+			logType: 'content-social_reply',
+			logCharacterName: character.name
+		});
+		const text = result.content.trim().replace(/^["']|["']$/g, '');
+		if (!text) throw new Error('empty reply');
+		await db.update(socialComments).set({ content: text, pending: false }).where(eq(socialComments.id, replyId));
 	}
 
 	/** A library character of yours who isn't in your phone, or an error. */
