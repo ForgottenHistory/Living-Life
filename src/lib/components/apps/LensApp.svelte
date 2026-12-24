@@ -29,7 +29,7 @@
 	}: {
 		/** What the page's load returns (the phone fetches the same from /api/phone-app). */
 		data: LensData;
-		/** Inside the phone: no page header, just the figure and the content. */
+		/** Inside the phone: no page header (your followers are on your Profile). */
 		embedded?: boolean;
 	} = $props();
 
@@ -367,7 +367,6 @@
 {/snippet}
 
 {#if embedded}
-	<div class="mb-5 text-center">{@render figure()}</div>
 	{@render content()}
 {:else}
 	<div class="h-full flex flex-col bg-[var(--bg-primary)]">
