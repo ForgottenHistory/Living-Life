@@ -4,6 +4,19 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { HACK_TALK_DAYS } from '$lib/game/hacking';
 
+/** Everyone in a life who knows it was you who hacked them. */
+export async function knowsYouHacked(gameId: number): Promise<Set<number>> {
+	const rows = await db
+		.select({ id: hackTargets.characterId })
+		.from(hackTargets)
+		.where(and(eq(hackTargets.gameId, gameId), eq(hackTargets.knowsYou, true)));
+	return new Set(rows.flatMap((r) => (r.id === null ? [] : [r.id])));
+}
+
+/** How someone who knows it was you behaves toward you on Lens, for the writer. */
+export const hackGrudgeLine = (charName: string, userName: string) =>
+	`${charName} found out that ${userName} hacked them and went through their private things, and feels betrayed. ${charName} is cold or angry with ${userName}, and may bring it up in front of everyone. Nothing friendly.`;
+
 /**
  * The scenario's lines on being hacked: the secrets you've read (so they're
  * true when you bring one up), what got out, that somebody has been in their

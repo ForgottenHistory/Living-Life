@@ -2,6 +2,10 @@
 "{{post}}"
 
 {{user}} commented: "{{comment}}"
+{{#if stance}}
+
+HOW THINGS STAND: {{stance}}
+{{/if}}
 
 WHO {{char}} IS:
 {{description}}
@@ -21,6 +25,9 @@ seconds, not like something written.
 
 Rules:
 - Answer what {{user}} actually said.
+{{#if stance}}
+- How things stand between them shows in it.
+{{/if}}
 - Keep it clean: nothing explicit.
 
 Output ONLY the reply, nothing else. No quotes, no name, no label.

@@ -9,6 +9,7 @@ import { lifeService, registerCatchUp } from './lifeService';
 import { personaService } from './personaService';
 import { peopleService } from './peopleService';
 import { tieService, type Tie } from './tieService';
+import { hackGrudgeLine, knowsYouHacked } from './hackTalk';
 import { contactService } from './contactService';
 import { textService } from './textService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
@@ -24,6 +25,7 @@ import { eventsOn } from '$lib/game/events';
 import { seasonLine } from '$lib/game/seasons';
 import { holidayLine } from '$lib/game/holidays';
 import { skillLevel } from '$lib/game/skills';
+import { HACK_POST_CHANCE, HACK_POST_LINES, type HackNews } from '$lib/game/hacking';
 import { relationshipLevel } from '$lib/game/people';
 import {
 	CAPTION_MAX,
@@ -375,7 +377,8 @@ class SocialService {
 			.orderBy(desc(socialPosts.day), desc(socialPosts.hour), desc(socialPosts.minute), desc(socialPosts.id));
 		// Your feed, plus everyone else's recent posts for their profiles, Explore and tags
 		const feedOf = (p: SocialPost) => p.characterId === null || inFeed.has(p.characterId);
-		const visible = postRows.filter((p) => feedOf(p) || p.day > game.day - PUBLIC_POST_DAYS);
+		// One stamped later than now (`postHack`) isn't up yet
+		const visible = postRows.filter((p) => due(p, now) && (feedOf(p) || p.day > game.day - PUBLIC_POST_DAYS));
 		const postIds = visible.map((p) => p.id);
 		const commentRows = postIds.length
 			? (
@@ -606,6 +609,38 @@ class SocialService {
 			if (Math.random() < DRAMA_ANSWER_BACK_CHANCE) await this.commentLater(userId, poster.name, poster, post.id, later(answered));
 		}
 		await this.mutualsReact(game, userId, poster, post, other.id);
+	}
+
+	/**
+	 * Somebody you hacked may post about it (hackService): that it happened,
+	 * that it was you, or that their secret is out. Some hours after `from`, at
+	 * a time people post, and their friends and rivals weigh in.
+	 */
+	async postHack(game: Game, userId: number, characterId: number, news: HackNews, from: At): Promise<void> {
+		if (Math.random() >= HACK_POST_CHANCE[news]) return;
+		const [poster] = await db.select().from(characters).where(eq(characters.id, characterId)).limit(1);
+		if (!poster) return;
+		let at = later(from);
+		if (at.hour < POSTING_HOURS.from) at = { ...at, hour: POSTING_HOURS.from };
+		else if (at.hour >= POSTING_HOURS.to) at = { ...at, day: at.day + 1, hour: POSTING_HOURS.from };
+		const places = postingPlaces(at.hour);
+		if (places.length === 0) return;
+		const other = news === 'you' ? (await personaService.getActiveUserInfo(userId)).name : '';
+		const [post] = await db
+			.insert(socialPosts)
+			.values({
+				gameId: game.id,
+				characterId,
+				locationId: pick(places).id,
+				content: '',
+				...at,
+				likesTarget: Math.floor(Math.random() * (NPC_POST_LIKES + 1)),
+				pending: true
+			})
+			.returning();
+		const kind: PostKind = { id: 'hack', weight: 0, photo: false, line: HACK_POST_LINES[news].replace(/\{\{char\}\}/g, () => poster.name) };
+		this.writePostLater(game, userId, poster, post, '', kind, other);
+		await this.mutualsReact(game, userId, poster, post);
 	}
 
 	/** Line up a comment stamped `at`: a templated line now, hidden until the Content LLM has written the real one. */
@@ -869,7 +904,13 @@ class SocialService {
 		if (game.encounterCharacterId !== null) audience.delete(game.encounterCharacterId);
 
 		const commenters: number[] = [];
+		const angry = await knowsYouHacked(game.id);
 		for (const [characterId, relationship] of audience) {
+			// Someone who knows you hacked them won't like it, but may have something to say
+			if (angry.has(characterId)) {
+				if (Math.random() < RIVAL_COMMENT_CHANCE) commenters.push(characterId);
+				continue;
+			}
 			if (Math.random() >= friendLikeChance(relationship)) continue;
 			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(nowOf(game)) }).onConflictDoNothing();
 			if (Math.random() < FRIEND_COMMENT_CHANCE) commenters.push(characterId);
@@ -993,6 +1034,7 @@ class SocialService {
 	private async stance(post: SocialPost, posterName: string, character: Character): Promise<string> {
 		const char = character.name;
 		if (post.characterId === null) {
+			if ((await knowsYouHacked(post.gameId)).has(character.id)) return hackGrudgeLine(char, posterName);
 			if ((await this.contactRows(post.gameId)).some((c) => c.characterId === character.id)) return '';
 			return `${char} doesn't know ${posterName} personally: the post came up in ${char}'s feed. ${char} writes the way they would to a stranger online.`;
 		}
@@ -1081,7 +1123,8 @@ class SocialService {
 			app: SOCIAL_APP_NAME,
 			post: post.content,
 			comment,
-			description: descriptionOf(character)
+			description: descriptionOf(character),
+			stance: (await knowsYouHacked(post.gameId)).has(character.id) ? hackGrudgeLine(character.name, userName) : ''
 		});
 		const settings = await contentLlmSettingsService.getUserSettings(userId);
 		const result = await callLlm({

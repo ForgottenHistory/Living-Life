@@ -82,6 +82,7 @@ import {
 	tierProblem,
 	traceAt,
 	type HackLine,
+	type HackNews,
 	type HackState,
 	type HackStep,
 	type HackView,
@@ -629,6 +630,7 @@ class HackService {
 
 		const result = await underworldService.finish(game, userId, spent, { heat: addHeat(game.heat, heat), skills: gained.skills });
 		for (const file of rows) if (file.pending) this.write(result.game, userId, file);
+		if (debrief.noticed && row.characterId !== null) this.post(result.game, userId, row.characterId, debrief.knowsYou ? 'you' : 'hacked', result.game);
 		if (debrief.noticed && contact) {
 			const missing = loot.money > 0 ? ` and ${formatMoney(loot.money)} is gone from the bank account` : ', and someone went through private files';
 			this.tell(
@@ -669,6 +671,14 @@ class HackService {
 			.insert(hackTargets)
 			.values({ gameId: game.id, key, characterId: row.characterId, ...set })
 			.onConflictDoUpdate({ target: [hackTargets.gameId, hackTargets.key], set });
+	}
+
+	/** They may post about it on Lens, in the background. */
+	private post(game: Game, userId: number, characterId: number, news: HackNews, from: { day: number; hour: number; minute: number }): void {
+		// Imported when it's needed: importing it up there would change the order the catch-ups run in
+		import('./socialService')
+			.then(({ socialService }) => socialService.postHack(game, userId, characterId, news, from))
+			.catch((error) => console.error('💻 Lens post about a hack failed:', error instanceof Error ? error.message : error));
 	}
 
 	/** They text you about it, in the background; without a working LLM they don't. */
@@ -829,6 +839,7 @@ class HackService {
 			await reputationService.bump(game, 'notoriety', LEAK_NOTORIETY, 'leaked a secret');
 			const outcome = `You put it online, and by evening everyone had read it. ${file.secret}`;
 			await lifeService.log(game, 'hack', `${name}'s secret is all over the city. ${file.secret}`, 'neutral');
+			this.post(game, userId, characterId, 'leaked', game);
 			if (contact) this.tell(game, userId, characterId, `Someone anonymous put {{char}}'s secret online and everyone has seen it: ${file.secret} {{char}} doesn't know who did it.`);
 			return { outcome };
 		}

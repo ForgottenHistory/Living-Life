@@ -722,6 +722,19 @@ export const FOUND_OUT_POINTS = -60;
 /** Days a hacked person keeps talking about it. */
 export const HACK_TALK_DAYS = 10;
 
+// ── On Lens ──
+
+/** What somebody posts about on Lens after a hack. Never blackmail: that stays quiet. */
+export type HackNews = 'hacked' | 'you' | 'leaked';
+/** The chance they post about it. */
+export const HACK_POST_CHANCE: Record<HackNews, number> = { hacked: 0.6, you: 0.75, leaked: 0.6 };
+/** What the writer is told such a post is (`kind` in content_social_post.txt). `{{other}}` is you. */
+export const HACK_POST_LINES: Record<HackNews, string> = {
+	hacked: 'Somebody hacked {{char}}, they just found out, and they have no idea who did it. They tell everyone: angry, shaken or joking about it, whatever fits {{char}}. They accuse nobody.',
+	you: "Calling out {{other}}, by name, for hacking them. {{char}} found out it was {{other}}, somebody they know, and wants everyone to hear it: angry or hurt, whatever fits {{char}}. It's about what {{other}} did, no threats.",
+	leaked: "Somebody put {{char}}'s secret online and everyone has read it. {{char}} doesn't know who did it. They post about it being out: upset, defiant or laughing it off, whatever fits {{char}}, without spelling the secret out again."
+};
+
 // ── Leeches ──
 
 /** What a leech brings in a day, and the chance each day that it's found. */
