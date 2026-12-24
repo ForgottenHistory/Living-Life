@@ -8,6 +8,7 @@
 import { newsEffect, seeded } from './news';
 import { eventsOn, type CityEvent } from './events';
 import { seasonOf } from './seasons';
+import { holidayOn } from './holidays';
 import { weekday } from './clock';
 import { getLocation, sceneImage } from './city';
 
@@ -37,6 +38,7 @@ export function toTag(words: string): string {
 	return (
 		'#' +
 		words
+			.replace(/['’]/g, '')
 			.replace(/[^A-Za-z0-9 ]/g, ' ')
 			.split(/\s+/)
 			.filter(Boolean)
@@ -91,6 +93,8 @@ export function trendingTags(gameId: number, day: number, cityName: string): Tre
 	const trends: Trend[] = [];
 	const effect = newsEffect(gameId, day);
 	if (effect) trends.push({ tag: NEWS_TAGS[effect], posts: size(9000), why: 'In the news today' });
+	const holiday = holidayOn(day);
+	if (holiday) trends.push({ tag: toTag(holiday.name), posts: size(12000), why: 'Today' });
 	for (const event of eventsToday(day)) {
 		trends.push({ tag: toTag(event.name), posts: size(2500 * event.crowd), why: `${event.name} at ${getLocation(event.locationId).name}` });
 	}

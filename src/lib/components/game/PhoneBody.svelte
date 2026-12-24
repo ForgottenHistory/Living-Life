@@ -28,6 +28,7 @@
 	import CareerPanel from './CareerPanel.svelte';
 	import DeliveryPanel from './DeliveryPanel.svelte';
 	import GoalsPanel from './GoalsPanel.svelte';
+	import HolidaysPanel from './HolidaysPanel.svelte';
 	import HousingPanel from './HousingPanel.svelte';
 	import LifeFeed from './LifeFeed.svelte';
 	import PeoplePanel from './PeoplePanel.svelte';
@@ -981,6 +982,7 @@
 										</div>
 									</section>
 								{/if}
+								<HolidaysPanel {game} />
 							{:else if app === 'wallet'}
 								<section class="text-center pt-2">
 									<p class="text-[0.7rem] uppercase tracking-[0.15em] text-[var(--text-muted)]">Cash</p>

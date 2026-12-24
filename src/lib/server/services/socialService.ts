@@ -22,6 +22,7 @@ import { formatMoney } from '$lib/game/money';
 import { headlineText, seeded, weatherLine } from '$lib/game/news';
 import { eventsOn } from '$lib/game/events';
 import { seasonLine } from '$lib/game/seasons';
+import { holidayLine } from '$lib/game/holidays';
 import { skillLevel } from '$lib/game/skills';
 import { relationshipLevel } from '$lib/game/people';
 import {
@@ -652,7 +653,8 @@ class SocialService {
 			`Today's headline: ${headlineText(game.id, post.day, game.cityName)}`,
 			weatherLine(game.id, post.day),
 			events.length > 0 ? `On right now: ${events.join(', ')}.` : '',
-			seasonLine(post.day)
+			seasonLine(post.day),
+			holidayLine(post.day)
 		]
 			.filter(Boolean)
 			.join(' ');

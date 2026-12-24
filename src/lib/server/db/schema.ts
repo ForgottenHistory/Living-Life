@@ -419,7 +419,7 @@ export const games = sqliteTable('games', {
 	// the vehicle you own (null = on foot/transit), the day its next running
 	// cost falls due, the outfit you wear and the ones you own (JSON ids),
 	// the last day whose headline went to the feed, the last week recapped,
-	// and the event occurrence you last took part in ("eventId:day").
+	// and the event occurrences you lately took part in ("eventId:day", comma-separated).
 	vehicleId: text('vehicle_id'),
 	vehicleCostDueDay: integer('vehicle_cost_due_day'),
 	outfitId: text('outfit_id').notNull().default('basics'),
@@ -427,6 +427,10 @@ export const games = sqliteTable('games', {
 	newsLoggedDay: integer('news_logged_day').notNull().default(0),
 	recapWeek: integer('recap_week').notNull().default(1),
 	eventDone: text('event_done'),
+	// Holidays ($lib/game/holidays.ts): the last one put in the feed, and the
+	// last one someone texted you about, as days.
+	holidayLoggedDay: integer('holiday_logged_day').notNull().default(0),
+	holidayTextedDay: integer('holiday_texted_day').notNull().default(0),
 	// When the next text out of the blue is due (absMinutes; null = not
 	// scheduled yet), from a contact or a stranger: textPacing.ts.
 	nextTextAt: integer('next_text_at'),
