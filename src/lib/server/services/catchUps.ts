@@ -23,6 +23,8 @@ import './propertyService';
 
 import './underworldService';
 
+import './fightService';
+
 import './socialService';
 import './datingService';
 

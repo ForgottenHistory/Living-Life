@@ -126,6 +126,30 @@ const TRAINING_GAMES: Record<string, MiniGame> = {
 		howTo: 'Press when the marker is in the zone to make each rep count.',
 		hitLabel: 'rep'
 	},
+	weights: {
+		kind: 'timing',
+		title: 'Heavy set',
+		howTo: 'Press when the marker is in the zone to lock out each lift.',
+		hitLabel: 'lift'
+	},
+	'home-weights': {
+		kind: 'timing',
+		title: 'Heavy set',
+		howTo: 'Press when the marker is in the zone to lock out each lift.',
+		hitLabel: 'lift'
+	},
+	bag: {
+		kind: 'timing',
+		title: 'Work the bag',
+		howTo: 'Press when the marker is in the zone to put your weight behind each punch.',
+		hitLabel: 'punch'
+	},
+	spar: {
+		kind: 'timing',
+		title: 'Combinations',
+		howTo: 'Press when the marker is in the zone to land each punch.',
+		hitLabel: 'punch'
+	},
 	run: {
 		kind: 'timing',
 		title: 'Find your pace',

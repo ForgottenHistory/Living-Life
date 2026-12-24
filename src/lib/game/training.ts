@@ -11,6 +11,7 @@
 import type { SkillId } from './skills';
 import { levelFor, parseSkills } from './skills';
 import { perksOf } from './homes';
+import { FIGHT_CLUB_ID } from './fightclub';
 
 export const GYM_LOCATION_ID = 'gym';
 export const PARK_LOCATION_ID = 'park';
@@ -29,7 +30,7 @@ export const STUDY_PERK_FACTOR = 1.5;
 export const CHAT_CHARISMA_XP = 2;
 export const TEXT_CHARISMA_XP = 1;
 
-export type TrainingId = 'gym' | 'run' | 'home-gym' | 'study' | 'create';
+export type TrainingId = 'gym' | 'weights' | 'run' | 'home-gym' | 'home-weights' | 'bag' | 'spar' | 'study' | 'create';
 
 export interface Training {
 	id: TrainingId;
@@ -60,6 +61,17 @@ export const TRAININGS: readonly Training[] = [
 		extraHunger: 0.5
 	},
 	{
+		id: 'weights',
+		label: 'Lift weights',
+		verb: 'Lift',
+		blurb: 'Squats, presses, deadlifts. Heavier than last time.',
+		skill: 'strength',
+		durations: [60, 90, 120],
+		xpPerHour: 30,
+		extraFatigue: 1,
+		extraHunger: 0.5
+	},
+	{
 		id: 'run',
 		label: 'Go for a run',
 		verb: 'Run',
@@ -79,6 +91,39 @@ export const TRAININGS: readonly Training[] = [
 		durations: [60, 90],
 		xpPerHour: 25,
 		extraFatigue: 1,
+		extraHunger: 0.5
+	},
+	{
+		id: 'home-weights',
+		label: 'Lift at home',
+		verb: 'Lift',
+		blurb: 'The rack in your own gym, as heavy as you like.',
+		skill: 'strength',
+		durations: [60, 90],
+		xpPerHour: 25,
+		extraFatigue: 1,
+		extraHunger: 0.5
+	},
+	{
+		id: 'bag',
+		label: 'Heavy bag',
+		verb: 'Hit',
+		blurb: 'A meat hook, a chain and eighty kilos of sand that never hits back.',
+		skill: 'strength',
+		durations: [30, 60, 90],
+		xpPerHour: 25,
+		extraFatigue: 1,
+		extraHunger: 0.5
+	},
+	{
+		id: 'spar',
+		label: 'Spar',
+		verb: 'Spar',
+		blurb: 'Rounds with whoever is around. You learn to land one, and to see one coming.',
+		skill: 'fighting',
+		durations: [30, 60, 90],
+		xpPerHour: 30,
+		extraFatigue: 1.5,
 		extraHunger: 0.5
 	},
 	{
@@ -119,11 +164,16 @@ export function canTrainHere(training: Training, game: Where): boolean {
 	const atHome = game.homeId !== null && game.locationId === game.homeId;
 	switch (training.id) {
 		case 'gym':
+		case 'weights':
 			return game.locationId === GYM_LOCATION_ID;
 		case 'run':
 			return game.locationId === PARK_LOCATION_ID;
 		case 'home-gym':
+		case 'home-weights':
 			return atHome && perksOf(game.homeId).gym;
+		case 'bag':
+		case 'spar':
+			return game.locationId === FIGHT_CLUB_ID;
 		case 'study':
 		case 'create':
 			return atHome;
@@ -138,6 +188,11 @@ export function trainingsHere(game: Where): Training[] {
 export function trainingXp(training: Training, minutes: number, homeId: string | null): number {
 	const study = (training.id === 'study' || training.id === 'create') && perksOf(homeId).study;
 	return Math.round(((training.xpPerHour * minutes) / 60) * (study ? STUDY_PERK_FACTOR : 1));
+}
+
+/** Whether `training` is done at City Gym, which wants a day pass or a membership. */
+export function needsGymPass(training: Training): boolean {
+	return training.id === 'gym' || training.id === 'weights';
 }
 
 /** Whether a gym membership covers `day`. */

@@ -9,6 +9,7 @@ import { contactService } from './services/contactService';
 import { businessService } from './services/businessService';
 import { propertyService } from './services/propertyService';
 import { underworldService } from './services/underworldService';
+import { fightService } from './services/fightService';
 import { datingService } from './services/datingService';
 import { socialService } from './services/socialService';
 import { tieService } from './services/tieService';
@@ -77,6 +78,8 @@ export async function phoneView(game: Game, user: Viewer) {
 		property: await propertyService.view(game),
 		// Heat, reputation, your rival and the heist
 		underworld: await underworldService.view(game, user.id),
+		// Your place on the fight club's ladder
+		fightClub: await fightService.view(game),
 		phoneApps: {
 			matches: (await datingService.matches(game.id)).length
 		},

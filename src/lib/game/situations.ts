@@ -234,6 +234,23 @@ export const SITUATIONS: readonly Situation[] = [
 		title: '{name} is in the seat next to you at the table.',
 		line: 'The only open seat at the table was next to {char}, and {user} has just sat down in it while the dealer shuffles.'
 	},
+	// The Cold Store (fight club)
+	{
+		id: 'fightclub-ropes',
+		locationId: 'fightclub',
+		phases: ['evening', 'night'],
+		label: 'Up against the ropes',
+		title: '{name} is squashed up against the ropes next to you.',
+		line: 'A fight is on, and the crowd has pushed {user} and {char} up against the ropes side by side, close enough to have to lean back from the punches.'
+	},
+	{
+		id: 'fightclub-wraps',
+		locationId: 'fightclub',
+		phases: ['afternoon'],
+		label: 'The last hand wraps',
+		title: '{name} is after the last pair of hand wraps too.',
+		line: 'There is one clean pair of hand wraps left in the box by the bags, and {user} and {char} have each got hold of one of them.'
+	},
 	// Central Precinct
 	{
 		id: 'station-waiting',

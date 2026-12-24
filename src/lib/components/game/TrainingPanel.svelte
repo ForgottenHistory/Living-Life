@@ -18,6 +18,7 @@
 		cookMinutes,
 		creativityLevel,
 		isGymMember,
+		needsGymPass,
 		pieceRange,
 		trainingXp,
 		trainingsHere,
@@ -38,7 +39,7 @@
 
 	/**
 	 * Getting better at things, in the city page's Do here: whatever training
-	 * there is where you are (the gym, a run in the park, studying and
+	 * there is where you are (the gym, the fight club, a run in the park, studying and
 	 * practising at home, the home gym), cooking at home, groceries at the
 	 * market, night classes at the college, and selling a finished piece
 	 * (from anywhere).
@@ -139,10 +140,10 @@
 </script>
 
 {#each trainings as training (training.id)}
-	{@const fee = training.id === 'gym' && !member ? GYM_DAY_FEE : 0}
+	{@const fee = needsGymPass(training) && !member ? GYM_DAY_FEE : 0}
 	<ActionRow
 		title={training.label}
-		detail="+{trainingXp(training, 60, game.homeId)} {skillLabel(training.skill).toLowerCase()} an hour{fee > 0 ? ` · ${formatMoney(fee)} day pass` : training.id === 'gym' ? ' · Member' : ''}"
+		detail="+{trainingXp(training, 60, game.homeId)} {skillLabel(training.skill).toLowerCase()} an hour{fee > 0 ? ` · ${formatMoney(fee)} day pass` : needsGymPass(training) ? ' · Member' : ''}"
 	>
 		{#if !openNow}
 			<span class="text-xs text-[var(--text-muted)]">Closed</span>

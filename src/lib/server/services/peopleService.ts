@@ -20,6 +20,7 @@ import { contactService } from './contactService';
 import { rivalService } from './rivalService';
 import { twistTalkLines } from './twistTalk';
 import { tieService } from './tieService';
+import { fightTalkLines } from './fightTalk';
 import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -424,6 +425,8 @@ class PeopleService {
 		if (contact) lines.push(...(await twistTalkLines(game, char, userName)));
 		// Their friends and rivals among the other characters
 		lines.push(...(await tieService.lines(game, character)));
+		// Your latest fight, and where you stand at the fight club: what shows, and what contacts have heard
+		lines.push(...(await fightTalkLines(game, char, userName, contact !== null)));
 		return lines;
 	}
 

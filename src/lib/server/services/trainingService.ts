@@ -30,6 +30,7 @@ import {
 	creativityLevel,
 	getTraining,
 	isGymMember,
+	needsGymPass,
 	pieceRange,
 	trainingXp
 } from '$lib/game/training';
@@ -112,7 +113,7 @@ class TrainingService {
 		if (!training.durations.includes(minutes)) throw new GameActionError('Pick one of the offered durations', 400);
 		this.assertOpenHere(game);
 
-		const fee = training.id === 'gym' && !isGymMember(game, game.day) ? GYM_DAY_FEE : 0;
+		const fee = needsGymPass(training) && !isGymMember(game, game.day) ? GYM_DAY_FEE : 0;
 		if (game.money < fee) throw new GameActionError(`The day pass is ${formatMoney(fee)}`, 409);
 
 		// Working harder: the extra rise is added up front, and spendTime judges passing out at the end

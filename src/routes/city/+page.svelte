@@ -34,6 +34,7 @@
 	import BusinessPanel from '$lib/components/game/BusinessPanel.svelte';
 
 	import UnderworldPanel from '$lib/components/game/UnderworldPanel.svelte';
+	import FightClubPanel from '$lib/components/game/FightClubPanel.svelte';
 
 
 	import HomeLifePanel from '$lib/components/game/HomeLifePanel.svelte';
@@ -852,6 +853,8 @@
 							<HousingPanel {game} part="listings" />
 
 							<CareerPanel {game} part="here" />
+
+							<FightClubPanel {game} view={data.fightClub} />
 
 							<!-- What you've ordered in, at home -->
 							<DeliveryPanel {game} part="home" />

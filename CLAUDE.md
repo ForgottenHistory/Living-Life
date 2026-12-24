@@ -13,12 +13,12 @@ Built on the AI-Chat-Template (copied in, no git history). Systems so far: the
 city and travel, needs (hunger, fatigue), careers and side hustles, housing,
 skills and training, mini games, people from your routine, city life (events,
 news, transport, wardrobe), money (stocks, bank, credit, orders, lottery,
-casino, Hopium meme coins), businesses, the underworld, Spark and Lens, life
+casino, Hopium meme coins), businesses, the underworld, the fight club, Spark and Lens, life
 goals and seasons, the home computer, random encounters with encounter chat,
 the arcade, and the phone (contacts, texting, photos, texts from strangers).
 
 Places without art yet: `realty`, the four homes above the studio, `market`,
-`college`, `wheels`, `boutique`, `casino`, `station`, `electronics`.
+`college`, `wheels`, `boutique`, `casino`, `station`, `electronics`, `fightclub`.
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only. Anything above that is a regression.
@@ -169,6 +169,14 @@ Read the code for details; these are the entry points and the non-obvious bits.
   (`underworld.ts`, `underworldService.ts`, `reputationService.ts`,
   `rivalService.ts`), **goals/seasons/home life** (`goals.ts`, `seasons.ts`,
   `homeLife.ts`), **computer** (`computer.ts`, `/computer`).
+- **Fight club** (`fightclub.ts`, `fightService.ts`, `FightClubPanel.svelte`,
+  `FightModal.svelte`): a ladder of ten authored fighters at `fightclub`, fought
+  one exchange at a time. The `fights` row holds the state; **their next move
+  never goes to the client**, only the tell. Built on the skills `strength`
+  (weights, heavy bag), `fighting` (sparring, fights) and `fitness`. Bruises
+  heal with time, worked out when read (`bruisesNow`). The fight's time is
+  spent when it ends; one left hanging is a loss (catch-up `fights`). Balance:
+  `scripts/sim_fights.ts`.
 - **Holidays** (`holidays.ts`, `holidayService.ts`): one per season, on a fixed
   day of it (28-day seasons, so always the same weekday). Their events are
   `HOLIDAY_EVENTS` in `events.ts` (`holiday` instead of `weekdays`); the closest
