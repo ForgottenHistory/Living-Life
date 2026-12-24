@@ -36,6 +36,10 @@
 			displayName = null;
 			displayTags = null;
 			displayData = null;
+			// The picture just uploaded, and what was said about it, were the last one's
+			imagePreview = null;
+			error = null;
+			success = null;
 		}
 	});
 
@@ -180,7 +184,9 @@
 	async function handleImageChange(event: Event) {
 		const input = event.target as HTMLInputElement;
 		const file = input.files?.[0];
-		if (!file) return;
+		if (!file || !character) return;
+		// Whose picture it is, whoever's profile is open by the time it's saved
+		const characterId = character.id;
 
 		if (!file.type.startsWith('image/')) {
 			error = 'Please select a valid image file';
@@ -201,7 +207,7 @@
 				const base64Image = e.target?.result as string;
 
 				try {
-					const response = await fetch(`/api/characters/${character?.id}/image`, {
+					const response = await fetch(`/api/characters/${characterId}/image`, {
 						method: 'PUT',
 						headers: { 'Content-Type': 'application/json' },
 						body: JSON.stringify({ imageData: base64Image })
@@ -209,9 +215,11 @@
 
 					if (!response.ok) throw new Error('Failed to update image');
 
-					imagePreview = base64Image;
-					success = 'Character image updated successfully!';
-					setTimeout(() => (success = null), 3000);
+					if (character?.id === characterId) {
+						imagePreview = base64Image;
+						success = 'Character image updated successfully!';
+						setTimeout(() => (success = null), 3000);
+					}
 					if (onUpdate) onUpdate();
 				} catch (err) {
 					console.error('Failed to save image:', err);

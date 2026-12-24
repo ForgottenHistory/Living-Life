@@ -2,7 +2,8 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { characters } from '$lib/server/db/schema';
-import { eq } from 'drizzle-orm';
+import { generateThumbnail } from '$lib/server/utils/thumbnail';
+import { and, eq } from 'drizzle-orm';
 
 export const PUT: RequestHandler = async ({ params, request, cookies }) => {
 	const userId = cookies.get('userId');
@@ -19,11 +20,13 @@ export const PUT: RequestHandler = async ({ params, request, cookies }) => {
 			return json({ error: 'Invalid image data' }, { status: 400 });
 		}
 
-		// Update character image
+		// The thumbnail goes with it: most of the app shows that one. If it can't
+		// be made, none (the full image is shown instead) rather than the old one
+		const thumbnailData = await generateThumbnail(imageData);
 		await db
 			.update(characters)
-			.set({ imageData })
-			.where(eq(characters.id, characterId));
+			.set({ imageData, thumbnailData })
+			.where(and(eq(characters.id, characterId), eq(characters.userId, parseInt(userId))));
 
 		return json({ success: true });
 	} catch (error) {
