@@ -1,5 +1,21 @@
 @import 'tailwindcss';
 
+/* iPhone emoji, from scripts/get_emoji_font.py (not in git; without the file
+ * the system's emoji show). Tailwind's sans stack already names this font. */
+@font-face {
+	font-family: 'Apple Color Emoji';
+	src:
+		local('Apple Color Emoji'),
+		url('/fonts/AppleColorEmoji.ttf') format('truetype');
+	font-display: swap;
+}
+
+@theme {
+	--font-mono:
+		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace,
+		'Apple Color Emoji';
+}
+
 /* Monochrome Theme - black and white, no hue accent.
  * The location art carries the colour; the UI stays out of its way.
  * Hue only where it means something: status, phases of the day, need levels.

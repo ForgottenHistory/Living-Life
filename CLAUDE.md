@@ -58,6 +58,9 @@ art carries the colour. **All colours go through custom properties in
 - **The arcade** on the home computer is colourful too, but quieter than the
   casino: `--arcade-*` / `.arcade-*` in `app.css`. The game canvases read
   those colours through `arcadeColors()` (`computer/arcade/draw.ts`).
+- **Emoji are the iPhone's**, app-wide, through the web font `'Apple Color
+  Emoji'` in `app.css`. The font is Apple's, so it's gitignored: fetch it with
+  `python scripts/get_emoji_font.py`. **Never commit it** (the repo is public).
 - `src/routes/hero/` is a standalone banner; ignore it for theming.
 
 ## Core rules of the game
@@ -334,7 +337,8 @@ All in `D:\Stuff\Coding\AI\`, same stack. Read the real code before porting.
 ## Commands
 
 First run: `npm install`, `npx drizzle-kit push`, copy `.env.example` to
-`.env`, `npm run dev`.
+`.env`, `npm run dev`. For iPhone emoji:
+`pip install fonttools uharfbuzz`, `python scripts/get_emoji_font.py`.
 
 ```bash
 npm run dev       # dev server
