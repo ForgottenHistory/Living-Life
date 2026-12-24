@@ -13,6 +13,7 @@
 	import UnknownThread from '$lib/components/apps/UnknownThread.svelte';
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { hourLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
+	import { DELIVERY_APP_NAME, orderOf } from '$lib/game/delivery';
 	import { getHome } from '$lib/game/homes';
 	import { roommateShare } from '$lib/game/homeLife';
 	import { isDuringShift, jobFor, nextShift } from '$lib/game/jobs';
@@ -25,6 +26,7 @@
 
 	import BusinessCard from './BusinessCard.svelte';
 	import CareerPanel from './CareerPanel.svelte';
+	import DeliveryPanel from './DeliveryPanel.svelte';
 	import GoalsPanel from './GoalsPanel.svelte';
 	import HousingPanel from './HousingPanel.svelte';
 	import LifeFeed from './LifeFeed.svelte';
@@ -202,6 +204,7 @@
 		| 'business'
 		| 'reputation'
 		| 'goals'
+		| 'delivery'
 		| 'memories';
 
 	interface App {
@@ -228,6 +231,8 @@
 		reputation: ['M15 12a3 3 0 11-6 0 3 3 0 016 0z', 'M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'],
 		goals: ['M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9'],
 		memories: ['M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
+		// A takeaway bag
+		delivery: ['M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z'],
 		spark: ['M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z'],
 		casino: ['M7 3h10a4 4 0 014 4v10a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4z', 'M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01'],
 		lens: ['M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z', 'M15 13a3 3 0 11-6 0 3 3 0 016 0z']
@@ -237,12 +242,16 @@
 		data.business.owned.reduce((sum, b) => sum + b.staff.filter((s) => s.raiseAsked !== null).length, 0)
 	);
 
+	// Food you've ordered in: a badge once it's at your door
+	let order = $derived(orderOf(game));
+
 	// The home screen's grid, then the dock (the four you reach for most)
 	let grid = $derived<App[]>([
 		{ id: 'news', label: 'News', icon: [...ICONS.news] },
 		{ id: 'career', label: 'Career', icon: [...ICONS.career] },
 		{ id: 'skills', label: 'Skills', icon: [...ICONS.skills] },
 		{ id: 'people', label: 'People', icon: [...ICONS.people] },
+		{ id: 'delivery', label: DELIVERY_APP_NAME, icon: [...ICONS.delivery], badge: order && order.dueAt === null ? 1 : 0 },
 		{ id: 'markets', label: 'Markets', icon: [...ICONS.markets] },
 		{ id: 'hopium', label: 'Hopium', icon: [...ICONS.hopium] },
 		{ id: 'business', label: 'Business', icon: [...ICONS.business], badge: raisesAsked },
@@ -1009,6 +1018,8 @@
 								{/if}
 							{:else if app === 'reputation'}
 								<UnderworldCard {game} view={data.underworld} />
+							{:else if app === 'delivery'}
+								<DeliveryPanel {game} part="app" />
 							{:else if app === 'goals'}
 								<GoalsPanel {game} goals={data.goals} />
 							{:else if app === 'memories'}

@@ -406,6 +406,11 @@ export const games = sqliteTable('games', {
 	gymMemberUntilDay: integer('gym_member_until_day'),
 	// Meals' worth of groceries in the cupboard, for cooking at home.
 	groceries: integer('groceries').notNull().default(0),
+	// Food delivery ($lib/game/delivery.ts): the meal you've ordered in (a meal
+	// id; null = nothing ordered) and when it reaches your door (absMinutes;
+	// null once it's there, waiting for you to eat it).
+	deliveryMealId: text('delivery_meal_id'),
+	deliveryDueAt: integer('delivery_due_at'),
 	// Creativity: minutes of practice toward the next finished piece, and finished pieces to sell.
 	artProgress: integer('art_progress').notNull().default(0),
 	artPieces: integer('art_pieces').notNull().default(0),
