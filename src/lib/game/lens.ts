@@ -24,6 +24,11 @@ export function postPhoto(locationId: string, hour: number): string | null {
 	return sceneImage(getLocation(locationId), hour);
 }
 
+// ── What people remember ──
+
+/** Days your posts stay on the mind of people who saw them (texts and encounters). */
+export const LENS_TALK_DAYS = 3;
+
 // ── Hashtags and trends ──
 
 /** Reach a trending tag in your caption adds (once, however many you use). */

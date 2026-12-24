@@ -21,6 +21,7 @@ import { rivalService } from './rivalService';
 import { twistTalkLines } from './twistTalk';
 import { tieService } from './tieService';
 import { fightTalkLines } from './fightTalk';
+import { lensTalkLines } from './lensTalk';
 import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -427,6 +428,8 @@ class PeopleService {
 		lines.push(...(await tieService.lines(game, character)));
 		// Your latest fight, and where you stand at the fight club: what shows, and what contacts have heard
 		lines.push(...(await fightTalkLines(game, char, userName, contact !== null)));
+		// Your posts on Lens they've seen, and what they said under them
+		lines.push(...(await lensTalkLines(game, character, userName, { isContact: contact !== null, met })));
 		return lines;
 	}
 

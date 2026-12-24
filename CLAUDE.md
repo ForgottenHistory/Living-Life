@@ -209,7 +209,8 @@ Read the code for details; these are the entry points and the non-obvious bits.
   `socialService.ts`): matches are contacts with a pseudo location
   (`'app:spark'`, `'app:lens'`; read through `metPlaceLabel`). Match chance is
   never shown to the player. Lens posts stay hidden until the Content LLM has
-  written them; no phone badge for Lens.
+  written them; no phone badge for Lens. Contacts, followers and commenters
+  know your posts of the last days in texts and encounters (`lensTalk.ts`).
   Bios (`bioService.ts`, `dating_bios`) are one per character for every life and
   both apps, edited in the character profile; without one, a trimmed description.
 
