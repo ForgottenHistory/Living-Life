@@ -739,7 +739,38 @@ body {
 	0%, 100% { box-shadow: inset 0 0 40px color-mix(in srgb, var(--hack-red) 15%, transparent); }
 	50% { box-shadow: inset 0 0 90px color-mix(in srgb, var(--hack-red) 45%, transparent); }
 }
-.hack-range { accent-color: var(--hack-green); }
+/* A dial, drawn whole: browsers draw their own very differently. `--fill` is how far along it is. */
+.hack-range {
+	appearance: none;
+	height: 1.5rem;
+	background: transparent;
+	cursor: pointer;
+	--hack-track: linear-gradient(to right, var(--hack-green) var(--fill, 0%), var(--hack-line) var(--fill, 0%));
+}
+.hack-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--hack-track); }
+.hack-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--hack-track); }
+.hack-range::-webkit-slider-thumb {
+	appearance: none;
+	width: 0.75rem;
+	height: 1.25rem;
+	margin-top: calc(2px - 0.625rem);
+	border: 2px solid var(--hack-green);
+	border-radius: 3px;
+	background: var(--hack-bg);
+	box-shadow: 0 0 8px color-mix(in srgb, var(--hack-green) 45%, transparent);
+}
+.hack-range::-moz-range-thumb {
+	box-sizing: border-box;
+	width: 0.75rem;
+	height: 1.25rem;
+	border: 2px solid var(--hack-green);
+	border-radius: 3px;
+	background: var(--hack-bg);
+	box-shadow: 0 0 8px color-mix(in srgb, var(--hack-green) 45%, transparent);
+}
+.hack-range:hover::-webkit-slider-thumb, .hack-range:active::-webkit-slider-thumb { background: var(--hack-green); }
+.hack-range:hover::-moz-range-thumb, .hack-range:active::-moz-range-thumb { background: var(--hack-green); }
+.hack-range:focus-visible { outline: 1px solid var(--hack-green); outline-offset: 2px; border-radius: 3px; }
 
 /* ── Undertow, the dark market (UndertowApp.svelte) ── */
 .tide-bg {

@@ -64,7 +64,7 @@
 		{#each DIALS as dial (dial.id)}
 			<label class="block">
 				<span class="hack-heading flex justify-between"><span>{dial.label}</span><span class="tabular-nums hack-green">{mine[dial.id]}</span></span>
-				<input type="range" min="0" max="100" step="1" bind:value={mine[dial.id]} class="hack-range w-full mt-2" />
+				<input type="range" min="0" max="100" step="1" bind:value={mine[dial.id]} class="hack-range w-full mt-1" style="--fill: {mine[dial.id]}%" />
 			</label>
 		{/each}
 	</div>
