@@ -196,7 +196,9 @@ const followsYouBy = (f: Pick<SocialFollow, 'followsYou' | 'followedDay' | 'foll
 class SocialService {
 	private loggedLlmFailure = false;
 	/** Posts and comments being written right now (`post:<id>`, `comment:<id>`). */
-	private writing = new Set<string>();
+	private writing = new Map<string, Promise<void>>();
+	/** The last comment lined up under each post, for the next one to wait on. */
+	private lastComment = new Map<number, Promise<void>>();
 
 	/** Log the first Content LLM failure of a run; later ones stay quiet. */
 	private llmFailed(what: string, error: unknown): void {
@@ -209,12 +211,12 @@ class SocialService {
 	 * Have the Content LLM write something that's hidden until it's done
 	 * (`pending`): up to WRITE_TRIES tries, then it's dropped. The templated
 	 * line it was saved with never shows: shared by everyone, it read as
-	 * copy-paste. Once at a time per item.
+	 * copy-paste. Once at a time per item, and not before `after` is done.
 	 */
-	private write(key: string, what: string, run: () => Promise<void>, giveUp: () => Promise<unknown>): void {
+	private write(key: string, what: string, run: () => Promise<void>, giveUp: () => Promise<unknown>, after?: Promise<void>): void {
 		if (this.writing.has(key)) return;
-		this.writing.add(key);
-		(async () => {
+		const job = (async () => {
+			await after;
 			let lastError: unknown;
 			for (let i = 0; i < WRITE_TRIES; i++) {
 				try {
@@ -229,6 +231,7 @@ class SocialService {
 		})()
 			.catch((error) => console.error(`📸 Lens ${what}:`, error))
 			.finally(() => this.writing.delete(key));
+		this.writing.set(key, job);
 	}
 
 	private writePostLater(game: Game, userId: number, character: Poster, post: SocialPost, tag: string, kind: PostKind, other: string): void {
@@ -240,13 +243,26 @@ class SocialService {
 		);
 	}
 
-	private writeCommentLater(userId: number, posterName: string, character: Character, post: SocialPost, commentId: number): void {
+	/**
+	 * Comments wait for their post to be written (until then it holds a
+	 * templated line, which isn't what they're commenting on), and for the
+	 * comment before them, so each sees what the others said.
+	 */
+	private writeCommentLater(userId: number, posterName: string, character: Character, postId: number, commentId: number): void {
+		const key = `comment:${commentId}`;
+		if (this.writing.has(key)) return;
 		this.write(
-			`comment:${commentId}`,
+			key,
 			'comment',
-			() => this.writeComment(userId, posterName, character, post, commentId),
-			() => db.delete(socialComments).where(eq(socialComments.id, commentId))
+			() => this.writeComment(userId, posterName, character, postId, commentId),
+			() => db.delete(socialComments).where(eq(socialComments.id, commentId)),
+			this.lastComment.get(postId) ?? this.writing.get(`post:${postId}`)
 		);
+		const job = this.writing.get(key)!;
+		this.lastComment.set(postId, job);
+		job.finally(() => {
+			if (this.lastComment.get(postId) === job) this.lastComment.delete(postId);
+		});
 	}
 
 	/**
@@ -282,7 +298,7 @@ class SocialService {
 			const character = byId.get(comment.characterId!);
 			if (!character) continue;
 			const posterName = post.characterId === null ? userName : (byId.get(post.characterId)?.name ?? '');
-			this.writeCommentLater(userId, posterName, character, post, comment.id);
+			this.writeCommentLater(userId, posterName, character, post.id, comment.id);
 		}
 	}
 
@@ -530,7 +546,7 @@ class SocialService {
 				.insert(socialComments)
 				.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(post), pending: true })
 				.returning();
-			this.writeCommentLater(userId, poster.name, person, post, comment.id);
+			this.writeCommentLater(userId, poster.name, person, post.id, comment.id);
 		}
 	}
 
@@ -767,7 +783,7 @@ class SocialService {
 					.insert(socialComments)
 					.values({ postId: post.id, characterId: person.id, content: pick(TEMPLATE_COMMENTS), ...later(nowOf(game)), pending: true })
 					.returning();
-				this.writeCommentLater(userId, userName, person, post, comment.id);
+				this.writeCommentLater(userId, userName, person, post.id, comment.id);
 			}
 		}
 
@@ -782,8 +798,32 @@ class SocialService {
 		}
 	}
 
-	/** Rewrite a templated comment on your post in the commenter's voice (`content_social_comment.txt`). */
-	private async writeComment(userId: number, userName: string, character: Character, post: SocialPost, commentId: number): Promise<void> {
+	/** Write someone's comment on a post in their voice (`content_social_comment.txt`). */
+	private async writeComment(userId: number, userName: string, character: Character, postId: number, commentId: number): Promise<void> {
+		// Read now, not when the comment was lined up: the post has been written since
+		const [post] = await db.select().from(socialPosts).where(eq(socialPosts.id, postId)).limit(1);
+		// Dropped (its comments went with it), or still to be written (`retryPending` comes back to it)
+		if (!post || post.pending) return;
+		const others = await db
+			.select({ content: socialComments.content })
+			.from(socialComments)
+			.where(and(eq(socialComments.postId, postId), eq(socialComments.pending, false)))
+			.orderBy(socialComments.id);
+		// Their last few comments elsewhere, so they don't lean on the same line
+		const recent = await db
+			.select({ content: socialComments.content })
+			.from(socialComments)
+			.innerJoin(socialPosts, eq(socialComments.postId, socialPosts.id))
+			.where(
+				and(
+					eq(socialPosts.gameId, post.gameId),
+					ne(socialPosts.id, postId),
+					eq(socialComments.characterId, character.id),
+					eq(socialComments.pending, false)
+				)
+			)
+			.orderBy(desc(socialComments.id))
+			.limit(RECENT_POSTS_SHOWN);
 		const prompt = fillPrompt(await readPrompt('content_social_comment'), {
 			char: character.name,
 			user: userName,
@@ -791,7 +831,9 @@ class SocialService {
 			post: post.content,
 			place: getLocation(post.locationId).name,
 			photo: post.photo ? 'yes' : '',
-			description: descriptionOf(character)
+			description: descriptionOf(character),
+			others: others.map((c) => `- ${c.content}`).join('\n'),
+			recent: recent.map((c) => `- ${c.content}`).join('\n')
 		});
 		const settings = await contentLlmSettingsService.getUserSettings(userId);
 		const result = await callLlm({

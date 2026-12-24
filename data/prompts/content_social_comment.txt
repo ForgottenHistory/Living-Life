@@ -6,11 +6,28 @@
 WHO {{char}} IS:
 {{description}}
 
+{{#if others}}
+ALREADY COMMENTED UNDER THIS POST, by other people:
+{{others}}
+{{/if}}
+
+{{#if recent}}
+{{char}}'S LAST COMMENTS ON OTHER POSTS:
+{{recent}}
+{{/if}}
+
 Write {{char}}'s comment, in their voice: one short line, like a real comment
 under a friend's post (an emoji is fine if it suits them).
 
 Rules:
-- About what {{user}} posted.
+- About what {{user}} posted: pick up on something specific in it.
+{{#if others}}
+- Say something different from the comments already there: another angle,
+  another joke, other words, another opening.
+{{/if}}
+{{#if recent}}
+- Don't reuse the phrases, openings or jokes of {{char}}'s last comments.
+{{/if}}
 - Keep it clean: nothing explicit.
 
 Output ONLY the comment, nothing else. No quotes, no name, no label.
