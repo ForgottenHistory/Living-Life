@@ -17,9 +17,6 @@ casino, Hopium meme coins), businesses, the underworld, the fight club, Spark an
 goals and seasons, the home computer, random encounters with encounter chat,
 the arcade, and the phone (contacts, texting, photos, texts from strangers).
 
-Places without art yet: `realty`, the four homes above the studio, `market`,
-`college`, `wheels`, `boutique`, `casino`, `station`, `electronics`, `fightclub`.
-
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only. Anything above that is a regression.
 
@@ -300,6 +297,11 @@ the prompt from `city.ts`; candidates in `art/scenes/` with a
 spell out what differs. Pick in `art/scenes/chosen.json`, publish with
 `scripts/publish_scenes.py` (WebP). `sceneImage(location, hour)` gives the
 path; pages hide missing art.
+
+Newer places were made with the user's ChatGPT instead, through Codex on their
+PC (`codex exec` or the `codex:codex-rescue` agent): prompts and steps in
+`art/scenes/codex/`, results converted by hand to 1365×768 WebP in
+`static/scenes/`. **When the user says ChatGPT, this is the way.**
 
 ## Database
 
