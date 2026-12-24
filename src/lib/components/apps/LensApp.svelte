@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import MoneyHeader from '$lib/components/game/MoneyHeader.svelte';
@@ -50,6 +50,8 @@
 	let tab = $state<LensTab>('home');
 	let views = $state<View[]>([]);
 	let view = $derived(views.at(-1) ?? null);
+	// How far down each page under the open view was left (the tab's first), for Back
+	let leftAt: number[] = [];
 	let busy = $state<string | null>(null);
 	let error = $state<string | null>(null);
 	let notice = $state<{ text: string; href?: string; link?: string } | null>(null);
@@ -121,13 +123,27 @@
 		story = index;
 	}
 
+	/** What scrolls the app: the phone's screen, the computer's window or the page. */
+	function scroller(): HTMLElement | null {
+		let el = top?.parentElement ?? null;
+		while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+		return el;
+	}
+
+	/** Scroll there once what's on screen has changed. */
+	async function scrollTo(y: number) {
+		await tick();
+		scroller()?.scrollTo(0, y);
+	}
+
 	function scrollUp() {
-		top?.scrollIntoView({ block: 'nearest' });
+		scrollTo(0);
 	}
 
 	function go(next: LensTab) {
 		tab = next;
 		views = [];
+		leftAt = [];
 		error = null;
 		notice = null;
 		if (next === 'activity') {
@@ -140,6 +156,7 @@
 
 	function push(next: View) {
 		story = null;
+		leftAt.push(scroller()?.scrollTop ?? 0);
 		views = [...views, next];
 		error = null;
 		scrollUp();
@@ -147,7 +164,7 @@
 
 	function back() {
 		views = views.slice(0, -1);
-		scrollUp();
+		scrollTo(leftAt.pop() ?? 0);
 	}
 
 	/** The phone's back button: up a level in here, or false when already at the top. */
@@ -206,7 +223,7 @@
 			const said = describe(path, result);
 			if (said) notice = said;
 			if (path === 'message') window.dispatchEvent(new CustomEvent('contactsUpdated'));
-			if (path === 'delete' && view?.kind === 'post') views = views.slice(0, -1);
+			if (path === 'delete' && view?.kind === 'post') back();
 			await invalidateAll();
 			return result as Record<string, unknown>;
 		} catch {
@@ -235,20 +252,12 @@
 
 	// Home is everyone's recent posts; people you don't follow yet show as Suggested
 	let homeFeed = $derived(data.posts);
-	let viewPost = $derived(view?.kind === 'post' ? data.posts.find((p) => p.id === view.id) : undefined);
-	let tagPosts = $derived(view?.kind === 'tag' ? data.posts.filter((p) => tagsIn(p.content).includes(view.tag.toLowerCase())) : []);
-	let viewTitle = $derived(
-		!view
-			? ''
-			: view.kind === 'tag'
-				? view.tag
-				: view.kind === 'post'
-					? 'Post'
-					: view.id === null
-						? data.me.name
-						: (accountsById.get(view.id)?.name ?? 'Profile')
-	);
-	let tagTrend = $derived(view?.kind === 'tag' ? data.trends.find((t) => t.tag.toLowerCase() === view.tag.toLowerCase()) : undefined);
+
+	function titleOf(view: View): string {
+		if (view.kind === 'tag') return view.tag;
+		if (view.kind === 'post') return 'Post';
+		return view.id === null ? data.me.name : (accountsById.get(view.id)?.name ?? 'Profile');
+	}
 </script>
 
 {#snippet figure()}
@@ -324,74 +333,84 @@
 				{/if}
 			</div>
 
-			{#if view}
-				<div class="flex items-center gap-2 mb-4">
-					<button
-						type="button"
-						class="p-1.5 -ml-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
-						onclick={back}
-						aria-label="Back"
-					>
-						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-						</svg>
-					</button>
-					<h2 class="text-base font-semibold text-[var(--text-primary)] truncate">{viewTitle}</h2>
-				</div>
+			<!-- Whatever is under the open view stays as you left it, only hidden -->
+			<div hidden={view !== null}>
+				{#if tab === 'home'}
+					{#if storyGroups.length > 0}
+						<div class="flex gap-4 overflow-x-auto pb-4 mb-1 -mx-1 px-1" aria-label="Stories">
+							{#each storyGroups as group, i (group.characterId ?? 'me')}
+								<button type="button" class="flex flex-col items-center gap-1 w-16 flex-shrink-0" onclick={() => playStories(i)}>
+									<Avatar image={group.image} name={group.name} size="w-14 h-14" text="text-xl" ring={storySeen(group) ? 'seen' : 'new'} mine={group.characterId === null} />
+									<span class="w-full text-[0.7rem] text-center truncate {storySeen(group) ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}">
+										{group.characterId === null ? 'Your story' : group.name}
+									</span>
+								</button>
+							{/each}
+						</div>
+					{/if}
 
-				{#if view.kind === 'profile'}
-					{#key view.id}
-						<ProfileView {data} characterId={view.id} />
-					{/key}
-				{:else if view.kind === 'post'}
-					{#if viewPost}
-						<PostCard post={viewPost} {data} open />
-					{:else}
-						<p class="text-sm text-[var(--text-muted)]">That post is gone.</p>
-					{/if}
-				{:else}
-					<p class="mb-4 text-sm text-[var(--text-muted)]">
-						{#if tagTrend}Trending today: {tagTrend.why} · {countLabel(tagTrend.posts)} posts in the city.{:else}Not trending today.{/if}
-						{tagPosts.length} this week.
-					</p>
-					{#if tagPosts.length === 0}
-						<p class="text-sm text-[var(--text-muted)]">Nobody has used it lately. Be the first.</p>
-					{:else}
-						{@render feed(tagPosts)}
-					{/if}
-				{/if}
-			{:else if tab === 'home'}
-				{#if storyGroups.length > 0}
-					<div class="flex gap-4 overflow-x-auto pb-4 mb-1 -mx-1 px-1" aria-label="Stories">
-						{#each storyGroups as group, i (group.characterId ?? 'me')}
-							<button type="button" class="flex flex-col items-center gap-1 w-16 flex-shrink-0" onclick={() => playStories(i)}>
-								<Avatar image={group.image} name={group.name} size="w-14 h-14" text="text-xl" ring={storySeen(group) ? 'seen' : 'new'} mine={group.characterId === null} />
-								<span class="w-full text-[0.7rem] text-center truncate {storySeen(group) ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}">
-									{group.characterId === null ? 'Your story' : group.name}
-								</span>
-							</button>
-						{/each}
+					<Composer {data} onPosted={() => scrollUp()} />
+
+					<div class="mt-5">
+						{#if homeFeed.length === 0}
+							<p class="text-sm text-[var(--text-muted)]">
+								Nothing yet. People post as the day goes on (from 08:00), or post something yourself.
+							</p>
+						{:else}
+							{@render feed(homeFeed)}
+						{/if}
 					</div>
+				{:else if tab === 'explore'}
+					<ExploreTab {data} />
+				{:else if tab === 'activity'}
+					<ActivityTab {data} seenTo={activitySince} />
+				{:else}
+					<ProfileView {data} characterId={null} />
 				{/if}
+			</div>
+			{#each views as view, depth (depth)}
+				<div hidden={depth < views.length - 1}>
+					<div class="flex items-center gap-2 mb-4">
+						<button
+							type="button"
+							class="p-1.5 -ml-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
+							onclick={back}
+							aria-label="Back"
+						>
+							<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+							</svg>
+						</button>
+						<h2 class="text-base font-semibold text-[var(--text-primary)] truncate">{titleOf(view)}</h2>
+					</div>
 
-				<Composer {data} onPosted={() => scrollUp()} />
-
-				<div class="mt-5">
-					{#if homeFeed.length === 0}
-						<p class="text-sm text-[var(--text-muted)]">
-							Nothing yet. People post as the day goes on (from 08:00), or post something yourself.
-						</p>
+					{#if view.kind === 'profile'}
+						{#key view.id}
+							<ProfileView {data} characterId={view.id} />
+						{/key}
+					{:else if view.kind === 'post'}
+						{@const viewPost = data.posts.find((p) => p.id === view.id)}
+						{#if viewPost}
+							<PostCard post={viewPost} {data} open />
+						{:else}
+							<p class="text-sm text-[var(--text-muted)]">That post is gone.</p>
+						{/if}
 					{:else}
-						{@render feed(homeFeed)}
+						{@const tag = view.tag.toLowerCase()}
+						{@const tagPosts = data.posts.filter((p) => tagsIn(p.content).includes(tag))}
+						{@const tagTrend = data.trends.find((t) => t.tag.toLowerCase() === tag)}
+						<p class="mb-4 text-sm text-[var(--text-muted)]">
+							{#if tagTrend}Trending today: {tagTrend.why} · {countLabel(tagTrend.posts)} posts in the city.{:else}Not trending today.{/if}
+							{tagPosts.length} this week.
+						</p>
+						{#if tagPosts.length === 0}
+							<p class="text-sm text-[var(--text-muted)]">Nobody has used it lately. Be the first.</p>
+						{:else}
+							{@render feed(tagPosts)}
+						{/if}
 					{/if}
 				</div>
-			{:else if tab === 'explore'}
-				<ExploreTab {data} />
-			{:else if tab === 'activity'}
-				<ActivityTab {data} seenTo={activitySince} />
-			{:else}
-				<ProfileView {data} characterId={null} />
-			{/if}
+			{/each}
 		</div>
 	</div>
 
