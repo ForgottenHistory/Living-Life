@@ -1,6 +1,6 @@
 /**
  * Meals. Prebuilt like jobs: each belongs to a location, and you eat it there
- * while the place is open. There's no food at home, so hunger sends you out.
+ * while the place is open, or have it brought home for more (delivery.ts).
  * Shared by client and server.
  */
 

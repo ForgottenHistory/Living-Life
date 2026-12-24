@@ -9,6 +9,8 @@ import './careerService';
 
 import './trainingService';
 
+import './deliveryService';
+
 import './peopleService';
 
 import './cityLifeService';

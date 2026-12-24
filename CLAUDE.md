@@ -133,6 +133,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
 - **Needs** (`needs.ts`, `meals.ts`): hunger and fatigue 0-100, higher is
   worse. Fatigue 100 passes you out at the end of an action. Meals only at
   places; cooking at home needs a kitchen and groceries.
+- **Food delivery** (`delivery.ts`, `deliveryService.ts`, `DeliveryPanel.svelte`,
+  the phone's Nosh): any meal in `MEALS` brought home for a service and delivery
+  fee, one order at a time. The catch-up `delivery` brings it to the door; waiting
+  for it and eating it are in Do here at home.
 - **Careers** (`jobs.ts`, `employmentService.ts`, `careerService.ts`): career
   ladders; `jobFor(game)` is the job you hold. Paid by the minute, one go per
   shift, missed shifts cost performance (3 in a row = fired), promotion at

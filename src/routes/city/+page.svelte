@@ -19,6 +19,7 @@
 	import { jobFor } from '$lib/game/jobs';
 
 	import TrainingPanel from '$lib/components/game/TrainingPanel.svelte';
+	import DeliveryPanel from '$lib/components/game/DeliveryPanel.svelte';
 
 
 	import CityLifePanel from '$lib/components/game/CityLifePanel.svelte';
@@ -806,7 +807,7 @@
 								{/each}
 							{/if}
 
-							<!-- Food: only out in the city, never at home, so hunger sends you out -->
+							<!-- Food: only out in the city (at home it's cooking, or what you've ordered in) -->
 							{#if mealsHere.length > 0}
 								<h3 class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] pt-3">Eat</h3>
 								{#each mealsHere as meal (meal.id)}
@@ -841,6 +842,9 @@
 							<HousingPanel {game} part="listings" />
 
 							<CareerPanel {game} part="here" />
+
+							<!-- What you've ordered in, at home -->
+							<DeliveryPanel {game} part="home" />
 
 							<TrainingPanel {game} enrollments={data.enrollments} />
 
