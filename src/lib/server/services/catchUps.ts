@@ -25,6 +25,9 @@ import './underworldService';
 
 import './fightService';
 
+import './hackService';
+import './undertowService';
+
 import './socialService';
 import './datingService';
 

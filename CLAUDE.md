@@ -15,7 +15,7 @@ skills and training, mini games, people from your routine, city life (events,
 news, transport, wardrobe), money (stocks, bank, credit, orders, lottery,
 casino, Hopium meme coins), businesses, the underworld, the fight club, Spark and Lens, life
 goals and seasons, the home computer, random encounters with encounter chat,
-the arcade, and the phone (contacts, texting, photos, texts from strangers).
+the arcade, hacking (Blackout) and its dark market (Undertow), and the phone (contacts, texting, photos, texts from strangers).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only. Anything above that is a regression.
@@ -58,6 +58,9 @@ art carries the colour. **All colours go through custom properties in
 - **The arcade** on the home computer is colourful too, but quieter than the
   casino: `--arcade-*` / `.arcade-*` in `app.css`. The game canvases read
   those colours through `arcadeColors()` (`computer/arcade/draw.ts`).
+- **Blackout and Undertow** have their own looks too: a green terminal
+  (`--hack-*` / `.hack-*`) and ink with violet (`--tide-*` / `.tide-*`), only
+  used by those two apps and what's in `components/computer/hacking/`.
 - **Emoji are the iPhone's**, app-wide, through the web font `'Apple Color
   Emoji'` in `app.css`. The font is Apple's, so it's gitignored: fetch it with
   `python scripts/get_emoji_font.py`. **Never commit it** (the repo is public).
@@ -205,6 +208,21 @@ Read the code for details; these are the entry points and the non-obvious bits.
   `ARCADE_WEEKLY_PRIZE` (catch-up `arcade`, rows marked `settled`). Sounds
   are Web Audio (`arcade/sounds.svelte.ts`, like the casino's); sparks,
   pop-ups and shake through `Effects` in `arcade/draw.ts`.
+- **Hacking and the dark market** (`hacking.ts`, `hackMarks.ts`, `undertow.ts`,
+  `hackService.ts`, `undertowService.ts`, `HackApp.svelte`,
+  `UndertowApp.svelte`): two computer-only apps. A hack is a network of locked
+  machines (three kinds of lock) against a trace that runs in **real time on
+  the server's clock**; the pure reducer `hackStep` moves the state in
+  `hack_sessions`, and `hackView` is all the client gets (**never send the
+  password or closed machines' contents**). What you took is only yours if you
+  disconnect before 100%; the in-game time is spent then. The computer's `power`
+  sets the targets, trace, copy speed and leech slots (`RIG`). Stolen private
+  files are written by the Content LLM (`content_hack_file.txt`) with an
+  authored fallback, and are true: `hackTalk.ts` puts them in the character's
+  scenarios. Money is VEIL (1 = $1) in `hackers.wallet`, washed into cash.
+  Catch-ups: `hacking` (leeches, a line left open) and `undertow` (parcels,
+  washes, jobs past due). A new mark, listing or job is only data; ids are
+  stored. Balance: `scripts/sim_hacks.ts`.
 - **Spark and Lens** (`apps.ts`, `spark.ts`, `lens.ts`, `datingService.ts`,
   `socialService.ts`): matches are contacts with a pseudo location
   (`'app:spark'`, `'app:lens'`; read through `metPlaceLabel`). Match chance is

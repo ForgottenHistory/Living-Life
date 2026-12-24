@@ -155,8 +155,9 @@ class UnderworldService {
 	 * The shared end of a clock-moving action: write `set` with the time
 	 * spent; roll an encounter here unless you passed out or `clear` (an
 	 * arrest, the heist); the usual background work; the caught-up game.
+	 * Hacking and Undertow's parcels end the same way.
 	 */
-	private async finish(game: Game, userId: number, spent: TimeSpent, set: Partial<Game>, clear = false): Promise<ActionResult> {
+	async finish(game: Game, userId: number, spent: TimeSpent, set: Partial<Game>, clear = false): Promise<ActionResult> {
 		const end = { ...spent.set, ...set };
 		const encounter =
 			spent.passedOut === null && !clear
@@ -173,6 +174,11 @@ class UnderworldService {
 		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
+	/** Heat from something that takes no time (a blackmail gone wrong, evidence mislaid). */
+	async addHeat(game: Game, amount: number): Promise<void> {
+		await db.update(games).set({ heat: addHeat(game.heat, amount), updatedAt: new Date() }).where(eq(games.id, game.id));
+	}
+
 	/**
 	 * Caught, after `spent` (the job's time): a fine, a record, heat. A first
 	 * offence you can pay for is booked and let go after BOOKING_MINUTES;
@@ -180,7 +186,7 @@ class UnderworldService {
 	 * CELL_RELEASE_HOUR. Either way you walk out of the station. Returns the
 	 * time spent in all and the columns to set.
 	 */
-	private async arrest(game: Game, spent: TimeSpent, fine: number, what: string) {
+	async arrest(game: Game, spent: TimeSpent, fine: number, what: string) {
 		const after = { ...game, ...spent.set };
 		const firstAndCanPay = game.criminalRecord === 0 && game.money >= fine;
 		const paid = Math.min(game.money, fine);

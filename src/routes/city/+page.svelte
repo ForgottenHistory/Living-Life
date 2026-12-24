@@ -871,7 +871,7 @@
 
 							<BusinessPanel {game} business={data.business} />
 
-							<UnderworldPanel {game} view={data.underworld} />
+							<UnderworldPanel {game} view={data.underworld} parcels={data.parcels} />
 
 							<HomeLifePanel {game} homeLife={data.homeLife} />
 						</div>

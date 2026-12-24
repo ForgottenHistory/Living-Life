@@ -11,6 +11,8 @@
  * - **Gigs** (freelance work found online) are the PC's own way to earn: they
  *   take time like a shift, pay by the skill they use, and a better computer
  *   pays more and opens the heavier ones.
+ * - **Hacking** (Blackout, `hacking.ts`): a better computer breaks into better
+ *   guarded targets, copies faster and gives you longer before the trace closes.
  */
 import type { SkillId } from './skills';
 
@@ -31,7 +33,7 @@ export const COMPUTERS: readonly Computer[] = [
 	{
 		id: 'laptop',
 		name: 'Refurbished Laptop',
-		pitch: 'A sturdy ex-office laptop with a new battery. Fine for email, spreadsheets and the odd video.',
+		pitch: 'A sturdy ex-office laptop with a new battery. Fine for email, spreadsheets, and the sort of people who use their pet as a password.',
 		price: 650,
 		power: 1,
 		specs: '4-core CPU · 8 GB RAM · 256 GB SSD · 14" screen'
@@ -39,7 +41,7 @@ export const COMPUTERS: readonly Computer[] = [
 	{
 		id: 'desktop',
 		name: 'Desktop Tower',
-		pitch: 'A proper tower with a big monitor, a keyboard that clicks and room to grow.',
+		pitch: 'A proper tower with a big monitor, a keyboard that clicks and room to grow. Quick enough to get past Hardened security, says the clerk, for no reason.',
 		price: 1800,
 		power: 2,
 		specs: '8-core CPU · 32 GB RAM · 1 TB SSD · 27" monitor'
@@ -47,7 +49,7 @@ export const COMPUTERS: readonly Computer[] = [
 	{
 		id: 'workstation',
 		name: 'Creator Workstation',
-		pitch: 'Two monitors, a graphics card that hums, and enough memory to edit film. Overkill for most.',
+		pitch: 'Two monitors, a graphics card that hums, and enough memory to edit film. Overkill for most. Opens anything, up to a Fortress.',
 		price: 4800,
 		power: 3,
 		specs: '16-core CPU · 64 GB RAM · 4 TB SSD · RTX graphics · two 32" monitors'

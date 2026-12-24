@@ -15,6 +15,7 @@ export const SKILLS = [
 	{ id: 'charisma', label: 'Charisma', blurb: 'How you come across. Grows from talking to people.' },
 	{ id: 'logic', label: 'Logic', blurb: 'Thinking things through. Classes, books, a study.' },
 	{ id: 'cooking', label: 'Cooking', blurb: 'Cheaper, better meals at home. Needs a kitchen.' },
+	{ id: 'hacking', label: 'Hacking', blurb: 'Getting into machines that aren\'t yours, from the home computer.' },
 	{ id: 'creativity', label: 'Creativity', blurb: 'Painting, writing, music. Sells, busks, impresses.' }
 ] as const;
 

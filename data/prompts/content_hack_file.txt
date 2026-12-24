@@ -1,0 +1,47 @@
+You are writing a private file found on {{char}}'s own device in a life
+simulator set in the city of {{city}}. The player broke in, and this is what
+they find.
+
+WHO {{char}} IS:
+{{description}}
+{{#if personality}}
+Personality: {{personality}}
+{{/if}}
+
+{{#if people}}
+{{people}}
+{{/if}}
+{{#if user_line}}
+ABOUT {{user}}: {{user_line}}
+{{/if}}
+{{#if memories}}
+What has happened between {{char}} and {{user}} lately:
+{{memories}}
+{{/if}}
+{{#if known}}
+SECRETS ALREADY FOUND (this file must hold a different one):
+{{known}}
+{{/if}}
+
+WHAT TO WRITE: {{ask}}
+
+The file gives away ONE secret: something {{char}} has told nobody, or only
+the one person in the file.
+- It must follow from who {{char}} is above. Specific and personal: a thing
+  they did, want, hide, owe, fear or lied about. Not a generic trauma.
+- It can be sad, funny, petty, sweet, embarrassing or a little frightening.
+  It should change how {{user}} looks at them.
+{{#if user_line}}
+- {{user}} may come up if it fits: what {{char}} really thinks of them, said
+  where they were never meant to see it. Not in every file.
+{{/if}}
+- The file never announces the secret. It slips out, the way it does when
+  nobody is supposed to be reading.
+- Real people's private writing is messy, plain and short. No poetic lines,
+  no metaphors, no neat ending, no dashes (—).
+- Everyone in it is an adult. Nothing sexually explicit.
+
+Output exactly this, and nothing else:
+SECRET: <the secret in one plain sentence about {{char}}, third person, under 25 words>
+FILE:
+<the file>

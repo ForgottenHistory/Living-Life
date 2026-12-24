@@ -22,6 +22,7 @@ import { twistTalkLines } from './twistTalk';
 import { tieService } from './tieService';
 import { fightTalkLines } from './fightTalk';
 import { lensTalkLines } from './lensTalk';
+import { hackTalkLines } from './hackTalk';
 import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
@@ -430,6 +431,8 @@ class PeopleService {
 		lines.push(...(await fightTalkLines(game, char, userName, contact !== null)));
 		// Your posts on Lens they've seen, and what they said under them
 		lines.push(...(await lensTalkLines(game, character, userName, { isContact: contact !== null, met })));
+		// What you've read on their devices, and whether they know somebody was in there
+		lines.push(...(await hackTalkLines(game, character, userName)));
 		return lines;
 	}
 

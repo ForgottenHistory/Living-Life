@@ -11,6 +11,7 @@ import '$lib/server/services/catchUps';
 import { businessService } from '$lib/server/services/businessService';
 import { propertyService } from '$lib/server/services/propertyService';
 
+import { undertowService } from '$lib/server/services/undertowService';
 import { underworldService } from '$lib/server/services/underworldService';
 import { fightService } from '$lib/server/services/fightService';
 
@@ -88,6 +89,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// The fixer's work, heat and the heist
 	const underworld = await underworldService.view(game, user.id);
 
+	// Parcels from the dark market left where you are
+	const parcels = await undertowService.parcelsHere(game);
+
 	// The fight club's ladder, and the fight you're in
 	const fightClub = await fightService.view(game);
 
@@ -120,6 +124,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		business,
 		property,
 		underworld,
+		parcels,
 		fightClub,
 		homeLife,
 		favours,

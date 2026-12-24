@@ -16,19 +16,23 @@
 	import NotesApp from '$lib/components/computer/NotesApp.svelte';
 	import TerminalApp from '$lib/components/computer/TerminalApp.svelte';
 	import SystemApp from '$lib/components/computer/SystemApp.svelte';
+	import HackApp from '$lib/components/computer/HackApp.svelte';
+	import UndertowApp from '$lib/components/computer/UndertowApp.svelte';
 	import MessagesApp from '$lib/components/computer/MessagesApp.svelte';
 	import { getLocation, sceneImage } from '$lib/game/city';
 	import { durationLabel, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 	import { formatMoney } from '$lib/game/money';
 	import { getComputer } from '$lib/game/computer';
+	import { HACK_APP_NAME } from '$lib/game/hacking';
+	import { UNDERTOW_NAME } from '$lib/game/undertow';
 
 	/**
 	 * The home computer: a desktop on the big screen. Apps open in windows you
 	 * can drag, resize, stack, minimise and maximise; the taskbar has the start
 	 * menu, what's open, your cash and the clock. Some apps are the phone's on
 	 * a bigger screen (Messages, Markets, Lens, Spark, Activity), the rest only
-	 * the computer has (Gigs, Arcade, Notes, Terminal, System). Shut down goes back to
-	 * the city page.
+	 * the computer has (Gigs, Blackout, Undertow, Arcade, Notes, Terminal, System).
+	 * Shut down goes back to the city page.
 	 */
 	let { data }: { data: PageData } = $props();
 
@@ -52,10 +56,12 @@
 		notes: ['M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'],
 		terminal: ['M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
 		system: ['M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
+		blackout: ['M12 3c-4.500 0-7 3-7 7 0 5 3 11 7 11s7-6 7-11c0-4-2.500-7-7-7z', 'M8 10.500c1.200-.700 2.300-.500 3 .700-1.200.800-2.300.600-3-.700zM16 10.500c-1.200-.700-2.300-.500-3 .700 1.200.800 2.300.600 3-.700zM9.500 16c1.600.900 3.400.900 5 0'],
+		undertow: ['M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0', 'M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0', 'M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0'],
 		power: ['M5.636 5.636a9 9 0 1012.728 0M12 3v9']
 	} as const;
 
-	type AppId = 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'arcade' | 'notes' | 'terminal' | 'system';
+	type AppId = 'messages' | 'markets' | 'lens' | 'spark' | 'activity' | 'gigs' | 'blackout' | 'undertow' | 'arcade' | 'notes' | 'terminal' | 'system';
 
 	interface App {
 		id: AppId;
@@ -69,6 +75,8 @@
 
 	const APPS: readonly App[] = [
 		{ id: 'gigs', label: 'Gigs', icon: ICONS.gigs, pcOnly: true, size: { w: 980, h: 640 } },
+		{ id: 'blackout', label: HACK_APP_NAME, icon: ICONS.blackout, pcOnly: true, size: { w: 1180, h: 760 } },
+		{ id: 'undertow', label: UNDERTOW_NAME, icon: ICONS.undertow, pcOnly: true, size: { w: 1020, h: 720 } },
 		{ id: 'arcade', label: 'Arcade', icon: ICONS.arcade, pcOnly: true, size: { w: 1100, h: 760 } },
 		{ id: 'notes', label: 'Notes', icon: ICONS.notes, pcOnly: true, size: { w: 760, h: 520 } },
 		{ id: 'terminal', label: 'Terminal', icon: ICONS.terminal, pcOnly: true, size: { w: 680, h: 420 } },
@@ -81,8 +89,8 @@
 	];
 	const appOf = (id: AppId) => APPS.find((a) => a.id === id)!;
 
-	// The bigger phone apps fetch what their pages load
-	const BIG_APPS = ['markets', 'spark', 'lens'] as const;
+	// The bigger phone apps fetch what their pages load, and so do Blackout and Undertow
+	const BIG_APPS = ['markets', 'spark', 'lens', 'blackout', 'undertow'] as const;
 	type BigApp = (typeof BIG_APPS)[number];
 	const isBig = (id: AppId): id is BigApp => (BIG_APPS as readonly string[]).includes(id);
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -330,6 +338,10 @@
 							<div class="flex justify-center py-10" role="status" aria-label="Loading">
 								<div class="w-6 h-6 border-2 border-[var(--text-primary)] border-t-transparent rounded-full animate-spin"></div>
 							</div>
+						{:else if win.app === 'blackout'}
+							<HackApp {game} data={appData.blackout} reload={() => loadApp('blackout')} openMarket={() => launch('undertow')} />
+						{:else if win.app === 'undertow'}
+							<UndertowApp {game} data={appData.undertow} openBlackout={() => launch('blackout')} />
 						{:else}
 							<div class="h-full overflow-y-auto p-5 select-text">
 								{#if win.app === 'markets'}

@@ -10,7 +10,7 @@
 import type { Game } from '$lib/server/db/schema';
 import { getHome } from './homes';
 import { jobFor } from './jobs';
-import { SKILLS, skillLevels, levelWord } from './skills';
+import { SKILLS, skillLevels, levelWord, type SkillId } from './skills';
 import { getOutfit } from './wardrobe';
 import { getVehicle } from './transport';
 import { businessName, parseOwned } from './business';
@@ -27,9 +27,10 @@ export function profileLines(game: Game, userName: string): string[] {
 	const job = jobFor(game);
 	lines.push(job ? `${userName} works as a ${job.title.toLowerCase()}.` : `${userName} is out of work.`);
 
-	// Only what shows: skills at a decent level or better
+	// Only what shows: skills at a decent level or better (nobody can see hacking on you)
+	const HIDDEN: readonly SkillId[] = ['strength', 'fighting', 'hacking'];
 	const levels = skillLevels(game.skills);
-	const notable = SKILLS.filter((s) => s.id !== 'strength' && s.id !== 'fighting' && levels[s.id] >= 3).map((s) => `${levelWord(levels[s.id])} at ${s.label.toLowerCase()}`);
+	const notable = SKILLS.filter((s) => !HIDDEN.includes(s.id) && levels[s.id] >= 3).map((s) => `${levelWord(levels[s.id])} at ${s.label.toLowerCase()}`);
 	if (notable.length > 0) lines.push(`${userName} is ${notable.join(', ')}.`);
 	// Strength and fighting show on the body, not as something you're "good at"
 	if (levels.strength >= 3) lines.push(`${userName} is visibly ${levels.strength >= 7 ? 'very strong, built like a fighter' : 'strong'}.`);

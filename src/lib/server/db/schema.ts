@@ -1655,3 +1655,171 @@ export const fights = sqliteTable('fights', {
 });
 
 export type FightRow = typeof fights.$inferSelect;
+
+/**
+ * You as a hacker ($lib/game/hacking.ts, undertow.ts), one row per life from
+ * the first time you open Blackout: your handle, the VEIL in your wallet,
+ * the software you own (JSON ids) and the one-use kind (JSON id → how many),
+ * reputation, hacks done and times traced, the day the leeches have fed up to,
+ * and the last mark you hit and when, for the talk on Undertow's board.
+ */
+export const hackers = sqliteTable('hackers', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	handle: text('handle').notNull(),
+	wallet: real('wallet').notNull().default(0),
+	tools: text('tools').notNull().default('[]'),
+	supplies: text('supplies').notNull().default('{}'),
+	rep: integer('rep').notNull().default(0),
+	hacks: integer('hacks').notNull().default(0),
+	traced: integer('traced').notNull().default(0),
+	fedDay: integer('fed_day').notNull(),
+	lastMark: text('last_mark'),
+	lastMarkDay: integer('last_mark_day')
+});
+
+export type Hacker = typeof hackers.$inferSelect;
+
+/**
+ * The hack you're in, one per life, kept on the server so what you haven't
+ * found can't be read: who it's on (a character, or a mark's id), the
+ * contract it's for, when you connected (real time, ms: the trace runs on it)
+ * and the state (JSON HackState). Row gone = no hack under way.
+ */
+export const hackSessions = sqliteTable('hack_sessions', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+	markId: text('mark_id'),
+	contractId: integer('contract_id'),
+	startedAt: integer('started_at').notNull(),
+	state: text('state').notNull()
+});
+
+export type HackSession = typeof hackSessions.$inferSelect;
+
+/**
+ * Who you've hacked in a life, one row per target (`key`: "c:<character id>"
+ * or "m:<mark id>"): the day it opens up again, what you've taken this week
+ * (`takenWeek`), and for a character the day they noticed, what went missing,
+ * and whether they know it was you.
+ */
+export const hackTargets = sqliteTable(
+	'hack_targets',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+		openDay: integer('open_day').notNull(),
+		taken: real('taken').notNull().default(0),
+		takenWeek: integer('taken_week').notNull().default(0),
+		noticedDay: integer('noticed_day'),
+		lost: real('lost').notNull().default(0),
+		knowsYou: integer('knows_you', { mode: 'boolean' }).notNull().default(false)
+	},
+	(t) => [uniqueIndex('hack_targets_game_key').on(t.gameId, t.key)]
+);
+
+export type HackTargetRow = typeof hackTargets.$inferSelect;
+
+/**
+ * What you've stolen, in Blackout's Vault: a character's private files
+ * ('secret', written by the Content LLM: `pending` until it's done), data
+ * dumps, a mark's papers, and tips bought on Undertow. `secret` is the point
+ * of it in a line; `value` is what a broker pays before the day's demand.
+ * `state` is what you did with it.
+ */
+export const hackFiles = sqliteTable('hack_files', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	kind: text('kind').$type<'secret' | 'dump' | 'paper' | 'tip'>().notNull(),
+	characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+	markId: text('mark_id'),
+	// Which file of theirs it is (hacking.ts PERSONAL_FILES), for the writer
+	fileId: text('file_id'),
+	title: text('title').notNull(),
+	body: text('body').notNull().default(''),
+	secret: text('secret').notNull().default(''),
+	value: real('value').notNull().default(0),
+	pending: integer('pending', { mode: 'boolean' }).notNull().default(false),
+	state: text('state').$type<'kept' | 'sold' | 'leaked' | 'paid' | 'refused'>().notNull().default('kept'),
+	stateDay: integer('state_day'),
+	day: integer('day').notNull(),
+	hour: integer('hour').notNull(),
+	minute: integer('minute').notNull()
+});
+
+export type HackFile = typeof hackFiles.$inferSelect;
+
+// Leeches on people's bank accounts: what each brings in a day (VEIL), since
+// when, and what it has made. Found = row gone.
+export const hackLeeches = sqliteTable(
+	'hack_leeches',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+		daily: real('daily').notNull(),
+		sinceDay: integer('since_day').notNull(),
+		earned: real('earned').notNull().default(0)
+	},
+	(t) => [uniqueIndex('hack_leeches_game_key').on(t.gameId, t.key)]
+);
+
+export type HackLeech = typeof hackLeeches.$inferSelect;
+
+// Jobs you've taken on Undertow (undertow.ts jobOffers), as they were offered.
+export const hackContracts = sqliteTable(
+	'hack_contracts',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		offerId: text('offer_id').notNull(),
+		characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+		markId: text('mark_id'),
+		client: text('client').notNull(),
+		target: text('target').notNull(),
+		tier: integer('tier').notNull(),
+		brief: text('brief').notNull(),
+		file: text('file').notNull(),
+		after: text('after').notNull(),
+		reward: real('reward').notNull(),
+		dueDay: integer('due_day').notNull(),
+		state: text('state').$type<'open' | 'done' | 'expired'>().notNull().default('open')
+	},
+	(t) => [uniqueIndex('hack_contracts_game_offer').on(t.gameId, t.offerId)]
+);
+
+export type HackContract = typeof hackContracts.$inferSelect;
+
+/**
+ * What's on its way from Undertow: a parcel left at `locationId` (`readyAt`,
+ * absMinutes), or cash coming out of a slow wash ('wash', `amount` dollars).
+ * `ripoff` = it was never sent, which you find out when it should have come.
+ */
+export const undertowOrders = sqliteTable('undertow_orders', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	listingId: text('listing_id').notNull(),
+	amount: real('amount').notNull().default(0),
+	locationId: text('location_id'),
+	readyAt: integer('ready_at').notNull(),
+	ripoff: integer('ripoff', { mode: 'boolean' }).notNull().default(false),
+	state: text('state').$type<'coming' | 'ready' | 'done' | 'lost'>().notNull().default('coming')
+});
+
+export type UndertowOrder = typeof undertowOrders.$inferSelect;

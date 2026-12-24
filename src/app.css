@@ -151,6 +151,31 @@
 	--arcade-fruit-9: #86efac;
 	--arcade-fruit-10: #22c55e;
 
+	/* Blackout, the hacking app on the home computer: phosphor on black. Only
+	   .hack-* and computer/hacking/ use these. */
+	--hack-bg: #020806;
+	--hack-panel: rgba(4, 22, 14, 0.82);
+	--hack-line: #14472f;
+	--hack-text: #c3f7da;
+	--hack-dim: #74b392;
+	--hack-green: #34f5a0;
+	--hack-cyan: #67e8f9;
+	--hack-amber: #fbbf24;
+	--hack-red: #ff6b6b;
+	--hack-ink: #02130b;
+
+	/* Undertow, the dark market: ink and violet. Only .tide-* and UndertowApp use these. */
+	--tide-bg-from: #0a0714;
+	--tide-bg-to: #05070f;
+	--tide-panel: rgba(22, 16, 42, 0.8);
+	--tide-line: #362a5c;
+	--tide-text: #e5def7;
+	--tide-dim: #a59bc8;
+	--tide-violet: #b79cff;
+	--tide-gold: #e8c170;
+	--tide-red: #ff8080;
+	--tide-ink: #0a0714;
+
 	/* Sidebar */
 	--sidebar-bg: #000000;
 	--sidebar-hover: #141414;
@@ -609,4 +634,154 @@ body {
 @media (prefers-reduced-motion: reduce) {
 	.arcade-pop, .arcade-title { animation: none; }
 	.arcade-card, .arcade-card:hover, .arcade-btn:hover:not(:disabled) { transform: none; transition: none; }
+}
+
+/* ── Blackout, hacking on the home computer (HackApp.svelte, computer/hacking/) ──
+   A phosphor screen: scan lines, one faint sweep, red when they're close. */
+.hack-bg {
+	position: relative;
+	color: var(--hack-text);
+	font-family: var(--font-mono);
+	background:
+		radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--hack-green) 9%, transparent), transparent 60%),
+		var(--hack-bg);
+}
+.hack-bg::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 40;
+	pointer-events: none;
+	background: repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in srgb, black 16%, transparent) 2px 4px);
+	box-shadow: inset 0 0 90px color-mix(in srgb, black 55%, transparent);
+}
+.hack-panel {
+	background: var(--hack-panel);
+	border: 1px solid var(--hack-line);
+	border-radius: 0.375rem;
+}
+.hack-dim { color: var(--hack-dim); }
+.hack-green { color: var(--hack-green); }
+.hack-cyan { color: var(--hack-cyan); }
+.hack-amber { color: var(--hack-amber); }
+.hack-red { color: var(--hack-red); }
+.hack-glow { text-shadow: 0 0 10px color-mix(in srgb, currentColor 55%, transparent); }
+.hack-heading {
+	font-size: 0.68rem;
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+	color: var(--hack-dim);
+}
+.hack-btn, .hack-btn-alt {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	padding: 0.4rem 0.9rem;
+	border-radius: 0.25rem;
+	font-size: 0.8rem;
+	font-weight: 700;
+	white-space: nowrap;
+	border: 1px solid var(--hack-green);
+	transition: background 0.12s, color 0.12s, opacity 0.12s;
+}
+.hack-btn { color: var(--hack-ink); background: var(--hack-green); }
+.hack-btn:hover:not(:disabled) { background: var(--hack-text); }
+.hack-btn-alt { color: var(--hack-green); border-color: color-mix(in srgb, var(--hack-green) 45%, transparent); background: color-mix(in srgb, var(--hack-green) 7%, transparent); }
+.hack-btn-alt:hover:not(:disabled) { background: color-mix(in srgb, var(--hack-green) 20%, transparent); }
+.hack-btn-danger { color: var(--hack-red); border-color: color-mix(in srgb, var(--hack-red) 55%, transparent); background: color-mix(in srgb, var(--hack-red) 8%, transparent); }
+.hack-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--hack-red) 22%, transparent); }
+.hack-btn:disabled, .hack-btn-alt:disabled { opacity: 0.45; cursor: not-allowed; }
+.hack-input {
+	background: transparent;
+	color: var(--hack-green);
+	caret-color: var(--hack-green);
+	border-bottom: 1px solid var(--hack-line);
+	padding: 0.3rem 0.2rem;
+}
+.hack-input:focus { outline: none; border-color: var(--hack-green); }
+.hack-photo { filter: grayscale(1) contrast(1.15) sepia(1) hue-rotate(95deg) saturate(2.2) brightness(0.85); }
+/* Letters that slip sideways now and then */
+.hack-glitch { position: relative; display: inline-block; }
+.hack-glitch::before, .hack-glitch::after {
+	content: attr(data-text);
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	opacity: 0;
+}
+.hack-glitch::before { color: var(--hack-cyan); animation: hack-glitch 5s infinite steps(1); }
+.hack-glitch::after { color: var(--hack-red); animation: hack-glitch 5s infinite steps(1) reverse; }
+@keyframes hack-glitch {
+	0%, 91%, 100% { opacity: 0; transform: none; clip-path: inset(0); }
+	92% { opacity: 0.8; transform: translate(-3px, 1px); clip-path: inset(15% 0 55% 0); }
+	94% { opacity: 0.8; transform: translate(4px, -1px); clip-path: inset(60% 0 12% 0); }
+	96% { opacity: 0.7; transform: translate(-2px, 0); clip-path: inset(38% 0 40% 0); }
+}
+.hack-sweep {
+	background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hack-green) 10%, transparent));
+	animation: hack-sweep 7s linear infinite;
+}
+@keyframes hack-sweep {
+	from { left: -30%; }
+	to { left: 100%; }
+}
+.hack-flow { stroke-dasharray: 5 5; animation: hack-flow 0.7s linear infinite; }
+@keyframes hack-flow { to { stroke-dashoffset: -10; } }
+.hack-pulse { animation: hack-pulse 1.4s ease-in-out infinite; }
+@keyframes hack-pulse {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.45; }
+}
+/* The whole screen when they're close */
+.hack-alarm { animation: hack-alarm 0.9s ease-in-out infinite; }
+@keyframes hack-alarm {
+	0%, 100% { box-shadow: inset 0 0 40px color-mix(in srgb, var(--hack-red) 15%, transparent); }
+	50% { box-shadow: inset 0 0 90px color-mix(in srgb, var(--hack-red) 45%, transparent); }
+}
+.hack-range { accent-color: var(--hack-green); }
+
+/* ── Undertow, the dark market (UndertowApp.svelte) ── */
+.tide-bg {
+	color: var(--tide-text);
+	background:
+		radial-gradient(ellipse at 80% -10%, color-mix(in srgb, var(--tide-violet) 16%, transparent), transparent 55%),
+		radial-gradient(ellipse at 0% 110%, color-mix(in srgb, var(--tide-gold) 7%, transparent), transparent 50%),
+		linear-gradient(170deg, var(--tide-bg-from), var(--tide-bg-to));
+}
+.tide-panel { background: var(--tide-panel); border: 1px solid var(--tide-line); border-radius: 0.5rem; }
+.tide-dim { color: var(--tide-dim); }
+.tide-violet { color: var(--tide-violet); }
+.tide-gold { color: var(--tide-gold); }
+.tide-red { color: var(--tide-red); }
+.tide-heading { font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--tide-dim); }
+.tide-btn, .tide-btn-alt {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.4rem 0.9rem;
+	border-radius: 0.375rem;
+	font-size: 0.8rem;
+	font-weight: 700;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	border: 1px solid var(--tide-violet);
+	transition: background 0.12s, opacity 0.12s;
+}
+.tide-btn { color: var(--tide-ink); background: var(--tide-violet); }
+.tide-btn:hover:not(:disabled) { background: var(--tide-text); }
+.tide-btn-alt { color: var(--tide-violet); border-color: color-mix(in srgb, var(--tide-violet) 45%, transparent); background: transparent; }
+.tide-btn-alt:hover:not(:disabled) { background: color-mix(in srgb, var(--tide-violet) 16%, transparent); }
+.tide-btn:disabled, .tide-btn-alt:disabled { opacity: 0.45; cursor: not-allowed; }
+.tide-input {
+	background: color-mix(in srgb, black 35%, transparent);
+	color: var(--tide-text);
+	border: 1px solid var(--tide-line);
+	border-radius: 0.375rem;
+	padding: 0.4rem 0.6rem;
+}
+.tide-input:focus { outline: none; border-color: var(--tide-violet); }
+@media (prefers-reduced-motion: reduce) {
+	.hack-glitch::before, .hack-glitch::after, .hack-sweep, .hack-flow, .hack-pulse, .hack-alarm { animation: none; }
+	.hack-sweep { display: none; }
 }

@@ -1,0 +1,67 @@
+/**
+ * Checks Blackout's locks and money: that every grid can be solved, how often
+ * a sensible guesser gets the password, how long a trace lasts on each rig,
+ * and what a hack pays against the chance it's noticed. Run:
+ *   npx esbuild scripts/sim_hacks.ts --bundle --platform=node --outfile=/tmp/sim_hacks.cjs && node /tmp/sim_hacks.cjs
+ */
+import { SIPHON_SHARES, accountBalance, breachSolved, canPick, hackStep, lettersFit, noticeChance, personTier, startHack, traceMs, type BreachLock, type Cell, type HackState, type PasswordLock, type Rig, type Tier } from '../src/lib/game/hacking';
+
+const N = 400;
+const TIERS: Tier[] = [1, 2, 3];
+const rig = (power: number, level: number, tools: Rig['tools'] = []): Rig => ({ power, level, tools, heat: 0 });
+
+/** Some way through the grid, or null. */
+function solve(lock: BreachLock, path: Cell[] = []): Cell[] | null {
+	if (breachSolved(lock, path)) return path;
+	if (path.length >= lock.buffer) return null;
+	for (let r = 0; r < lock.grid.length; r++)
+		for (let c = 0; c < lock.grid.length; c++)
+			if (canPick(path, [r, c])) {
+				const found = solve(lock, [...path, [r, c]]);
+				if (found) return found;
+			}
+	return null;
+}
+/** Guesses a word that still fits everything so far. */
+function guess(lock: PasswordLock): string {
+	const fits = lock.words.filter((w) => !lock.guesses.some((g) => g.word === w) && lock.guesses.every((g) => lettersFit(w, g.word) === g.hits));
+	return fits[Math.floor(Math.random() * fits.length)];
+}
+
+console.log('tier  grids solvable  password by reasoning  trace (s) by power 1/2/3 at level 0, and power 3 level 10 with mesh');
+for (const tier of TIERS) {
+	let solvable = 0, grids = 0, opened = 0, words = 0;
+	for (let i = 0; i < N; i++) {
+		let s: HackState = startHack({ name: 'Test', tier, balance: 1000, files: null, job: null }, rig(tier, tier * 2));
+		const go = (node: string) => {
+			const result = hackStep(s, { do: 'connect', node }, 0);
+			if ('error' in result) throw new Error(result.error);
+			s = result.state;
+		};
+		go('router');
+		grids++;
+		const path = solve(s.lock!.lock as BreachLock);
+		if (!path) continue;
+		solvable++;
+		const breached = hackStep(s, { do: 'breach', path }, 0);
+		if ('error' in breached) throw new Error(breached.error);
+		s = breached.state;
+		go('laptop');
+		words++;
+		const tries = (s.lock!.lock as PasswordLock).left;
+		for (let t = 0; t < tries; t++) {
+			const result = hackStep(s, { do: 'guess', word: guess(s.lock!.lock as PasswordLock) }, 0);
+			if ('error' in result) throw new Error(result.error);
+			s = result.state;
+			if (s.at === 'laptop') { opened++; break; }
+		}
+	}
+	console.log(tier, `${((solvable / grids) * 100).toFixed(1)}%`.padStart(14), `${((opened / words) * 100).toFixed(0)}%`.padStart(16), ' '.repeat(12), [1, 2, 3].map((p) => Math.round(traceMs(rig(p, 0)) / 1000)).join(' / '), ' ', Math.round(traceMs(rig(3, 10, ['mesh'])) / 1000));
+}
+
+console.log('\nWhat a person has (average by tier), and people per tier');
+for (const tier of TIERS) {
+	const all = Array.from({ length: 3000 }, (_, i) => i).filter((i) => personTier(1, i) === tier);
+	const avg = all.reduce((sum, i) => sum + accountBalance(1, `c:${i}`, tier, 8, false), 0) / all.length;
+	console.log(tier, `${Math.round((all.length / 3000) * 100)}%`, `$${Math.round(avg)}`, SIPHON_SHARES.map((share) => `${share}%: $${Math.round((avg * share) / 100)} at ${Math.round(noticeChance(share, false, []) * 100)}%`).join('   '));
+}

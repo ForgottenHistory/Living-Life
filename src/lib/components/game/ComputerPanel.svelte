@@ -79,7 +79,7 @@
 
 {#if atHome && computer}
 	{#if ready}
-		<ActionRow title="Your computer" detail="{computer.name} · gigs, Markets, Lens, notes and more">
+		<ActionRow title="Your computer" detail="{computer.name} · gigs, hacking, Markets, Lens and more">
 			<a href="/computer" class={PRIMARY_BUTTON}>Use computer</a>
 		</ActionRow>
 	{:else}
