@@ -68,9 +68,12 @@
 		loadCharacters();
 	}
 
-	async function goToPage(page: number) {
+	// The buttons under the list go back up to its top; the ones above it stay put,
+	// so they can be clicked again
+	async function goToPage(page: number, scrollToTop = true) {
 		currentPage = page;
 		await loadCharacters();
+		if (!scrollToTop) return;
 		await tick();
 		listTop?.scrollIntoView({ block: 'start' });
 	}
@@ -255,9 +258,9 @@
 	<title>Library | Living Life</title>
 </svelte:head>
 
-{#snippet pageStep(label: string, page: number, icon: string)}
+{#snippet pageStep(label: string, page: number, icon: string, scrollToTop = true)}
 	<button
-		onclick={() => goToPage(page)}
+		onclick={() => goToPage(page, scrollToTop)}
 		disabled={page < 1 || page > totalPages}
 		aria-label={label}
 		class="h-10 px-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-not-allowed transition"
@@ -404,6 +407,14 @@
 							Write {missingBios.length} missing {missingBios.length === 1 ? 'bio' : 'bios'}
 						{/if}
 					</button>
+				{/if}
+
+				{#if totalPages > 1}
+					<nav class="flex items-center gap-2 ml-auto" aria-label="Library pages, top">
+						{@render pageStep('Previous page', currentPage - 1, 'M15 19l-7-7 7-7', false)}
+						<span class="text-sm text-[var(--text-secondary)] min-w-12 text-center">{currentPage} / {totalPages}</span>
+						{@render pageStep('Next page', currentPage + 1, 'M9 5l7 7-7 7', false)}
+					</nav>
 				{/if}
 			</div>
 
