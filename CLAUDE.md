@@ -139,6 +139,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
   shift end. Shifts stay inside one day. Side hustles in `hustles.ts`.
 - **Housing** (`homes.ts`, `housingService.ts`): weekly rent each Monday,
   eviction after 2 missed. Only your own home is a destination.
+- **Property** (`properties.ts`, `propertyService.ts`): places you buy at
+  Keystone Realty and let out, separate from the homes you live in. Rent less
+  upkeep each Monday (catch-up `property`), always let for now; the
+  `properties` row is where a tenant would go. Phone app in the Money folder.
 - **Training, courses, mini games** (`training.ts`, `courses.ts`,
   `minigames.ts`): mini games are optional and scored in the browser; the
   server only clamps the score.

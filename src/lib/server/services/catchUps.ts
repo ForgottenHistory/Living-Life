@@ -17,6 +17,8 @@ import './marketService';
 
 import './businessService';
 
+import './propertyService';
+
 import './underworldService';
 
 import './socialService';

@@ -28,6 +28,7 @@
 
 	import MoneyPanel from '$lib/components/game/MoneyPanel.svelte';
 
+	import PropertyPanel from '$lib/components/game/PropertyPanel.svelte';
 	import BusinessPanel from '$lib/components/game/BusinessPanel.svelte';
 
 	import UnderworldPanel from '$lib/components/game/UnderworldPanel.svelte';
@@ -848,6 +849,8 @@
 							<ComputerPanel {game} />
 
 							<MoneyPanel {game} pendingTickets={data.lottery.pending.length} />
+
+							<PropertyPanel {game} property={data.property} />
 
 							<BusinessPanel {game} business={data.business} />
 

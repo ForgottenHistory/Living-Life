@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { businesses, games, lifeEvents, netWorthSnapshots } from '../db/schema';
+import { businesses, games, lifeEvents, netWorthSnapshots, properties } from '../db/schema';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { GameActionError } from './gameActionError';
@@ -8,6 +8,7 @@ import { memecoinService } from './memecoinService';
 import { marketService } from './marketService';
 import { reputationService } from './reputationService';
 import { formatMoney } from '$lib/game/money';
+import { propertiesValue } from '$lib/game/properties';
 import { getStock, hourIndex, priceHistory, roundPrice, weeklyDividend } from '$lib/game/stocks';
 import {
 	COLLECTIONS_AFTER,
@@ -111,30 +112,33 @@ class FinanceService {
 		return { game: updated };
 	}
 
-	/** What you're worth now: cash, savings, shares, less what you owe. */
+	/** What you're worth now: cash, savings, shares, property, less what you owe. */
 	async netWorth(game: Game) {
 		const portfolio = await marketService.portfolio(game);
 		// Meme coin bags count at what selling them now would bring
 		const bags = await memecoinService.value(game);
 		const owned = await db.select().from(businesses).where(eq(businesses.gameId, game.id));
+		// Property counts at what selling it would bring
+		const property = propertiesValue(await db.select().from(properties).where(eq(properties.gameId, game.id)));
 		const businessDebt = owned.reduce((s, b) => s + b.owed, 0);
 		const debt = cents(game.loanBalance + game.rentOwed + businessDebt);
 		return {
 			cash: game.money,
 			savings: game.savings,
 			investments: cents(portfolio.value + bags),
+			property,
 			debt,
-			total: cents(game.money + game.savings + portfolio.value + bags - debt)
+			total: cents(game.money + game.savings + portfolio.value + bags + property - debt)
 		};
 	}
 
-	/** Keep today's net worth for the chart, once a day. */
+	/** Keep today's net worth for the chart, once a day (property under investments). */
 	async snapshot(game: Game): Promise<Partial<Game> | void> {
 		if (game.netWorthDay >= game.day) return;
 		const worth = await this.netWorth(game);
 		await db
 			.insert(netWorthSnapshots)
-			.values({ gameId: game.id, day: game.day, cash: worth.cash, savings: worth.savings, investments: worth.investments, debt: worth.debt })
+			.values({ gameId: game.id, day: game.day, cash: worth.cash, savings: worth.savings, investments: cents(worth.investments + worth.property), debt: worth.debt })
 			.onConflictDoNothing();
 		return { netWorthDay: game.day };
 	}

@@ -30,6 +30,7 @@
 	import LifeFeed from './LifeFeed.svelte';
 	import PeoplePanel from './PeoplePanel.svelte';
 	import PortfolioCard from './PortfolioCard.svelte';
+	import PropertyCard from './PropertyCard.svelte';
 	import SkillsPanel from './SkillsPanel.svelte';
 	import UnderworldCard from './UnderworldCard.svelte';
 	import WhatsOnPanel from './WhatsOnPanel.svelte';
@@ -200,6 +201,7 @@
 		| 'people'
 		| BigApp
 		| 'business'
+		| 'property'
 		| 'reputation'
 		| 'goals'
 		| 'memories';
@@ -225,6 +227,7 @@
 		// A pill: Hopium
 		hopium: ['M10.5 20.5l10-10a4.95 4.95 0 10-7-7l-10 10a4.95 4.95 0 107 7z', 'M8.5 8.5l7 7'],
 		business: ['M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
+		property: ['M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
 		reputation: ['M15 12a3 3 0 11-6 0 3 3 0 016 0z', 'M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'],
 		goals: ['M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9'],
 		memories: ['M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
@@ -246,6 +249,7 @@
 		{ id: 'markets', label: 'Markets', icon: [...ICONS.markets] },
 		{ id: 'hopium', label: 'Hopium', icon: [...ICONS.hopium] },
 		{ id: 'business', label: 'Business', icon: [...ICONS.business], badge: raisesAsked },
+		{ id: 'property', label: 'Property', icon: [...ICONS.property] },
 		{ id: 'reputation', label: 'Reputation', icon: [...ICONS.reputation] },
 		{ id: 'goals', label: 'Goals', icon: [...ICONS.goals] },
 		{ id: 'memories', label: 'Memories', icon: [...ICONS.memories] },
@@ -265,7 +269,7 @@
 	// scrolling. Any app of the grid not in a folder stays a tile of its own,
 	// in the grid's order; a folder sits where its first app would be.
 	const FOLDERS: { id: string; label: string; apps: AppId[] }[] = [
-		{ id: 'money', label: 'Money', apps: ['markets', 'hopium', 'casino', 'business'] },
+		{ id: 'money', label: 'Money', apps: ['markets', 'hopium', 'casino', 'business', 'property'] },
 		{ id: 'social', label: 'Social', apps: ['lens', 'spark'] },
 		{ id: 'life', label: 'Life', apps: ['skills', 'reputation', 'goals', 'memories'] }
 	];
@@ -1006,6 +1010,12 @@
 									<p class={EMPTY}>You don't own a business. Keystone Realty lists the ones for sale.</p>
 								{:else}
 									<BusinessCard business={data.business} gameId={game.id} />
+								{/if}
+							{:else if app === 'property'}
+								{#if data.property.owned.length === 0}
+									<p class={EMPTY}>You don't own any property. Keystone Realty sells places to let out, and they pay you rent every Monday.</p>
+								{:else}
+									<PropertyCard property={data.property} />
 								{/if}
 							{:else if app === 'reputation'}
 								<UnderworldCard {game} view={data.underworld} />

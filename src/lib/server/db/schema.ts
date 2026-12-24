@@ -991,6 +991,30 @@ export const businesses = sqliteTable(
 export type Business = typeof businesses.$inferSelect;
 
 /**
+ * A property you own and let out in this life ($lib/game/properties.ts
+ * PROPERTIES): what it cost, the next Monday it pays rent (`nextRentDay`, the
+ * property catch-up's "done up to"), and what it has paid you so far. Sold =
+ * row gone.
+ */
+export const properties = sqliteTable(
+	'properties',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		propertyId: text('property_id').notNull(),
+		boughtDay: integer('bought_day').notNull(),
+		pricePaid: real('price_paid').notNull(),
+		nextRentDay: integer('next_rent_day').notNull(),
+		earned: real('earned').notNull().default(0)
+	},
+	(table) => [uniqueIndex('properties_game_property').on(table.gameId, table.propertyId)]
+);
+
+export type Property = typeof properties.$inferSelect;
+
+/**
  * Library characters you've hired at one of your businesses: their weekly
  * wage, how good they are (0-100, rolled at hiring, drifting weekly), and a
  * raise they've asked for (null = none open). One business per character.

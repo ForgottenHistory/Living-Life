@@ -9,6 +9,7 @@ import { lifeService } from '$lib/server/services/lifeService';
 import '$lib/server/services/catchUps';
 
 import { businessService } from '$lib/server/services/businessService';
+import { propertyService } from '$lib/server/services/propertyService';
 
 import { underworldService } from '$lib/server/services/underworldService';
 
@@ -79,6 +80,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// Businesses you own (with this week's projection) and, standing in one, its applicants
 	const business = await businessService.view(game, user.id);
 
+	// Property you let out
+	const property = await propertyService.view(game);
+
 	// The fixer's work, heat and the heist
 	const underworld = await underworldService.view(game, user.id);
 
@@ -105,6 +109,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		enrollments,
 		lottery,
 		business,
+		property,
 		underworld,
 		homeLife,
 		favours,

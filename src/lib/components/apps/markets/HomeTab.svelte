@@ -31,7 +31,8 @@
 		[
 			{ label: 'Cash', value: worth.cash, tab: null },
 			{ label: 'Savings', value: worth.savings, tab: 'bank' as const },
-			{ label: 'Investments', value: worth.investments, tab: null }
+			{ label: 'Investments', value: worth.investments, tab: null },
+			{ label: 'Property', value: worth.property, tab: null }
 		].filter((p) => p.value > 0)
 	);
 	let assets = $derived(parts.reduce((s, p) => s + p.value, 0));
@@ -53,6 +54,9 @@
 		if (game.loanBalance > 0) {
 			const withInterest = game.loanBalance * (1 + creditReport(game).weeklyRate);
 			items.push({ day: nextMonday, label: 'Credit line payment (at least)', amount: -minimumPayment(withInterest) });
+		}
+		if (data.property.owned.length > 0) {
+			items.push({ day: data.property.owned[0].nextDay, label: 'Rent from your properties', amount: data.property.nextNet });
 		}
 		const interest = savingsInterest(game.savings);
 		if (interest > 0) items.push({ day: nextMonday, label: 'Savings interest', amount: interest });
