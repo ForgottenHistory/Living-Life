@@ -83,10 +83,6 @@
 		} catch {
 			storiesSeen = {};
 		}
-		// A reply to a comment of yours has been written (MainLayout hears of it)
-		const reload = () => invalidateAll();
-		window.addEventListener('lensUpdated', reload);
-		return () => window.removeEventListener('lensUpdated', reload);
 	});
 
 	let now = $derived(stamp(game.day, game.hour, game.minute));

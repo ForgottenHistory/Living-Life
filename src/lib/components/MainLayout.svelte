@@ -106,9 +106,6 @@
 		// Someone texted you out of the blue (the server's user room)
 		const socket = initSocket();
 		socket?.on('text-received', textReceived);
-		// A reply to your comment on Lens is written: Lens, if it's open, loads it
-		const lensUpdated = () => window.dispatchEvent(new CustomEvent('lensUpdated'));
-		socket?.on('lens-updated', lensUpdated);
 
 		// Load active persona
 		loadActivePersona();
@@ -123,7 +120,6 @@
 			window.removeEventListener('personaUpdated', handlePersonaUpdate);
 			window.removeEventListener('contactsUpdated', loadContacts);
 			socket?.off('text-received', textReceived);
-			socket?.off('lens-updated', lensUpdated);
 			clearTimeout(toastTimer);
 		};
 	});

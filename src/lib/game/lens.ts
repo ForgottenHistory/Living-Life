@@ -304,14 +304,17 @@ export const RECENT_POSTS_SHOWN = 4;
  */
 export const POST_GROWTH_HALF_LIFE = 180;
 
+/** The same for the poster answering your comment, which is quicker: half of them within this many game minutes. */
+export const REPLY_HALF_LIFE = 30;
+
 /** Share of a post's eventual likes and followers that has come in `minutes` after posting. */
 export function growthShare(minutes: number): number {
 	return minutes <= 0 ? 0 : 1 - Math.pow(0.5, minutes / POST_GROWTH_HALF_LIFE);
 }
 
 /** How many minutes after a post (or a follow) one person gets round to it, on the same curve; `random` in [0, 1). */
-export function reactionDelay(random: number): number {
-	return Math.max(1, Math.round(-POST_GROWTH_HALF_LIFE * Math.log2(1 - random)));
+export function reactionDelay(random: number, halfLife: number = POST_GROWTH_HALF_LIFE): number {
+	return Math.max(1, Math.round(-halfLife * Math.log2(1 - random)));
 }
 
 // ── Notifications ──

@@ -15,7 +15,6 @@ import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { processConditionals } from '../llm';
 import { readPrompt } from '../prompts';
-import { getSocketServer } from '../socket';
 import { absMinutes } from '$lib/game/jobs';
 import { DAYS_PER_WEEK, MINUTES_PER_DAY, MINUTES_PER_HOUR, addMinutes, phaseAt, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { getLocation, placeAt } from '$lib/game/city';
@@ -65,6 +64,7 @@ import {
 	COMMENT_SHAPES,
 	POST_LENGTHS,
 	RECENT_POSTS_SHOWN,
+	REPLY_HALF_LIFE,
 	WRITE_TRIES,
 	growthShare,
 	handleFor,
@@ -197,7 +197,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const nowOf = (game: Pick<Game, 'day' | 'hour' | 'minute'>): At => ({ day: game.day, hour: game.hour, minute: game.minute });
 /** A moment some way after now, when someone gets round to reacting (`reactionDelay`). */
-const later = (from: At): At => addMinutes(from.day, from.hour, from.minute, reactionDelay(Math.random()));
+const later = (from: At, halfLife?: number): At => addMinutes(from.day, from.hour, from.minute, reactionDelay(Math.random(), halfLife));
+const byTime = (a: At, b: At) => absMinutes(a.day, a.hour, a.minute) - absMinutes(b.day, b.hour, b.minute);
+/** `n` such moments, earliest first: comments are written in the order they come in, so each can see the ones before it. */
+const laterEach = (n: number, from: At): At[] => Array.from({ length: n }, () => later(from)).sort(byTime);
 const due = (at: At, now: number) => absMinutes(at.day, at.hour, at.minute) <= now;
 /** They follow you back as of `now` (a follow-back is stamped when it arrives, which can be later). */
 const followsYouBy = (f: Pick<SocialFollow, 'followsYou' | 'followedDay' | 'followedHour' | 'followedMinute'>, now: number) =>
@@ -381,7 +384,9 @@ class SocialService {
 						.from(socialComments)
 						.where(and(inArray(socialComments.postId, postIds), eq(socialComments.pending, false)))
 						.orderBy(socialComments.id)
-				).filter((c) => due(c, now))
+				)
+					.filter((c) => due(c, now))
+					.sort((a, b) => byTime(a, b) || a.id - b.id)
 			: [];
 		// Likes and comments still on their way (stamped later than now) don't show yet
 		const likeRows = postIds.length
@@ -639,7 +644,8 @@ class SocialService {
 		}
 		if (commenters.length === 0) return;
 		const people = await db.select().from(characters).where(inArray(characters.id, commenters));
-		for (const person of people) await this.commentLater(userId, poster.name, person, post.id, later(post));
+		const times = laterEach(people.length, post);
+		for (const [i, person] of people.entries()) await this.commentLater(userId, poster.name, person, post.id, times[i]);
 	}
 
 	private async writePost(
@@ -893,9 +899,8 @@ class SocialService {
 		if (commenters.length > 0) {
 			const people = await db.select().from(characters).where(inArray(characters.id, commenters));
 			const userName = (await personaService.getActiveUserInfo(userId)).name;
-			for (const person of people) {
-				await this.commentLater(userId, userName, person, post.id, later(nowOf(game)));
-			}
+			const times = laterEach(people.length, nowOf(game));
+			for (const [i, person] of people.entries()) await this.commentLater(userId, userName, person, post.id, times[i]);
 		}
 
 		const chance = followChance * FOLLOW_BACK_ON_POST;
@@ -930,12 +935,17 @@ class SocialService {
 		const [post] = await db.select().from(socialPosts).where(eq(socialPosts.id, postId)).limit(1);
 		// Dropped (its comments went with it), or still to be written (`retryPending` comes back to it)
 		if (!post || post.pending) return;
-		const others = await db
-			.select({ content: socialComments.content, name: characters.name })
+		const [own] = await db.select().from(socialComments).where(eq(socialComments.id, commentId)).limit(1);
+		if (!own) return;
+		// Only what was there by the time they comment
+		const others = (await db
+			.select({ content: socialComments.content, name: characters.name, day: socialComments.day, hour: socialComments.hour, minute: socialComments.minute })
 			.from(socialComments)
 			.leftJoin(characters, eq(characters.id, socialComments.characterId))
 			.where(and(eq(socialComments.postId, postId), eq(socialComments.pending, false)))
-			.orderBy(socialComments.id);
+			.orderBy(socialComments.id))
+			.filter((c) => byTime(c, own) <= 0)
+			.sort(byTime);
 		// Their last few comments elsewhere, so they don't lean on the same line
 		const recent = await db
 			.select({ content: socialComments.content })
@@ -1049,19 +1059,16 @@ class SocialService {
 		if (Math.random() >= COMMENT_REPLY_CHANCE) return {};
 		const [character] = await db.select().from(characters).where(eq(characters.id, post.characterId)).limit(1);
 		if (!character) return {};
-		// Your comment is up at once; the reply shows when it's written (`lens-updated`)
+		// Your comment is up at once; the reply comes some time after it
 		const [reply] = await db
 			.insert(socialComments)
-			.values({ postId: post.id, characterId: character.id, content: pick(TEMPLATE_REPLIES), ...at, pending: true })
+			.values({ postId: post.id, characterId: character.id, content: pick(TEMPLATE_REPLIES), ...later(at, REPLY_HALF_LIFE), pending: true })
 			.returning();
 		this.writeInTurn(
 			`replies:${post.id}`,
 			`comment:${reply.id}`,
 			'reply',
-			async () => {
-				await this.writeReply(userId, character, post, content, reply.id);
-				getSocketServer()?.to(`user-${userId}`).emit('lens-updated');
-			},
+			() => this.writeReply(userId, character, post, content, reply.id),
 			() => db.delete(socialComments).where(eq(socialComments.id, reply.id))
 		);
 		return {};
