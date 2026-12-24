@@ -137,6 +137,12 @@ export const POST_NIGHTLIFE_FOLLOWERS = 3;
 export const POST_NETWORK_SHARE = 0.03;
 /** Each earlier post of yours today multiplies the next one's reach by this. */
 export const SAME_DAY_FALLOFF = 0.5;
+/** Strangers from the library who come across a post of yours, before luck… */
+export const POST_STRANGERS = 2;
+/** …plus this per follower the post brings. */
+export const POST_STRANGERS_PER_FOLLOWER = 0.25;
+/** Chance a stranger who liked it comments too. */
+export const STRANGER_COMMENT_CHANCE = 0.35;
 /** Likes per follower who sees a post (a random share of your followers). */
 export const POST_LIKE_SHARE = 0.15;
 /** Longest caption. */
@@ -197,6 +203,12 @@ export function postReach(game: PostGame, extras: PostExtras = {}): { label: str
 export function followersFor(game: PostGame, postsToday: number, luck: number, extras: PostExtras = {}): number {
 	const reach = postReach(game, extras).reduce((sum, p) => sum + p.value, 0);
 	return Math.max(0, Math.round(reach * (0.5 + luck) * Math.pow(SAME_DAY_FALLOFF, postsToday)));
+}
+
+/** How many strangers come across a post of yours: more the further it reaches, × luck (0.5-1.5). */
+export function strangersFor(followersGained: number, postsToday: number, luck: number): number {
+	const reached = POST_STRANGERS * Math.pow(SAME_DAY_FALLOFF, postsToday) + followersGained * POST_STRANGERS_PER_FOLLOWER;
+	return Math.round(reached * (0.5 + luck));
 }
 
 /** Somewhere a contact could plausibly post from at this hour: a public place that's open. */

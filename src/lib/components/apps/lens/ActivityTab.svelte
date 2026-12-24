@@ -6,7 +6,7 @@
 
 	/**
 	 * Activity: who liked and commented on your posts, replied under a post
-	 * you commented on, or followed you back, newest first. Ones since you
+	 * you commented on, or followed you, newest first. Ones since you
 	 * last looked are marked.
 	 */
 	let { data, seenTo }: { data: LensData; seenTo: number } = $props();
@@ -17,7 +17,7 @@
 		like: 'liked your post.',
 		comment: 'commented:',
 		reply: 'replied:',
-		follow: 'followed you back.'
+		follow: 'started following you.'
 	} as const;
 
 	function thumb(postId: number | null): string | null {
@@ -28,7 +28,7 @@
 
 {#if data.notices.length === 0}
 	<p class="text-sm text-[var(--text-muted)]">
-		Nothing yet. Post something and the people who know you will react; follow people and some will follow you back.
+		Nothing yet. Post something and people will react, even ones you've never met; follow people and some will follow you back.
 	</p>
 {:else}
 	<div class="{CARD} divide-y divide-[var(--border-primary)]">

@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { characterDrama, characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
+import { blockedContacts, characterDrama, characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
 import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
 import type { PostKind } from '$lib/game/lens';
 import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
@@ -36,11 +36,13 @@ import {
 	POSTING_HOURS,
 	CHARACTER_POSTS_PER_DAY,
 	SOCIAL_APP_NAME,
+	STRANGER_COMMENT_CHANCE,
 	TEMPLATE_POSTS,
 	TEMPLATE_REPLIES,
 	followersFor,
 	influencerTier,
 	postingPlaces,
+	strangersFor,
 	trimBio
 } from '$lib/game/apps';
 import {
@@ -807,7 +809,7 @@ class SocialService {
 	 * if you like. Takes no time. A photo and a trending tag add reach. What it
 	 * will reach is decided now, but the likes and followers come in over the
 	 * hours after (`grow`, in the catch-up), and so do the people who know you
-	 * (contacts, and anyone following you back) liking and commenting.
+	 * (contacts, and anyone following you) and a few strangers liking and commenting.
 	 */
 	async post(gameId: number, userId: number, caption: unknown, withPhoto: unknown) {
 		const game = await gameService.getGameById(gameId, userId);
@@ -838,7 +840,7 @@ class SocialService {
 				photo
 			})
 			.returning();
-		await this.react(game, userId, post);
+		await this.react(game, userId, post, today.length);
 		return { trend: trend?.tag ?? null };
 	}
 
@@ -846,10 +848,11 @@ class SocialService {
 	 * The people who know you see your post: each contact (more likely the
 	 * closer you are) and each account following you back may like it, a few
 	 * comment (a templated line now, the Content LLM's in the background), and
-	 * anyone you follow who doesn't follow you back gets another look. Each is
+	 * anyone you follow who doesn't follow you back gets another look. A few
+	 * strangers come across it too, like it, and may comment or follow you. Each is
 	 * stamped when they get round to it (`later`), so they turn up over time.
 	 */
-	private async react(game: Game, userId: number, post: SocialPost): Promise<void> {
+	private async react(game: Game, userId: number, post: SocialPost, postsToday: number): Promise<void> {
 		const now = absMinutes(game.day, game.hour, game.minute);
 		const audience = new Map((await this.contactRows(game.id)).map((c) => [c.characterId, c.relationship]));
 		const follows = await this.followRows(game.id);
@@ -863,6 +866,26 @@ class SocialService {
 			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(nowOf(game)) }).onConflictDoNothing();
 			if (Math.random() < FRIEND_COMMENT_CHANCE) commenters.push(characterId);
 		}
+
+		const followChance = this.followBack(game);
+		// They're among the followers the post brings, so never more of them than that
+		let followersLeft = post.followersTarget;
+		for (const characterId of await this.strangersWhoSee(game, userId, post, postsToday)) {
+			const at = later(nowOf(game));
+			await db.insert(socialLikes).values({ postId: post.id, characterId, ...at }).onConflictDoNothing();
+			if (Math.random() < STRANGER_COMMENT_CHANCE) commenters.push(characterId);
+			if (followersLeft <= 0 || Math.random() >= followChance) continue;
+			followersLeft--;
+			await db.insert(socialFollows).values({
+				gameId: game.id,
+				characterId,
+				youFollow: false,
+				followsYou: true,
+				followedDay: at.day,
+				followedHour: at.hour,
+				followedMinute: at.minute
+			});
+		}
 		if (commenters.length > 0) {
 			const people = await db.select().from(characters).where(inArray(characters.id, commenters));
 			const userName = (await personaService.getActiveUserInfo(userId)).name;
@@ -871,7 +894,7 @@ class SocialService {
 			}
 		}
 
-		const chance = this.followBack(game) * FOLLOW_BACK_ON_POST;
+		const chance = followChance * FOLLOW_BACK_ON_POST;
 		for (const f of follows) {
 			if (!f.youFollow || f.followsYou || Math.random() >= chance) continue;
 			const at = later(nowOf(game));
@@ -880,6 +903,21 @@ class SocialService {
 				.set({ followsYou: true, followedDay: at.day, followedHour: at.hour, followedMinute: at.minute })
 				.where(eq(socialFollows.id, f.id));
 		}
+	}
+
+	/** People from the library with no tie to you on Lens or in your phone who come across a post of yours. */
+	private async strangersWhoSee(game: Game, userId: number, post: SocialPost, postsToday: number): Promise<number[]> {
+		const known = new Set([
+			...(await this.contactRows(game.id)).map((c) => c.characterId),
+			...(await this.followRows(game.id)).map((f) => f.characterId),
+			...(await db.select({ id: blockedContacts.characterId }).from(blockedContacts).where(eq(blockedContacts.gameId, game.id))).map((b) => b.id)
+		]);
+		if (game.encounterCharacterId !== null) known.add(game.encounterCharacterId);
+		const strangers = (await db.select({ id: characters.id }).from(characters).where(eq(characters.userId, userId)))
+			.map((c) => ({ id: c.id, order: Math.random() }))
+			.filter((c) => !known.has(c.id))
+			.sort((a, b) => a.order - b.order);
+		return strangers.slice(0, strangersFor(post.followersTarget, postsToday, Math.random())).map((c) => c.id);
 	}
 
 	/** Write someone's comment on a post in their voice (`content_social_comment.txt`). */
@@ -936,11 +974,15 @@ class SocialService {
 	/**
 	 * Where a commenter stands on a character's post, for the writer: it's about
 	 * them, it's their own and they're answering, or they're a friend or rival of
-	 * whoever posted it. Empty when there's nothing between them (or it's yours).
+	 * whoever posted it. On your posts, that they don't know you when they don't.
+	 * Empty when there's nothing to say.
 	 */
 	private async stance(post: SocialPost, posterName: string, character: Character): Promise<string> {
-		if (post.characterId === null) return '';
 		const char = character.name;
+		if (post.characterId === null) {
+			if ((await this.contactRows(post.gameId)).some((c) => c.characterId === character.id)) return '';
+			return `${char} doesn't know ${posterName} personally: the post came up in ${char}'s feed. ${char} writes the way they would to a stranger online.`;
+		}
 		const drama = (await tieService.byPost([post.id])).get(post.id);
 		if (drama?.otherId === character.id) {
 			const how =
