@@ -8,9 +8,7 @@ import { contactService } from './contactService';
 import { textService } from './textService';
 import { lifeService, registerCatchUp } from './lifeService';
 import { personaService } from './personaService';
-import { contentLlmSettingsService } from './contentLlmSettingsService';
-import { callLlm } from './llmCallService';
-import { readPrompt } from '../prompts';
+import { bioService, descriptionOf } from './bioService';
 import { seeded } from '$lib/game/news';
 import { BIO_PREFETCH, DATING_APP_NAME, matchChance, trimBio } from '$lib/game/apps';
 import { absMinutes } from '$lib/game/jobs';
@@ -91,18 +89,6 @@ export interface DatingMatch {
 	day: number;
 	hour: number;
 	minute: number;
-}
-
-/** The card's description as a string, preferring the edited column. */
-function descriptionOf(character: { description: string | null; cardData: string }): string {
-	if (character.description) return character.description;
-	try {
-		const parsed = JSON.parse(character.cardData);
-		const card = parsed.data ?? parsed;
-		return typeof card.description === 'string' ? card.description : '';
-	} catch {
-		return '';
-	}
 }
 
 /**
@@ -261,24 +247,8 @@ class DatingService {
 	/** Write and cache a bio on the Content LLM. Background; a failure is logged once and leaves the trimmed one. */
 	private writeBio(character: { id: number; name: string; description: string | null; cardData: string }, userId: number): void {
 		this.biosTried.add(character.id);
-		(async () => {
-			const description = descriptionOf(character);
-			if (!description.trim()) return;
-			const prompt = (await readPrompt('content_dating_bio'))
-				.replace(/\{\{char\}\}/gi, () => character.name)
-				.replace(/\{\{app\}\}/gi, () => DATING_APP_NAME)
-				.replace(/\{\{description\}\}/gi, () => description.replace(/\{\{char\}\}/gi, character.name).replace(/\{\{user\}\}/gi, 'someone'));
-			const settings = await contentLlmSettingsService.getUserSettings(userId);
-			const result = await callLlm({
-				messages: [{ role: 'user', content: prompt }],
-				settings,
-				logType: 'content-dating_bio',
-				logCharacterName: character.name
-			});
-			const bio = result.content.trim().replace(/^["']|["']$/g, '');
-			if (!bio) throw new Error('empty bio');
-			await db.insert(datingBios).values({ characterId: character.id, bio }).onConflictDoUpdate({ target: datingBios.characterId, set: { bio } });
-		})().catch((error) => {
+		if (!descriptionOf(character).trim()) return;
+		bioService.fill(character, userId).catch((error) => {
 			if (!this.loggedBioFailure) {
 				this.loggedBioFailure = true;
 				console.error('💘 Spark bios: the Content LLM failed, profiles show trimmed descriptions:', error instanceof Error ? error.message : error);

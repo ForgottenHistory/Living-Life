@@ -2,6 +2,7 @@
 	import type { Character } from '$lib/server/db/schema';
 	import CollapsibleSection from '../CollapsibleSection.svelte';
 	import EditableTextField from '../EditableTextField.svelte';
+	import { onMount } from 'svelte';
 	import { estimateTokens } from '$lib/utils/tokenCount';
 
 	interface Props {
@@ -40,6 +41,51 @@
 	// References to editable fields for setting values after rewrite
 	let descriptionField: EditableTextField;
 	let personalityField: EditableTextField;
+	let bioField = $state<EditableTextField>();
+
+	// The bio on Spark and Lens. Kept outside the card, so it's loaded and saved here.
+	let bio = $state('');
+	let bioExpanded = $state(false);
+	let generatingBio = $state(false);
+	let bioError = $state<string | null>(null);
+
+	async function bioRequest(method: 'GET' | 'PUT' | 'POST', body?: { bio: string }): Promise<string | null> {
+		bioError = null;
+		try {
+			const response = await fetch(`/api/characters/${character.id}/bio`, {
+				method,
+				headers: body ? { 'Content-Type': 'application/json' } : undefined,
+				body: body ? JSON.stringify(body) : undefined
+			});
+			const result = await response.json();
+			if (response.ok) return result.bio;
+			bioError = result.error || 'Something went wrong with the bio';
+		} catch {
+			bioError = 'Network error. Please try again.';
+		}
+		return null;
+	}
+
+	onMount(async () => {
+		bio = (await bioRequest('GET')) ?? '';
+	});
+
+	async function handleSaveBio(value: string) {
+		const saved = await bioRequest('PUT', { bio: value });
+		// Thrown so the field stays open with what was typed
+		if (saved === null) throw new Error('Failed to save bio');
+		bio = saved;
+	}
+
+	async function handleGenerateBio() {
+		generatingBio = true;
+		try {
+			const written = await bioRequest('POST');
+			if (written) bioField?.setEditValue(written);
+		} finally {
+			generatingBio = false;
+		}
+	}
 
 	async function rewriteField(field: 'description', currentValue: string): Promise<string | null> {
 		if (!currentValue.trim()) return null;
@@ -157,6 +203,28 @@
 			generateTitle="Generate from Description"
 			onSave={(value) => onSave('personality', value)}
 			onGenerate={handleGeneratePersonality}
+		/>
+	</CollapsibleSection>
+
+	<!-- Collapsible: Bio -->
+	<CollapsibleSection
+		title="Bio"
+		badge={bio ? 'Spark and Lens' : 'Not written yet'}
+		expanded={bioExpanded}
+		onToggle={() => (bioExpanded = !bioExpanded)}
+	>
+		{#if bioError}
+			<p class="text-sm text-[var(--error)] mb-2">{bioError}</p>
+		{/if}
+		<EditableTextField
+			bind:this={bioField}
+			label="Bio"
+			value={bio}
+			showGenerate={true}
+			generating={generatingBio}
+			generateTitle="Generate from Description"
+			onSave={handleSaveBio}
+			onGenerate={handleGenerateBio}
 		/>
 	</CollapsibleSection>
 

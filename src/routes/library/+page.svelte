@@ -3,6 +3,7 @@
 	import type { Character } from '$lib/server/db/schema';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import CharacterProfile from '$lib/components/CharacterProfile.svelte';
+	import { BIO_PREFETCH } from '$lib/game/apps';
 	import { onMount, tick } from 'svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -77,8 +78,54 @@
 	onMount(() => {
 		loadCharacters();
 		loadPresetCount();
-		return () => clearTimeout(searchTimer);
+		loadMissingBios();
+		return () => {
+			clearTimeout(searchTimer);
+			leftPage = true;
+		};
 	});
+
+	// Characters without a Spark and Lens bio yet
+	let missingBios = $state<number[]>([]);
+	let bioProgress = $state<{ done: number; total: number } | null>(null);
+	let leftPage = false;
+
+	async function loadMissingBios() {
+		try {
+			const response = await fetch('/api/characters/bios');
+			const result = await response.json();
+			if (!response.ok) throw new Error(result.error);
+			missingBios = result.missing;
+		} catch (error) {
+			console.error('Failed to look up missing bios:', error);
+		}
+	}
+
+	async function writeMissingBios() {
+		const queue = [...missingBios];
+		const errors: string[] = [];
+		bioProgress = { done: 0, total: queue.length };
+
+		async function work() {
+			while (queue.length > 0 && !leftPage) {
+				const characterId = queue.shift();
+				try {
+					const response = await fetch(`/api/characters/${characterId}/bio?save=1`, { method: 'POST' });
+					const result = await response.json();
+					if (!response.ok) throw new Error(result.error);
+				} catch (error) {
+					errors.push(error instanceof Error ? error.message : String(error));
+				}
+				if (bioProgress) bioProgress.done++;
+			}
+		}
+		await Promise.all(Array.from({ length: BIO_PREFETCH }, work));
+
+		if (leftPage) return;
+		await loadMissingBios();
+		bioProgress = null;
+		if (errors.length > 0) alert(`${errors.length} bio(s) couldn't be written.\n\n${errors[0]}`);
+	}
 
 	async function loadPresetCount() {
 		try {
@@ -165,6 +212,7 @@
 				);
 				currentPage = 1;
 				loadCharacters();
+				loadMissingBios();
 				window.dispatchEvent(new CustomEvent('characterUpdated'));
 			} else {
 				alert(result.error || 'Upload failed');
@@ -190,6 +238,7 @@
 
 			if (response.ok) {
 				loadCharacters();
+				loadMissingBios();
 				window.dispatchEvent(new CustomEvent('characterUpdated'));
 			} else {
 				alert('Failed to delete character');
@@ -339,6 +388,23 @@
 						</svg>
 					</button>
 				</div>
+
+				<!-- Write the missing bios -->
+				{#if bioProgress || missingBios.length > 0}
+					<button
+						onclick={writeMissingBios}
+						disabled={bioProgress !== null}
+						title="Write the Spark and Lens bio of everyone without one, from their description"
+						class="flex items-center gap-2 px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-sm text-[var(--text-primary)] rounded-xl hover:bg-[var(--bg-tertiary)] transition disabled:cursor-not-allowed"
+					>
+						{#if bioProgress}
+							<div class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+							Writing bios {bioProgress.done}/{bioProgress.total}
+						{:else}
+							Write {missingBios.length} missing {missingBios.length === 1 ? 'bio' : 'bios'}
+						{/if}
+					</button>
+				{/if}
 			</div>
 
 			{#if loading && characters.length === 0}
@@ -555,7 +621,11 @@
 	<!-- Character Profile Modal -->
 	<CharacterProfile
 		character={selectedCharacter}
-		onClose={() => (selectedCharacter = null)}
+		onClose={() => {
+			selectedCharacter = null;
+			// A bio may have been written or removed in there
+			loadMissingBios();
+		}}
 		onUpdate={loadCharacters}
 	/>
 </MainLayout>
