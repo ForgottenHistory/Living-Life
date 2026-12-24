@@ -152,9 +152,9 @@ export function wakingHours(minutes: number): number {
 
 /** What the writer is told a post about an incident is (`kind` in content_social_post.txt). */
 export const DRAMA_POST_LINES: Record<DramaTone, string> = {
-	beef: "Beef: a petty, dramatic callout aimed at {{other}}, by name, about what just happened. {{char}}'s side of it, exaggerated, shady and funny, not hateful.",
-	love: 'About {{other}}, by name, and what just happened: an affectionate shout-out, a roast between friends or an inside joke, whatever fits {{char}}.',
-	truce: 'Burying the hatchet with {{other}}, by name, after what just happened: grudging, a bit embarrassed about all the beef before it, still funny.'
+	beef: "Beef: calling out {{other}}, by name, about what just happened. {{char}}'s side of it, annoyed and petty, not hateful.",
+	love: 'About {{other}}, by name, and what just happened: a shout-out or some teasing between friends, whatever fits {{char}}.',
+	truce: 'Burying the hatchet with {{other}}, by name, after what just happened: grudging, a bit embarrassed about all the beef before it.'
 };
 
 // ── Around town ──

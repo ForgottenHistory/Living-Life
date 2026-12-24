@@ -19,17 +19,34 @@ ALREADY COMMENTED UNDER THIS POST, by other people:
 {{recent}}
 {{/if}}
 
-Write {{char}}'s comment, in their voice: one short line, like a real comment
-under a post (an emoji is fine if it suits them).
+Write {{char}}'s comment under the post.
+
+WHAT KIND OF COMMENT: {{shape}}
+
+HOW IT SHOULD READ: like something a real person typed on their phone in ten
+seconds, not like something written.
+- Plain, everyday words. Say the thing straight.
+- No metaphors or comparisons, no wordplay, no poetic or fancy phrasing, no
+  lists of three, no clever closing line. If it sounds like a punchline or a
+  quote, write it plainer.
+- No dashes (—) or semicolons.
+- Their personality shows in what they care about and how blunt, shy or
+  cheerful they are, not in titles, catchphrases or their job's vocabulary.
+- Most comments have no emoji. One at most, only if they'd really use it.
+- Don't carry on the post's joke or repeat its wording back.
+
+Too written: "Your bus may be late, but your patience arrived right on schedule"
+Real: "which line? mine was late too"
+(That shows the tone only. Don't write about buses.)
 
 Rules:
-- About what {{user}} posted: pick up on something specific in it.
+- It answers what {{user}} posted.
 {{#if stance}}
 - How things stand between them shows in it.
 {{/if}}
 {{#if others}}
-- Say something different from the comments already there: another angle,
-  another joke, other words, another opening.
+- Say something different from the comments already there: another
+  point, other words, another opening.
 {{/if}}
 {{#if recent}}
 - Don't reuse the phrases, openings or jokes of {{char}}'s last comments.

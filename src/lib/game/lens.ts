@@ -247,16 +247,36 @@ export interface PostKind {
 
 export const POST_KINDS: readonly PostKind[] = [
 	{ id: 'update', weight: 3, photo: true, line: 'A life update: something specific that happened to them today (work, money, family, dating, a plan that fell through or came good), the kind of detail only they would have.' },
-	{ id: 'hot_take', weight: 2, photo: false, line: 'A hot take: a strong, slightly controversial opinion (food, dating, work, the city, people) stated like fact, meant to start an argument in the replies.' },
-	{ id: 'rant', weight: 2, photo: false, line: 'A rant: properly annoyed about something specific and petty (a customer, a coworker, prices, the bus, a neighbour, someone who walks slowly), dramatic about it.' },
-	{ id: 'joke', weight: 2, photo: true, line: 'A joke or shitpost: a funny observation, an absurd one-liner or self-roast, the kind people screenshot.' },
-	{ id: 'vague', weight: 1.5, photo: false, line: 'A vague-post: cryptic and dramatic about someone or something without saying who or what ("some people really show you who they are"), so followers have to wonder.' },
+	{ id: 'hot_take', weight: 2, photo: false, line: 'A hot take: a strong, slightly controversial opinion (food, dating, work, the city, people) stated like fact.' },
+	{ id: 'rant', weight: 2, photo: false, line: 'A rant: properly annoyed about something specific and petty (a customer, a coworker, prices, the bus, a neighbour, someone who walks slowly).' },
+	{ id: 'joke', weight: 2, photo: true, line: 'A joke or shitpost: something dumb or funny that happened or that they thought of, told plainly, or a self-roast.' },
+	{ id: 'vague', weight: 1.5, photo: false, line: 'A vague-post: annoyed or hurt about someone or something without saying who or what ("some people really show you who they are"), so followers have to wonder.' },
 	{ id: 'thirst', weight: 1, photo: false, line: 'A thirst trap caption: feeling themselves, how good they look today or tonight, confident and flirty, fishing for compliments (suggestive at most, never explicit).' },
 	{ id: 'question', weight: 1, photo: false, line: 'A question to their followers: asks for opinions or advice on something real in their life, or a would-you-rather.' },
 	{ id: 'brag', weight: 1, photo: true, line: 'A humblebrag or a flex: a small win they want everyone to know about, pretending to be modest or not pretending at all.' },
 	{ id: 'confession', weight: 1, photo: false, line: 'An overshare: a slightly too honest confession or late-night thought they might regret posting.' },
 	{ id: 'city', weight: 1.5, photo: true, line: 'Their reaction to what is going on in the city today (the news, the weather, an event on), with an opinion about it.' },
 	{ id: 'place', weight: 1, photo: true, line: 'What is happening around them right here, right now: something they saw or overheard, with their take on it.' }
+];
+
+/** How long a character's post is, one picked for each: left to itself, the writer makes them all alike. */
+export const POST_LENGTHS: readonly string[] = [
+	'very short, under 8 words.',
+	'one short sentence.',
+	'one short sentence.',
+	'one or two plain sentences.',
+	'two or three short sentences, telling what happened.'
+];
+
+/** What a character's comment does, one picked for each, for the same reason. */
+export const COMMENT_SHAPES: readonly string[] = [
+	'a quick reaction, 1 to 4 words.',
+	'a quick reaction, 1 to 4 words.',
+	'a short question about it.',
+	'agrees or disagrees, in a few words.',
+	'teases them a little, in a few words.',
+	'something short about themselves that it reminds them of.',
+	'one plain sentence saying what they think.'
 ];
 
 /** Pick a post kind: photo posts only from the ones that fit a photo. */

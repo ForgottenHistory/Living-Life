@@ -61,6 +61,8 @@ import {
 	PUBLIC_POST_DAYS,
 	areMutuals,
 	pickPostKind,
+	COMMENT_SHAPES,
+	POST_LENGTHS,
 	RECENT_POSTS_SHOWN,
 	WRITE_TRIES,
 	growthShare,
@@ -682,6 +684,7 @@ class SocialService {
 			place_now: placeAt(place, post.hour),
 			photo: post.photo ? 'yes' : '',
 			tag,
+			length: pick(POST_LENGTHS),
 			kind: kind.line.replace(/\{\{other\}\}/g, other),
 			other,
 			city_today: cityToday,
@@ -956,6 +959,7 @@ class SocialService {
 			photo: post.photo ? 'yes' : '',
 			description: descriptionOf(character),
 			stance: await this.stance(post, userName, character),
+			shape: pick(COMMENT_SHAPES),
 			others: others.map((c) => `- ${c.name ?? 'Someone'}: ${c.content}`).join('\n'),
 			recent: recent.map((c) => `- ${c.content}`).join('\n')
 		});
@@ -987,7 +991,7 @@ class SocialService {
 		if (drama?.otherId === character.id) {
 			const how =
 				drama.tone === 'beef'
-					? `${char} claps back in front of everyone: petty, quick and funny, not hateful.`
+					? `${char} claps back in front of everyone: petty, not hateful.`
 					: `${char} answers in front of everyone, the way they would with someone they've just had a good moment with.`;
 			return `The post is about ${char}. What happened: ${drama.text} ${how}`;
 		}
@@ -996,7 +1000,7 @@ class SocialService {
 		}
 		const tie = (await tieService.of(post.gameId, character.id)).find((t) => t.characterId === post.characterId);
 		const lines: string[] = [];
-		if (tie && isHostile(tie.level.id)) lines.push(`${char} and ${posterName} can't stand each other, and ${char} can't resist a dig: petty and funny, not hateful.`);
+		if (tie && isHostile(tie.level.id)) lines.push(`${char} and ${posterName} can't stand each other, and ${char} can't resist a dig: petty, not hateful.`);
 		else if (tie) lines.push(`${char} and ${posterName} are ${tie.level.label.toLowerCase()}.`);
 		if (drama) lines.push(`What the post is about: ${drama.text}`);
 		if (drama?.tone === 'beef' && tie && isFriendly(tie.level.id)) lines.push(`${char} is on ${posterName}'s side against ${drama.otherName}.`);

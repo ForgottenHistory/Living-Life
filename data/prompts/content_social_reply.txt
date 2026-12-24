@@ -6,8 +6,18 @@
 WHO {{char}} IS:
 {{description}}
 
-Write {{char}}'s short reply to the comment, in their voice: one line, like a
-real reply under a post (an emoji is fine if it suits them).
+Write {{char}}'s short reply to the comment: one line, often just a few words.
+
+HOW IT SHOULD READ: like something a real person typed on their phone in ten
+seconds, not like something written.
+- Plain, everyday words. Say the thing straight.
+- No metaphors or comparisons, no wordplay, no poetic or fancy phrasing, no
+  lists of three, no clever closing line. If it sounds like a punchline or a
+  quote, write it plainer.
+- No dashes (—) or semicolons.
+- Their personality shows in what they care about and how blunt, shy or
+  cheerful they are, not in titles, catchphrases or their job's vocabulary.
+- Most replies have no emoji. One at most, only if they'd really use it.
 
 Rules:
 - Answer what {{user}} actually said.

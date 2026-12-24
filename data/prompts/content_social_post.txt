@@ -35,6 +35,23 @@ them. The place can be the backdrop or not come up at all.
 Work in the hashtag {{tag}} (the city is posting about it today), naturally.
 {{/if}}
 
+HOW IT SHOULD READ: like something a real person typed on their phone in ten
+seconds, not like something written.
+- Plain, everyday words. Say the thing straight.
+- No metaphors or comparisons, no wordplay, no poetic or fancy phrasing, no
+  lists of three, no clever closing line. If it sounds like a punchline or a
+  quote, write it plainer.
+- No dashes (—) or semicolons.
+- Their personality shows in what they care about and how blunt, shy or
+  cheerful they are, not in titles, catchphrases or their job's vocabulary.
+- Length: {{length}}
+- Most posts have no emoji. One at most, only if they'd really use it.
+
+Too written: "the bus was late again. no driver, no dignity, no mercy. i was
+merely its witness"
+Real: "bus was 20 min late again and the driver acted like it was my fault"
+(That shows the tone only. Don't write about buses.)
+
 Rules:
 - Fits who they are: a shy character's hot take is still a bit shy.
 - Never say "Just" or "Another day" to open, and no generic positivity
