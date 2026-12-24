@@ -523,7 +523,7 @@
 	{/if}
 
 	<!-- Main Content Area -->
-	<div class="flex-1 flex flex-col">
+	<div class="flex-1 min-w-0 flex flex-col">
 		<!-- Top Navigation Bar: collapses to nothing (the grid row animates from
 		     its content's height to 0, which plain height can't) -->
 		<div

@@ -246,11 +246,6 @@
 {#if character}
 	<div
 		class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) {
-				onClose();
-			}
-		}}
 		role="dialog"
 		aria-modal="true"
 	>
