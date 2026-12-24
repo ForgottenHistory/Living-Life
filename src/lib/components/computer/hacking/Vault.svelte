@@ -33,6 +33,14 @@
 		outcome = what === 'delete' ? null : { id: file.id, text: result.outcome };
 	}
 
+	let sold = $derived(files.filter((f) => f.state === 'sold').length);
+	async function clearSold() {
+		if (!confirm(`Delete ${sold === 1 ? 'the file' : `all ${sold} files`} you've sold?`)) return;
+		const result = await city.act('files:sold', `/api/games/${gameId}/computer/hack/file/clear`, {});
+		if (!result) return bad();
+		good();
+	}
+
 	/** The shape of a file still being decrypted. */
 	const SCRAMBLE = '################ ###### ########\n#### ########## ##### ####\n############ ######## #########\n###### #### ##############';
 </script>
@@ -43,36 +51,43 @@
 	</div>
 {:else}
 	<div class="h-full flex flex-col @3xl:flex-row min-h-0">
-		<ul class="@3xl:w-80 max-h-52 @3xl:max-h-none flex-shrink-0 overflow-y-auto border-b @3xl:border-b-0 @3xl:border-r border-[var(--hack-line)]">
-			{#each files as file (file.id)}
-				<li>
-					<button
-						type="button"
-						onclick={() => {
-							tick();
-							openId = file.id;
-						}}
-						aria-current={open?.id === file.id}
-						class="w-full flex items-center gap-3 px-4 py-2.5 text-left border-b border-[var(--hack-line)]/50 {open?.id === file.id ? 'bg-[var(--hack-green)]/15' : 'hover:bg-[var(--hack-green)]/7'}"
-					>
-						{#if file.image}
-							<img src={file.image} alt="" class="hack-photo w-9 h-9 rounded object-cover object-top flex-shrink-0" />
-						{:else}
-							<span class="w-9 h-9 rounded border border-[var(--hack-line)] flex items-center justify-center text-xs hack-dim flex-shrink-0">{KIND[file.kind].slice(0, 1)}</span>
-						{/if}
-						<span class="min-w-0 flex-1">
-							<span class="block text-sm truncate {file.state === 'kept' ? 'hack-green' : 'hack-dim'}">{file.title}</span>
-							<span class="block text-xs hack-dim truncate">{file.owner ?? UNDERTOW_NAME} · day {file.day}</span>
-						</span>
-						{#if file.pending}
-							<span class="text-[0.65rem] hack-amber hack-pulse tabular-nums">{file.readyAt ? `${weekdayLabel(file.readyAt.day).slice(0, 3)} ${timeLabel(file.readyAt.hour, file.readyAt.minute)}` : 'decrypting'}</span>
-						{:else if file.state !== 'kept'}
-							<span class="text-[0.65rem] hack-dim">{STATE[file.state]}</span>
-						{/if}
-					</button>
-				</li>
-			{/each}
-		</ul>
+		<div class="@3xl:w-80 max-h-52 @3xl:max-h-none flex-shrink-0 flex flex-col min-h-0 border-b @3xl:border-b-0 @3xl:border-r border-[var(--hack-line)]">
+			{#if sold > 0}
+				<div class="flex-shrink-0 px-4 py-2 border-b border-[var(--hack-line)]">
+					<button type="button" class="hack-btn-alt hack-btn-danger w-full" disabled={city.busy() !== null} onclick={clearSold}>Delete sold files ({sold})</button>
+				</div>
+			{/if}
+			<ul class="flex-1 min-h-0 overflow-y-auto">
+				{#each files as file (file.id)}
+					<li>
+						<button
+							type="button"
+							onclick={() => {
+								tick();
+								openId = file.id;
+							}}
+							aria-current={open?.id === file.id}
+							class="w-full flex items-center gap-3 px-4 py-2.5 text-left border-b border-[var(--hack-line)]/50 {open?.id === file.id ? 'bg-[var(--hack-green)]/15' : 'hover:bg-[var(--hack-green)]/7'}"
+						>
+							{#if file.image}
+								<img src={file.image} alt="" class="hack-photo w-9 h-9 rounded object-cover object-top flex-shrink-0" />
+							{:else}
+								<span class="w-9 h-9 rounded border border-[var(--hack-line)] flex items-center justify-center text-xs hack-dim flex-shrink-0">{KIND[file.kind].slice(0, 1)}</span>
+							{/if}
+							<span class="min-w-0 flex-1">
+								<span class="block text-sm truncate {file.state === 'kept' ? 'hack-green' : 'hack-dim'}">{file.title}</span>
+								<span class="block text-xs hack-dim truncate">{file.owner ?? UNDERTOW_NAME} · day {file.day}</span>
+							</span>
+							{#if file.pending}
+								<span class="text-[0.65rem] hack-amber hack-pulse tabular-nums">{file.readyAt ? `${weekdayLabel(file.readyAt.day).slice(0, 3)} ${timeLabel(file.readyAt.hour, file.readyAt.minute)}` : 'decrypting'}</span>
+							{:else if file.state !== 'kept'}
+								<span class="text-[0.65rem] hack-dim">{STATE[file.state]}</span>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</div>
 		{#if open}
 			<div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
 				<div class="flex items-start gap-4">

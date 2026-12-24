@@ -857,6 +857,14 @@ class HackService {
 		throw new GameActionError('No such thing to do with it', 400);
 	}
 
+	/** Delete every file you've sold. No time passes. */
+	async clearSold(gameId: number, userId: number): Promise<{ ok: true } | null> {
+		const at = await this.atRig(gameId, userId);
+		if (!at) return null;
+		await db.delete(hackFiles).where(and(eq(hackFiles.gameId, at.game.id), eq(hackFiles.state, 'sold')));
+		return { ok: true };
+	}
+
 	/** Take a leech off before somebody finds it. */
 	async pullLeech(gameId: number, userId: number, leechId: number): Promise<{ ok: true } | null> {
 		const at = await this.atRig(gameId, userId);
