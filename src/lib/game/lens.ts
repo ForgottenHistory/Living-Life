@@ -246,30 +246,122 @@ export function areMutuals(gameId: number, a: number, b: number): boolean {
  * The kind of post a character writes, picked at random per post (by
  * `weight`) so the feed isn't the same "nice coffee at the café" over and
  * over. `line` goes into `content_social_post.txt` as what to write.
- * `photo`: fits a photo caption (a photo of the place around them). Posts
- * about other characters aren't here: they come from what happens between them
- * (`drama.ts`).
+ * `photo`: fits a photo caption (a photo of the place around them). `here`:
+ * the writer is told where they are and what's on in the city; without it
+ * every post ends up about the queue they're standing in. `wild`: the writer
+ * is told not to tone it down. `subjects`: one is picked for each post and
+ * filled in as `{{subject}}`, or the writer keeps going back to the same few.
+ * Posts about other characters aren't here: they come from what happens
+ * between them (`drama.ts`).
  */
 export interface PostKind {
 	id: string;
 	weight: number;
 	line: string;
 	photo: boolean;
+	here: boolean;
+	wild?: boolean;
+	subjects?: readonly string[];
 }
 
-export const POST_KINDS: readonly PostKind[] = [
-	{ id: 'update', weight: 3, photo: true, line: 'A life update: something specific that happened to them today (work, money, family, dating, a plan that fell through or came good), the kind of detail only they would have.' },
-	{ id: 'hot_take', weight: 2, photo: false, line: 'A hot take: a strong, slightly controversial opinion (food, dating, work, the city, people) stated like fact.' },
-	{ id: 'rant', weight: 2, photo: false, line: 'A rant: properly annoyed about something specific and petty (a customer, a coworker, prices, the bus, a neighbour, someone who walks slowly).' },
-	{ id: 'joke', weight: 2, photo: true, line: 'A joke or shitpost: something dumb or funny that happened or that they thought of, told plainly, or a self-roast.' },
-	{ id: 'vague', weight: 1.5, photo: false, line: 'A vague-post: annoyed or hurt about someone or something without saying who or what ("some people really show you who they are"), so followers have to wonder.' },
-	{ id: 'thirst', weight: 1, photo: false, line: 'A thirst trap caption: feeling themselves, how good they look today or tonight, confident and flirty, fishing for compliments (suggestive at most, never explicit).' },
-	{ id: 'question', weight: 1, photo: false, line: 'A question to their followers: asks for opinions or advice on something real in their life, or a would-you-rather.' },
-	{ id: 'brag', weight: 1, photo: true, line: 'A humblebrag or a flex: a small win they want everyone to know about, pretending to be modest or not pretending at all.' },
-	{ id: 'confession', weight: 1, photo: false, line: 'An overshare: a slightly too honest confession or late-night thought they might regret posting.' },
-	{ id: 'city', weight: 1.5, photo: true, line: 'Their reaction to what is going on in the city today (the news, the weather, an event on), with an opinion about it.' },
-	{ id: 'place', weight: 1, photo: true, line: 'What is happening around them right here, right now: something they saw or overheard, with their take on it.' }
+/** What a hot take or a picked fight can be about. */
+const TAKE_SUBJECTS: readonly string[] = [
+	'marriage or weddings',
+	'having kids, or other people\'s kids',
+	'splitting the bill',
+	'staying friends with an ex',
+	'going through a partner\'s phone',
+	'age gaps',
+	'monogamy',
+	'cheating and forgiving it',
+	'dating someone broke',
+	'tipping',
+	'working hard, or quitting without notice',
+	'bosses',
+	'being on time',
+	'dogs and the people who own them',
+	'cats',
+	'the gym and people who go to it',
+	'therapy talk',
+	'astrology',
+	'cutting off family',
+	'lending money to friends',
+	'birthdays after a certain age',
+	'crying in public',
+	'showering, laundry or how often people wash things',
+	'a food everybody loves',
+	'how people eat',
+	'coffee or alcohol',
+	'travelling and people who talk about it',
+	'music everybody pretends to like',
+	'films, games or books people call classics',
+	'men',
+	'women',
+	'people who are nice to everyone',
+	'honesty, and when lying is fine',
+	'revenge',
+	'being rich',
+	'small talk',
+	'texting back',
+	'ghosting',
+	'living together',
+	'sleeping in the same bed',
+	'tattoos, clothes or how people dress',
+	'getting old',
+	'something from their own work or world that outsiders get wrong'
 ];
+
+/** What an unhinged post can start from. */
+const UNHINGED_SUBJECTS: readonly string[] = [
+	'an animal they have a problem with',
+	'an object at home',
+	'an ex',
+	'a crush who has no idea',
+	'their own body doing something odd',
+	'a dream they had and are still mad about',
+	'something they ate that they should not have',
+	'something they did at 4am',
+	'a neighbour they have never spoken to',
+	'a grudge that is years old',
+	'a purchase nobody could defend',
+	'a stranger they have decided is their enemy',
+	'a stranger they have decided they will marry',
+	'a lie they told that got out of hand',
+	'a plan that is clearly a terrible idea',
+	'a rule they live by that nobody else has',
+	'something they would do for a small amount of money',
+	'what they would do if they were in charge',
+	'a place they are banned from, or should be',
+	'their own funeral',
+	'a skill they are sure they have and don\'t',
+	'a thing they stole or never gave back',
+	'something they believed until far too recently',
+	'something they are doing right now instead of what they should be doing'
+];
+
+export const POST_KINDS: readonly PostKind[] = [
+	{ id: 'update', weight: 2.5, photo: true, here: true, line: 'A life update: something specific that happened to them today (work, money, family, dating, a plan that fell through or came good), the kind of detail only they would have.' },
+	{ id: 'hot_take', weight: 3, photo: false, here: false, wild: true, subjects: TAKE_SUBJECTS, line: 'A hot take about {{subject}}: an opinion most of their followers will disagree with, stated like fact. One that starts a fight in the comments, not one everybody secretly shares. No softening, no "but that\'s me".' },
+	{ id: 'unhinged', weight: 3, photo: false, here: false, wild: true, subjects: UNHINGED_SUBJECTS, line: 'An unhinged post about {{subject}}: something no sane person would put online, said as if it were perfectly normal. Followers should wonder if they are okay. Strange, specific and with no explanation.' },
+	{ id: 'wild_story', weight: 1.5, photo: false, here: false, wild: true, subjects: UNHINGED_SUBJECTS, line: 'Something out of control they did, to do with {{subject}}: they made it much worse than it had to be, and are not sorry. Tell what they did, not how it felt.' },
+	{ id: 'fight', weight: 1, photo: false, here: false, wild: true, subjects: TAKE_SUBJECTS, line: 'Picking a fight with everyone who disagrees with them about {{subject}}: they go straight at those people and dare them to answer.' },
+	{ id: 'theory', weight: 1, photo: false, here: false, wild: true, line: 'A theory they fully believe and nobody else does: something ordinary that is secretly a lie, a scam or a plot, with their terrible proof. Harmless and silly, never a real conspiracy theory or real people.' },
+	{ id: 'rant', weight: 1.5, photo: false, here: true, line: 'A rant: properly annoyed about something specific (a customer, a coworker, prices, a neighbour, something they bought), and far angrier than it deserves.' },
+	{ id: 'joke', weight: 2, photo: true, here: true, line: 'A joke or shitpost: something dumb or funny that happened or that they thought of, told plainly, or a self-roast.' },
+	{ id: 'vague', weight: 1, photo: false, here: false, line: 'A vague-post: annoyed or hurt about someone or something without saying who or what, so followers have to wonder.' },
+	{ id: 'thirst', weight: 1, photo: false, here: false, line: 'A thirst trap caption: feeling themselves, how good they look today or tonight, confident and flirty, fishing for compliments (suggestive at most, never explicit).' },
+	{ id: 'question', weight: 1, photo: false, here: false, line: 'A question to their followers: asks for opinions or advice on something real in their life that they are clearly handling badly, or a would-you-rather with no good answer.' },
+	{ id: 'brag', weight: 1, photo: true, here: true, line: 'A humblebrag or a flex: a small win they want everyone to know about, pretending to be modest or not pretending at all.' },
+	{ id: 'confession', weight: 1.5, photo: false, here: false, wild: true, line: 'An overshare: a far too honest confession they will regret in the morning, about something people normally keep to themselves.' },
+	{ id: 'city', weight: 1, photo: true, here: true, line: 'Their reaction to what is going on in the city today (the news, the weather, an event on), with an opinion about it.' },
+	{ id: 'place', weight: 0.5, photo: true, here: true, line: 'What is happening around them right here, right now: something they saw or overheard, with their take on it.' }
+];
+
+/** What to write, with one of the kind's subjects picked. */
+export function postKindLine(kind: PostKind, roll: number = Math.random()): string {
+	const subject = kind.subjects?.[Math.floor(roll * kind.subjects.length)] ?? '';
+	return kind.line.replace(/\{\{subject\}\}/g, () => subject);
+}
 
 /** How long a character's post is, one picked for each: left to itself, the writer makes them all alike. */
 export const POST_LENGTHS: readonly string[] = [

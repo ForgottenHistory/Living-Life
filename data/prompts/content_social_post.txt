@@ -4,9 +4,14 @@ short posts, part Instagram, part Twitter), from the city of {{city}}.
 WHO {{char}} IS:
 {{description}}
 
+{{#if here}}
 WHEN AND WHERE: {{when}}, at {{place}}. {{place_description}} {{place_now}}
 
 THE CITY TODAY: {{city_today}}
+{{/if}}
+{{#unless here}}
+WHEN: {{when}}. The post is not about where they are, the weather or a queue.
+{{/unless}}
 
 {{#if photo}}
 The post is a photo {{char}} just took here, of the place around them. Write
@@ -17,6 +22,19 @@ The post is text only, no photo, like a tweet.
 {{/unless}}
 
 WHAT KIND OF POST: {{kind}}
+{{#if wild}}
+
+DON'T TONE IT DOWN. This is the post people screenshot and send to a friend.
+- Go further than feels reasonable. If most people would nod along or shrug,
+  it's too tame: pick something bolder.
+- {{char}} means it. No "lol jk", no apology, no explaining the joke, no
+  balanced view.
+- It has to come from {{char}}: their life, their obsessions, their way of
+  seeing things. Quiet or polite people post unhinged things too, quietly and
+  politely.
+- Make it about habits, choices and taste, never about race, religion,
+  disability or sexuality, and no real people.
+{{/if}}
 
 {{#if recent}}
 {{char}}'s last posts (don't repeat these, or their topic or opening):
@@ -27,14 +45,18 @@ Write it the way {{char}} would actually post: their voice, their opinions,
 their humour or their mess. Real people's posts are specific, opinionated,
 petty, funny or dramatic; they are not postcards about the weather. Short:
 one to three lines. Lowercase, slang, emoji or none at all, whatever fits
-them. The place can be the backdrop or not come up at all.
+them.
+{{#if here}}
+The place can be the backdrop or not come up at all.
+{{/if}}
 {{#if tag}}
 Work in the hashtag {{tag}} (the city is posting about it today), naturally.
 {{/if}}
 
 HOW IT SHOULD READ: like something a real person typed on their phone in ten
 seconds, not like something written.
-- Plain, everyday words. Say the thing straight.
+- Plain, everyday words. Say the thing straight. Plain is about the wording:
+  what they say can be as strange or as bold as the kind of post asks.
 - No metaphors or comparisons, no wordplay, no poetic or fancy phrasing, no
   lists of three, no clever closing line. If it sounds like a punchline or a
   quote, write it plainer.
@@ -50,7 +72,7 @@ Real: "bus was 20 min late again and the driver acted like it was my fault"
 (That shows the tone only. Don't write about buses.)
 
 Rules:
-- Fits who they are: a shy character's hot take is still a bit shy.
+- Fits who they are, in how they say it.
 - Never say "Just" or "Another day" to open, and no generic positivity
   ("living my best life", "grateful", "vibes").
 {{#if other}}

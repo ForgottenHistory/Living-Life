@@ -65,6 +65,7 @@ import {
 	PUBLIC_POST_DAYS,
 	areMutuals,
 	pickPostKind,
+	postKindLine,
 	COMMENT_SHAPES,
 	POST_LENGTHS,
 	RECENT_POSTS_SHOWN,
@@ -553,9 +554,10 @@ class SocialService {
 		if (places.length === 0) return;
 		const place = pick(places);
 		const trends = trendingTags(game.id, at.day, game.cityName);
-		const tag = trends.length > 0 && Math.random() < TAG_IN_POST_CHANCE ? pick(trends).tag : '';
 		const photo = postPhoto(place.id, at.hour) !== null && Math.random() < PHOTO_POST_CHANCE;
 		const kind = pickPostKind(photo);
+		// The trends are the city's day, so they only go with posts about it
+		const tag = kind.here && trends.length > 0 && Math.random() < TAG_IN_POST_CHANCE ? pick(trends).tag : '';
 		const line = pick(TEMPLATE_POSTS[phaseAt(at.hour).id]).replace('{place}', place.name);
 		const [post] = await db
 			.insert(socialPosts)
@@ -576,7 +578,7 @@ class SocialService {
 
 	/** What a post about something between two characters is, for the writer. */
 	private dramaKind(drama: DramaItem): PostKind {
-		return { id: 'drama', weight: 0, photo: false, line: `${DRAMA_POST_LINES[drama.tone].replace(/\{\{char\}\}/g, drama.name)}\nWHAT HAPPENED: ${drama.text}` };
+		return { id: 'drama', weight: 0, photo: false, here: true, line: `${DRAMA_POST_LINES[drama.tone].replace(/\{\{char\}\}/g, drama.name)}\nWHAT HAPPENED: ${drama.text}` };
 	}
 
 	/**
@@ -640,7 +642,7 @@ class SocialService {
 				pending: true
 			})
 			.returning();
-		const kind: PostKind = { id: 'hack', weight: 0, photo: false, line: HACK_POST_LINES[news].replace(/\{\{char\}\}/g, () => poster.name) };
+		const kind: PostKind = { id: 'hack', weight: 0, photo: false, here: true, line: HACK_POST_LINES[news].replace(/\{\{char\}\}/g, () => poster.name) };
 		this.writePostLater(game, userId, poster, post, '', kind, other);
 		await this.mutualsReact(game, userId, poster, post);
 	}
@@ -727,7 +729,9 @@ class SocialService {
 			photo: post.photo ? 'yes' : '',
 			tag,
 			length: pick(POST_LENGTHS),
-			kind: kind.line.replace(/\{\{other\}\}/g, other),
+			kind: postKindLine(kind).replace(/\{\{other\}\}/g, other),
+			here: kind.here ? 'yes' : '',
+			wild: kind.wild ? 'yes' : '',
 			other,
 			city_today: cityToday,
 			recent: recent.map((r) => `- ${r.content}`).join('\n')
