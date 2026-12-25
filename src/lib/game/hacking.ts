@@ -66,7 +66,7 @@ export function tierProblem(tier: Tier, power: number, level: number): string | 
 }
 
 /** Software from Undertow that changes a hack once you own it (undertow.ts sells it). */
-export type ToolId = 'vpn' | 'mesh' | 'skeleton' | 'injector' | 'harmonizer' | 'mole';
+export type ToolId = 'vpn' | 'mesh' | 'skeleton' | 'crib' | 'keylogger' | 'passkey' | 'injector' | 'harmonizer' | 'mole';
 /** One-use software. */
 export type SupplyId = 'smoke' | 'zeroday' | 'leech';
 
@@ -216,6 +216,8 @@ export const PASSWORD_TRIES = 4;
 /** An extra guess every this many Hacking levels, and from the Skeleton key. */
 const TRY_EVERY_LEVELS = 5;
 const SKELETON_TRIES = 2;
+/** The share of the candidates a Keylogger leaves. */
+const KEYLOGGER_WORDS = 0.5;
 
 /** How many letters two words have in the same place. */
 export function lettersFit(a: string, b: string): number {
@@ -223,7 +225,7 @@ export function lettersFit(a: string, b: string): number {
 }
 
 function makePassword(tier: Tier, rig: Rig, rng: Rng): PasswordLock {
-	const words = shuffled(WORDS[tier], rng).slice(0, WORDS_SHOWN[tier]);
+	const words = shuffled(WORDS[tier], rng).slice(0, Math.ceil(WORDS_SHOWN[tier] * (rig.tools.includes('keylogger') ? KEYLOGGER_WORDS : 1)));
 	return {
 		kind: 'password',
 		words: [...words].sort(),
@@ -231,6 +233,11 @@ function makePassword(tier: Tier, rig: Rig, rng: Rng): PasswordLock {
 		guesses: [],
 		left: PASSWORD_TRIES + Math.floor(rig.level / TRY_EVERY_LEVELS) + (rig.tools.includes('skeleton') ? SKELETON_TRIES : 0)
 	};
+}
+
+/** The candidates that your guesses have ruled out. */
+export function ruledOut(lock: Pick<PasswordLock, 'words' | 'guesses'>): string[] {
+	return lock.words.filter((w) => lock.guesses.some((g) => g.word !== w && lettersFit(w, g.word) !== g.hits));
 }
 
 /** How far off each slider may be. */
@@ -705,6 +712,11 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			// Coming back to the lock you left finds it as it was
 			if (s.lock?.nodeId === node.id) return done();
 			s.lock = { nodeId: node.id, lock: makeLock(node.lock, s.tier, s.rig, rng) };
+			if (node.lock === 'password' && s.rig.tools.includes('passkey')) {
+				say(`${node.host} asks for a password. It gets one.`);
+				openNode(node.id);
+				return done();
+			}
 			say(`${node.host} answers. Locked: ${LOCK_LABEL[node.lock].toLowerCase()}.`);
 			return done();
 		}
@@ -813,7 +825,8 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 
 // ── What the client sees ──
 
-export type LockView = BreachLock | Omit<PasswordLock, 'answer'> | SignalLock;
+/** `out`: the words crossed out for you (Process of Elimination); empty without it. */
+export type LockView = BreachLock | (Omit<PasswordLock, 'answer'> & { out: string[] }) | SignalLock;
 export interface HackNodeView extends Omit<HackNode, 'files' | 'balance' | 'moment' | 'hidden'> {
 	/** Whether you can go for it now; the rest are shapes in the dark. */
 	near: boolean;
@@ -847,7 +860,7 @@ export function hackView(s: HackState, elapsed: number): HackView {
 	if (s.lock) {
 		if (s.lock.lock.kind === 'password') {
 			const { kind, words, guesses, left } = s.lock.lock;
-			lock = { nodeId: s.lock.nodeId, lock: { kind, words, guesses, left } };
+			lock = { nodeId: s.lock.nodeId, lock: { kind, words, guesses, left, out: s.rig.tools.includes('crib') ? ruledOut(s.lock.lock) : [] } };
 		} else lock = { nodeId: s.lock.nodeId, lock: s.lock.lock };
 	}
 	return {

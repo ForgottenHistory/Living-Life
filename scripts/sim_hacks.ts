@@ -6,7 +6,7 @@
  *   npx esbuild scripts/sim_hacks.ts --bundle --platform=node --outfile=/tmp/sim_hacks.cjs && node /tmp/sim_hacks.cjs
  */
 import { MARKS } from '../src/lib/game/hackMarks';
-import { FILE_VALUE, SIPHON_SHARES, accountBalance, breachSolved, canPick, hackStep, lettersFit, noticeChance, personTier, startHack, traceMs, type BreachLock, type Cell, type HackState, type PasswordLock, type Rig, type Tier } from '../src/lib/game/hacking';
+import { FILE_VALUE, SIPHON_SHARES, accountBalance, breachSolved, canPick, hackStep, hackView, lettersFit, noticeChance, personTier, startHack, traceMs, type BreachLock, type Cell, type HackState, type HackStep, type LockView, type PasswordLock, type Rig, type Tier } from '../src/lib/game/hacking';
 
 const N = 400;
 const TIERS: Tier[] = [1, 2, 3];
@@ -30,7 +30,35 @@ function guess(lock: PasswordLock): string {
 	return fits[Math.floor(Math.random() * fits.length)];
 }
 
-console.log('tier  grids solvable  password by reasoning  trace (s) by power 1/2/3 at level 0, and power 3 level 10 with mesh');
+/** How often a password opens: reasoning, or picking any word that isn't crossed out. */
+function passwords(tier: Tier, tools: Rig['tools'], careless: boolean): string {
+	let opened = 0;
+	let guesses = 0;
+	for (let i = 0; i < N; i++) {
+		let s: HackState = startHack({ name: 'Test', tier, balance: 1000, files: null, job: null }, rig(3, 5, tools));
+		s.nodes.find((n) => n.id === 'router')!.lock = 'password';
+		const step = (what: HackStep) => {
+			const result = hackStep(s, what, 0);
+			if ('error' in result) throw new Error(result.error);
+			s = result.state;
+		};
+		step({ do: 'connect', node: 'router' });
+		const first = s.lock?.lock as PasswordLock | undefined;
+		for (let t = 0; t < (first?.left ?? 0) && s.at !== 'router'; t++) {
+			const seen = hackView(s, 0).lock!.lock as Extract<LockView, { kind: 'password' }>;
+			const open = seen.words.filter((w) => !seen.out.includes(w) && !seen.guesses.some((g) => g.word === w));
+			step({ do: 'guess', word: careless ? open[Math.floor(Math.random() * open.length)] : guess(s.lock!.lock as PasswordLock) });
+			guesses++;
+		}
+		if (s.at === 'router') opened++;
+	}
+	return `${Math.round((opened / N) * 100)}% in ${(guesses / N).toFixed(1)} guesses`;
+}
+console.log('Passwords at level 5, clicking without thinking / reasoning');
+for (const tools of [[], ['crib'], ['keylogger'], ['crib', 'keylogger'], ['passkey']] as Rig['tools'][])
+	console.log((tools.join('+') || 'nothing').padEnd(16), TIERS.map((tier) => `${tier}: ${passwords(tier, tools, true)} / ${passwords(tier, tools, false)}`).join('   '));
+
+console.log('\ntier  grids solvable  password by reasoning  trace (s) by power 1/2/3 at level 0, and power 3 level 10 with mesh');
 for (const tier of TIERS) {
 	let solvable = 0, grids = 0, opened = 0, words = 0;
 	for (let i = 0; i < N; i++) {

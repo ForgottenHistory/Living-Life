@@ -25,17 +25,18 @@
 	<div class="hack-panel p-3">
 		{#each rows as row (row.word)}
 			{@const guess = tried(row.word)}
+			{@const out = lock.out.includes(row.word)}
 			<div class="flex items-center gap-3 text-sm leading-7">
 				<span class="hack-dim text-xs hidden sm:inline">{row.address}</span>
 				<span class="whitespace-pre">
 					<span class="text-[var(--hack-line)]">{row.before}</span><button
 						type="button"
-						disabled={busy || !!guess}
+						disabled={busy || !!guess || out}
 						onclick={() => {
 							tick();
 							onGuess(row.word);
 						}}
-						class="font-bold tracking-wider px-1 rounded {guess ? 'line-through hack-dim' : 'hack-green hover:bg-[var(--hack-green)] hover:text-[var(--hack-ink)]'}"
+						class="font-bold tracking-wider px-1 rounded {guess || out ? 'line-through hack-dim' : 'hack-green hover:bg-[var(--hack-green)] hover:text-[var(--hack-ink)]'}"
 						>{row.word}</button
 					><span class="text-[var(--hack-line)]">{row.after}</span>
 				</span>
