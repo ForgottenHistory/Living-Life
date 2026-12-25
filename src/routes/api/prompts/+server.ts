@@ -1,4 +1,4 @@
-import { readPrompt, writeDefaultPrompt, writePersonalPrompt } from '$lib/server/prompts';
+import { readDefaultPrompt, readPrompt, writeDefaultPrompt, writePersonalPrompt } from '$lib/server/prompts';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -425,7 +425,10 @@ Guidelines:
 Original greeting:
 {{input}}
 
-Rewritten greeting:`
+Rewritten greeting:`,
+		// Tracked in data/prompts, so there's no copy of them here
+		hack_file: '',
+		hack_paper: ''
 	},
 	image: {
 		character: `Generate Danbooru tags for the CHARACTER in this scene.
@@ -547,7 +550,7 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 		// Saved as your personal version (gitignored); saving the default's own text
 		// drops the personal copy instead
 		const key = getPromptKey(category, name);
-		const source = await writePersonalPrompt(key, content || DEFAULT_PROMPTS[category][name]);
+		const source = await writePersonalPrompt(key, content || DEFAULT_PROMPTS[category][name] || ((await readDefaultPrompt(key)) ?? ''));
 
 		return json({ success: true, file: `${key}.txt`, source });
 	} catch (error) {

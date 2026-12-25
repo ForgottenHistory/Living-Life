@@ -500,6 +500,20 @@ Original greeting:
 {{input}}
 
 Rewritten greeting:`
+			},
+			hack_file: {
+				title: 'Hacked Private File',
+				description: "Writes what you find on a character's machine in Blackout. The game fills in {{ask}}, {{like}} and {{subject}} for each file",
+				get default() {
+					return data.hackDefaults.file;
+				}
+			},
+			hack_paper: {
+				title: 'Hacked Business Paper',
+				description: "Writes what you find on a business's computers in Blackout. The game fills in {{ask}}, {{like}} and {{subject}} for each paper",
+				get default() {
+					return data.hackDefaults.paper;
+				}
 			}
 		},
 		image: {
@@ -643,7 +657,12 @@ Output ONLY comma-separated tags, no explanations.`
 	// next call), not just put in the editor waiting for each Save
 	let applyingPreset = $state(false);
 	async function loadPresetSettings(preset: any) {
-		prompts = { ...preset.prompts };
+		// A prompt the preset doesn't have stays as it is
+		const merged = { ...prompts };
+		for (const [category, entries] of Object.entries(preset.prompts ?? {})) {
+			merged[category] = { ...merged[category], ...(entries as Record<string, string>) };
+		}
+		prompts = merged;
 		applyingPreset = true;
 		message = null;
 		const failed: string[] = [];

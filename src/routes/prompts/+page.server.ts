@@ -3,6 +3,7 @@ import { redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { users } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+import { readDefaultPrompt } from '$lib/server/prompts';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('userId');
@@ -17,5 +18,11 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		throw redirect(302, '/login');
 	}
 
-	return { user };
+	// Their defaults are read from the files, rather than copied into the page
+	const hackDefaults = {
+		file: (await readDefaultPrompt('content_hack_file')) ?? '',
+		paper: (await readDefaultPrompt('content_hack_paper')) ?? ''
+	};
+
+	return { user, hackDefaults };
 };
