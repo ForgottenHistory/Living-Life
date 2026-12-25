@@ -3,6 +3,7 @@ import { processConditionals } from '../llm';
 import { decisionEngineSettingsService } from './decisionEngineSettingsService';
 import { callLlm } from './llmCallService';
 import type { CharacterState } from '../characterStates';
+import type { PaymentPlan } from '$lib/game/payments';
 
 const TEXT_DECISION_PROMPT_KEY = 'text_decision';
 const PROACTIVE_DECISION_PROMPT_KEY = 'text_proactive_decision';
@@ -12,6 +13,8 @@ export interface TextDecision {
 	/** An emoji on your latest text, or null (most of the time) */
 	reaction: string | null;
 	sendImage: boolean;
+	/** Money they send you or ask you for, or null (most of the time) */
+	payment: PaymentPlan | null;
 	/** Their private inner monologue, when one was asked for */
 	thought: string | null;
 	/** Mood, goal and state, when they were asked for (null goal/state = none) */
@@ -29,7 +32,7 @@ export interface TextDecision {
  * Cupid's `parseDecisionResponse` does). It never writes the reply itself.
  *
  * It decides a reaction to your latest text (when there is a new one),
- * whether a photo goes with the reply (when one is possible), every few
+ * whether a photo or money goes with the reply (when it's possible), every few
  * replies their private thought, and (when due) their mood, goal and state.
  */
 class DecisionEngineService {
@@ -47,6 +50,7 @@ class DecisionEngineService {
 		lastText,
 		canReact,
 		canSendImage,
+		canSpare,
 		wantThought,
 		wantMood,
 		states,
@@ -65,6 +69,8 @@ class DecisionEngineService {
 		canReact: boolean;
 		/** Image Tags set and not in the cooldown: else the prompt doesn't ask */
 		canSendImage: boolean;
+		/** The most they could send you now (0: they can only ask); null = no money with this reply, and the prompt doesn't ask */
+		canSpare: number | null;
 		/** A thought is due this reply (Cupid's every-N thought frequency) */
 		wantThought: boolean;
 		/** Mood, goal and state are due (Cupid's triggers) */
@@ -86,10 +92,16 @@ class DecisionEngineService {
 			image: canSendImage ? 'yes' : '',
 			last_text: lastText,
 			react: canReact && lastText ? 'yes' : '',
+			money: canSpare !== null ? 'yes' : '',
 			thought: wantThought ? 'yes' : '',
 			mood: wantMood ? 'yes' : '',
 			current_context: currentContext
 		})
+			.replace(/\{\{money_limit\}\}/g, () =>
+				canSpare
+					? `The most {{char}} can spare for {{user}} right now is $${canSpare}. Less is normal`
+					: `{{char}} has nothing to spare for {{user}} right now: never "send"`
+			)
 			.replace(/\{\{char\}\}/g, () => characterName)
 			.replace(/\{\{user\}\}/g, () => userName)
 			.replace(/\{\{description\}\}/g, () => fill(description))
@@ -115,6 +127,11 @@ class DecisionEngineService {
 		const decision = parseTextDecision(result.content);
 		// Only what was asked for counts
 		if (!canSendImage) decision.sendImage = false;
+		if (canSpare === null) decision.payment = null;
+		else if (decision.payment?.kind === 'gift') {
+			const amount = Math.min(decision.payment.amount, canSpare);
+			decision.payment = amount > 0 ? { ...decision.payment, amount } : null;
+		}
 		if (!canReact || !lastText) decision.reaction = null;
 		if (!wantThought) decision.thought = null;
 		if (!wantMood) {
@@ -191,12 +208,14 @@ export function parseTextDecision(content: string): TextDecision {
 	const decision: TextDecision = {
 		reaction: null,
 		sendImage: false,
+		payment: null,
 		thought: null,
 		characterMood: null,
 		characterGoal: null,
 		characterState: null,
 		reason: null
 	};
+	let note = '';
 	for (const raw of content.split('\n')) {
 		// Models sometimes bold or bullet the labels
 		// (not every `_`: state ids like at_work have them)
@@ -213,6 +232,14 @@ export function parseTextDecision(content: string): TextDecision {
 		const image = value('Send Image:');
 		if (image !== null) decision.sendImage = image.toLowerCase().startsWith('yes');
 		const unquote = (v: string) => v.replace(/^["']|["']$/g, '');
+		// "send 20", "request $1,200.50"
+		const money = value('Money:')?.match(/^["'\[]?(send|request)\b\D*(\d[\d,]*(?:\.\d+)?)/i);
+		if (money) {
+			const amount = Math.round(Number(money[2].replace(/,/g, '')) * 100) / 100;
+			if (amount > 0) decision.payment = { kind: money[1].toLowerCase() === 'send' ? 'gift' : 'request', amount, note: '' };
+		}
+		const moneyNote = value('Money Note:');
+		if (moneyNote && !/^["'\[]?none\b/i.test(moneyNote)) note = unquote(moneyNote);
 		const mood = value('Character Mood:');
 		if (mood) decision.characterMood = unquote(mood);
 		const goal = value('Character Goal:');
@@ -224,6 +251,7 @@ export function parseTextDecision(content: string): TextDecision {
 		const reason = value('Reason:');
 		if (reason) decision.reason = reason;
 	}
+	if (decision.payment) decision.payment.note = note;
 	return decision;
 }
 

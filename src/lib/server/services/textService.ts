@@ -8,7 +8,7 @@ import { contactService } from './contactService';
 import { estimateTokens, memoryService } from './memoryService';
 import { personaService } from './personaService';
 import { llmSettingsService } from './llmSettingsService';
-import { generateChatCompletion, generateImpersonation } from '../llm';
+import { generateChatCompletion, generateImpersonation, processConditionals } from '../llm';
 import type { ImpersonateStyle } from '$lib/types/chat';
 import { durationLabel, hourLabel, minutesBetween, phaseAt, TEXT_MINUTES, timeLabel, weekdayLabel } from '$lib/game/clock';
 import { buildTimeline, stampLabel, timePassedNote, type InPerson } from './textTimeLines';
@@ -22,6 +22,9 @@ import { metInPerson } from './matchScenario';
 import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
 import { isWrongNumberContact } from '$lib/game/unknownNumbers';
 import { peopleService } from './peopleService';
+import { paymentService } from './paymentService';
+import { formatMoney } from '$lib/game/money';
+import type { PaymentPlan, ThreadMessage } from '$lib/game/payments';
 import { decisionEngineService } from './decisionEngineService';
 import { imageTagGenerationService } from './imageTagGenerationService';
 import { sdService } from './sdService';
@@ -51,10 +54,12 @@ const KEEP_UNCOMPACTED = 30;
 /** What a text costs in the transcript: its words plus the sender's name. */
 const textCost = (m: Message) => estimateTokens(m.content) + 4;
 
-/** What the decision brought: a photo to go with the reply, or why not when something failed. */
-interface PhotoOutcome {
+/** What the decision brought: a photo or money to go with the reply, or why not when something failed. */
+interface Outcome {
 	/** The image row's content (`[SD_IMAGE]…`) and what's in the picture */
 	photo?: { content: string; inPicture: string };
+	/** Money they send or ask for: only planned, it moves once the reply is written */
+	payment?: PaymentPlan;
 	problem?: string;
 }
 
@@ -138,11 +143,11 @@ class TextService {
 	 * anything you do there. Their texts after `lastReadMessageId` are unread
 	 * (the phone's badges); rewritten rows get new ids, so this runs after each.
 	 */
-	async seen(conversationId: number): Promise<Message[]> {
+	async seen(conversationId: number): Promise<ThreadMessage[]> {
 		const all = await this.getMessages(conversationId);
 		const lastId = all.reduce((max, m) => Math.max(max, m.id), 0);
 		await db.update(conversations).set({ lastReadMessageId: lastId }).where(eq(conversations.id, conversationId));
-		return all;
+		return paymentService.withPayments(all);
 	}
 
 	/**
@@ -206,7 +211,7 @@ class TextService {
 			if (!decision.shouldSend) return true;
 		}
 
-		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, true);
+		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, { proactive: true });
 		if (outcome.problem) console.error(`📨 ${character.name}'s text: ${outcome.problem}`);
 		const note = await readPrompt(first ? 'text_proactive_first' : 'text_proactive');
 		const filled = fillProactive(note, {
@@ -300,7 +305,7 @@ class TextService {
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
 		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
 
-		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, true);
+		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, { proactive: true });
 		if (outcome.problem) console.error(`📨 ${character.name}'s text: ${outcome.problem}`);
 		const note = fillProactive(await readPrompt(key), {
 			...values,
@@ -597,7 +602,7 @@ class TextService {
 		await db.update(conversations).set({ scenario }).where(eq(conversations.id, conversation.id));
 		const raw = await this.getMessages(conversation.id);
 		const history = await this.promptHistory(thread, raw, userId, userInfo, scenario);
-		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name);
+		const outcome = await this.decide(thread, raw, history, scenario, userId, userInfo.name, { money: true });
 
 		let reply: { content: string; reasoning: string | null };
 		try {
@@ -620,11 +625,15 @@ class TextService {
 		if (replyLines.length === 0) {
 			throw new GameActionError(`${character.name} couldn't answer: the reply came back empty`, 502);
 		}
+		// Money goes above the text that comes with it
+		const paidGame = outcome.payment
+			? await paymentService.make(updatedGame, conversation.id, character, userInfo.name, outcome.payment)
+			: updatedGame;
 		await this.writeReply(thread, replyLines, updatedGame, reply.reasoning);
 
 		return {
 			messages: await this.seen(conversation.id),
-			game: updatedGame,
+			game: paidGame,
 			problems: outcome.problem ? [outcome.problem] : []
 		};
 	}
@@ -649,6 +658,11 @@ class TextService {
 	 *   otherwise), and not within the cooldown (`users.textImageCooldown`
 	 *   replies); the prompt doesn't ask then.
 	 *
+	 * - whether **money** goes with the reply, sent to you or asked for
+	 *   (paymentService): only on a reply to a send of yours (`money`; a
+	 *   reroll doesn't move money again), not while a request of theirs is
+	 *   open, and not within `users.textMoneyCooldown` replies.
+	 *
 	 * With nothing to decide there's no call. `raw` is the thread before the
 	 * reply; `history` the same as the reply prompt sees it. Failures don't stop
 	 * the reply: it goes without, and the problem is returned to be shown.
@@ -660,14 +674,15 @@ class TextService {
 		scenario: string,
 		userId: number,
 		userName: string,
-		proactive = false
-	): Promise<PhotoOutcome> {
+		{ proactive = false, money = false }: { proactive?: boolean; money?: boolean } = {}
+	): Promise<Outcome> {
 		const { character, conversation } = thread;
 		const baseTags = character.imageTags?.trim() ?? '';
 		const [user] = await db
 			.select({
 				cooldown: users.textImageCooldown,
 				reactionGap: users.textReactionCooldown,
+				moneyGap: users.textMoneyCooldown,
 				thoughtEvery: users.textThoughtFrequency,
 				moodEvery: users.textMoodFrequency
 			})
@@ -678,6 +693,15 @@ class TextService {
 		const lastPhoto = replies.findLastIndex((run) => run.some((m) => parseSdImage(m.content)));
 		const sinceLast = lastPhoto === -1 ? Infinity : replies.length - 1 - lastPhoto;
 		const canSendImage = !!baseTags && sinceLast >= (user?.cooldown ?? 0);
+
+		// The most they could send you (0: only ask), or null for no money at all
+		let canSpare: number | null = null;
+		if (money) {
+			const last = await paymentService.latest(thread.game.id, character.id);
+			// The reply that came with it isn't one between
+			const since = last ? replyRuns(raw.slice(raw.findIndex((m) => m.id === last.messageId) + 1)).length - 1 : Infinity;
+			if (last?.state !== 'open' && since >= (user?.moneyGap ?? 0)) canSpare = await paymentService.canSpare(thread.game, thread.contact);
+		}
 
 		// Your texts this reply answers: the run of yours that ends the thread
 		// (notices, like a planned meetup, aren't texts)
@@ -705,7 +729,7 @@ class TextService {
 		const wantMood =
 			!conversation.characterMood || timePassed || (moodEvery > 0 && (replies.length + 1) % moodEvery === 0);
 		const states = wantMood || conversation.characterState ? await loadCharacterStates() : [];
-		if (!canSendImage && !canReact && !wantThought && !wantMood) {
+		if (!canSendImage && canSpare === null && !canReact && !wantThought && !wantMood) {
 			// Nothing to decide; a reroll inside the gap drops its old reaction
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, null);
 			return {};
@@ -722,6 +746,7 @@ class TextService {
 		}
 
 		let sendImage: boolean;
+		let payment: PaymentPlan | undefined;
 		try {
 			const decision = await decisionEngineService.decideText({
 				userId,
@@ -733,6 +758,7 @@ class TextService {
 				lastText: yours.map((m) => m.content).join('\n'),
 				canReact,
 				canSendImage,
+				canSpare,
 				wantThought,
 				wantMood,
 				states,
@@ -743,6 +769,7 @@ class TextService {
 						: ''
 			});
 			sendImage = decision.sendImage;
+			payment = decision.payment ?? undefined;
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, decision.reaction);
 			if (wantMood) {
 				// Cupid keeps the old mood when none came back; goal and state are set or cleared
@@ -769,7 +796,7 @@ class TextService {
 			const reason = error instanceof Error ? error.message : 'unknown error';
 			return { problem: `The Decision LLM failed, so there's no reaction${canSendImage ? ' or photo' : ''}: ${reason}` };
 		}
-		if (!sendImage) return {};
+		if (!sendImage) return { payment };
 
 		// Earlier photos as the prompt sees them, and whether time has passed
 		// (a TIME PASSED or IN PERSON marker) since the last: they've changed
@@ -799,10 +826,10 @@ class TextService {
 			});
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
-			return { problem: `${character.name} meant to send a photo, but the Image LLM failed: ${reason}` };
+			return { payment, problem: `${character.name} meant to send a photo, but the Image LLM failed: ${reason}` };
 		}
 		if (!generatedTags) {
-			return { problem: `${character.name} meant to send a photo, but the Image LLM chose no tags for it.` };
+			return { payment, problem: `${character.name} meant to send a photo, but the Image LLM chose no tags for it.` };
 		}
 
 		const sd = await sdSettingsService.getUserSettings(userId);
@@ -832,14 +859,14 @@ class TextService {
 			negativePromptOverride: character.negativePromptOverride || undefined
 		});
 		if (!result.success || !result.imageBuffer) {
-			return { problem: `${character.name} meant to send a photo, but Stable Diffusion failed: ${result.error || 'no image'}` };
+			return { payment, problem: `${character.name} meant to send a photo, but Stable Diffusion failed: ${result.error || 'no image'}` };
 		}
 
 		await fs.mkdir(IMAGES_DIR, { recursive: true });
 		const filename = `${conversation.id}_${Date.now()}.png`;
 		await fs.writeFile(path.join(IMAGES_DIR, filename), result.imageBuffer);
 		const inPicture = `${baseTags}, ${generatedTags}`;
-		return { photo: { content: sdImageContent(`/api/images/${filename}`, inPicture), inPicture } };
+		return { payment, photo: { content: sdImageContent(`/api/images/${filename}`, inPicture), inPicture } };
 	}
 
 	/** Their reaction on a text of yours, sent over the socket at once so it shows before the reply. */
@@ -853,9 +880,10 @@ class TextService {
 	 * stored): their mood, goal and state (Cupid's "Current Mood: … let this
 	 * influence your tone"); with a photo, `text_photo.txt`, so they write what
 	 * goes with it; without, `text_no_photo.txt`, since models otherwise fake
-	 * one ("*sends a pic*") when the decision or the cooldown said no.
+	 * one ("*sends a pic*") when the decision or the cooldown said no. The same
+	 * for money (`text_money.txt`, `text_no_money.txt`).
 	 */
-	private async replyScenario(scenario: string, outcome: PhotoOutcome, thread: TextThread, userName: string): Promise<string> {
+	private async replyScenario(scenario: string, outcome: Outcome, thread: TextThread, userName: string): Promise<string> {
 		const { character, conversation } = thread;
 		const context = characterContext(conversation, conversation.characterState ? await loadCharacterStates() : []);
 		const note = (await readPrompt(outcome.photo ? 'text_photo' : 'text_no_photo'))
@@ -863,7 +891,17 @@ class TextService {
 			.replace(/\{\{char\}\}/g, () => character.name)
 			.replace(/\{\{user\}\}/g, () => userName)
 			.trim();
-		return [scenario, context, note].filter(Boolean).join('\n\n');
+		const payment = outcome.payment;
+		const money = processConditionals(await readPrompt(payment ? 'text_money' : 'text_no_money'), {
+			gift: payment?.kind === 'gift' ? 'yes' : '',
+			request: payment?.kind === 'request' ? 'yes' : ''
+		})
+			.replace(/\{\{amount\}\}/g, () => formatMoney(payment?.amount ?? 0))
+			.replace(/\{\{note\}\}/g, () => (payment?.note ? ` ("${payment.note}")` : ''))
+			.replace(/\{\{char\}\}/g, () => character.name)
+			.replace(/\{\{user\}\}/g, () => userName)
+			.trim();
+		return [scenario, context, note, money].filter(Boolean).join('\n\n');
 	}
 
 	/**
@@ -886,13 +924,29 @@ class TextService {
 	/**
 	 * Their reply that ends the thread: the rows after your last text (none if
 	 * yours is last). Notices (role 'system', a planned meetup) aren't texts: a
-	 * reply before one is still the last reply.
+	 * reply before one is still the last reply, and one between two replies
+	 * (you answered a favour, or money moved) keeps them apart.
 	 */
 	private lastReply(all: Message[]): Message[] {
-		const texts = all.filter((m) => m.role !== 'system');
-		let start = texts.length;
-		while (start > 0 && texts[start - 1].role === 'assistant') start--;
-		return texts.slice(start);
+		const end = all.findLastIndex((m) => m.role !== 'system') + 1;
+		let start = end;
+		while (start > 0 && all[start - 1].role === 'assistant') start--;
+		return all.slice(start, end);
+	}
+
+	/** Your answer to money they've asked for in the thread. Takes no time. */
+	async answerPayment(
+		userId: number,
+		characterId: number,
+		paymentId: number,
+		pay: boolean
+	): Promise<{ messages: ThreadMessage[]; game: Game } | null> {
+		const thread = await this.open(userId, characterId);
+		if (!thread) return null;
+		const { conversation, game, character } = thread;
+		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		const updated = await paymentService.answer(game, conversation.id, character, userName, paymentId, pay);
+		return { messages: await this.seen(conversation.id), game: updated };
 	}
 
 	/**
@@ -981,10 +1035,13 @@ class TextService {
 				? { ...game, day: first.sentDay, hour: first.sentHour, minute: first.sentMinute }
 				: game;
 		const scenario = await this.buildScenario(thread, at, userId, userInfo.name);
-		const before = all.slice(0, all.length - reply.length);
+		const before = all.slice(0, all.indexOf(reply[0]));
 		const history = await this.promptHistory(thread, before, userId, userInfo, scenario, at);
 		// A reroll decides again: this version may come with a photo or without
 		const outcome = await this.decide(thread, before, history, scenario, userId, userInfo.name);
+		// Money that came with it has moved already: this version goes with it too
+		const paid = await paymentService.latest(game.id, character.id);
+		if (paid && before.at(-1)?.id === paid.messageId) outcome.payment = paid;
 
 		let generated: { content: string; reasoning: string | null };
 		try {

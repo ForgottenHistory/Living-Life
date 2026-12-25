@@ -1,0 +1,3 @@
+{{#if gift}}[MONEY: {{char}} sends {{user}} {{amount}}{{note}} with this reply, through the phone's payment app.]
+It's real and it has arrived: {{user}} sees it above the text. Write the text that goes with it, in {{char}}'s own voice. Don't write out the payment itself, and don't change the amount.{{/if}}{{#if request}}[MONEY: {{char}} asks {{user}} for {{amount}}{{note}} with this reply, through the phone's payment app.]
+{{user}} sees the request above the text, and can pay it or not. Write the text that goes with it, in {{char}}'s own voice: why, if they'd say. Don't write out the request itself, don't change the amount, and don't act as if it's been paid.{{/if}}

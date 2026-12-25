@@ -36,6 +36,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		autoWorldStateMinMessages: user.autoWorldStateMinMessages,
 		autoWorldStateMaxMessages: user.autoWorldStateMaxMessages,
 		textImageCooldown: user.textImageCooldown,
+		textMoneyCooldown: user.textMoneyCooldown,
 		textReactionCooldown: user.textReactionCooldown,
 		textThoughtFrequency: user.textThoughtFrequency,
 		textMoodFrequency: user.textMoodFrequency,
@@ -53,7 +54,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -92,6 +93,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		textImageCooldown?: number;
 		textsPerDay?: number;
 		strangerTextShare?: number;
+		textMoneyCooldown?: number;
 		textReactionCooldown?: number;
 		textThoughtFrequency?: number;
 		textMoodFrequency?: number;
@@ -140,6 +142,14 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		updateData.textImageCooldown = textImageCooldown;
 	}
 
+	// Replies between money sent or asked for: a whole number, 0 for none
+	if (textMoneyCooldown !== undefined) {
+		if (typeof textMoneyCooldown !== 'number' || !Number.isInteger(textMoneyCooldown) || textMoneyCooldown < 0) {
+			return json({ error: 'Replies between money must be a whole number, 0 or more' }, { status: 400 });
+		}
+		updateData.textMoneyCooldown = textMoneyCooldown;
+	}
+
 	// Texts between reactions: a whole number, 0 for none
 	if (textReactionCooldown !== undefined) {
 		if (typeof textReactionCooldown !== 'number' || !Number.isInteger(textReactionCooldown) || textReactionCooldown < 0) {
@@ -166,5 +176,5 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare });
 };

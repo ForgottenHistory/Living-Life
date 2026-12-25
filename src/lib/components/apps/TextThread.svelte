@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from '../../../routes/phone/[characterId]/$types';
 	import { goto, invalidateAll } from '$app/navigation';
-	import type { Message } from '$lib/server/db/schema';
+	import type { PaymentView, ThreadMessage as Message } from '$lib/game/payments';
 	import TextComposer from './TextComposer.svelte';
 	import { relationshipLevel } from '$lib/game/people';
 	import { formatMoney } from '$lib/game/money';
@@ -99,6 +99,40 @@
 		if (answered && !data.inEncounter) await send('');
 	}
 
+	// Money they've asked for in the chat: sent or not from its card. Then they
+	// text back, as with a favour.
+	let paying = $state<number | null>(null);
+	async function answerPayment(payment: PaymentView, pay: boolean) {
+		if (busy) return;
+		paying = payment.id;
+		error = null;
+		let answered = false;
+		try {
+			const response = await fetch(`/api/phone/${character.id}/payment`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ paymentId: payment.id, pay })
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				error = result.error || 'Failed to answer';
+				return;
+			}
+			messages = result.messages;
+			money = result.game.money;
+			// The page behind the phone shows your money too
+			if (embedded) invalidateAll();
+			answered = true;
+		} catch (err) {
+			console.error('Failed to answer the payment:', err);
+			error = 'Failed to answer';
+		} finally {
+			paying = null;
+			scrollToBottom();
+		}
+		if (answered && !data.inEncounter) await send('');
+	}
+
 	// Once you've said yes it's a pill at the top, like a planned meetup
 	let promise = $derived.by(() => {
 		if (favour?.state !== 'accepted') return null;
@@ -156,7 +190,8 @@
 	async function showThread(next: Message[]) {
 		const known = new Set(messages.map((m) => m.id));
 		const arriving = next.filter((m) => m.role === 'assistant' && !known.has(m.id));
-		arrived = new Set([...arrived, ...arriving.map((m) => m.id)]);
+		const paid = next.filter((m) => m.payment && !known.has(m.id));
+		arrived = new Set([...arrived, ...arriving.map((m) => m.id), ...paid.map((m) => m.id)]);
 		const held = new Set(arriving.slice(1).map((m) => m.id));
 		messages = next.filter((m) => !held.has(m.id));
 		scrollToBottom();
@@ -239,7 +274,10 @@
 				return;
 			}
 			if (result.problems?.length) error = result.problems.join(' ');
-			if (result.game) clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+			if (result.game) {
+				clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+				money = result.game.money;
+			}
 			if (waiting) await showThread(result.messages);
 			// Only if it's newer than what was loaded
 			else if ((result.messages.at(-1)?.id ?? 0) > (messages.at(-1)?.id ?? 0)) messages = result.messages;
@@ -258,6 +296,8 @@
 		| { kind: 'time'; key: string; at: Moment }
 		/** A notice (role 'system'): a meetup planned or called off */
 		| { kind: 'notice'; key: string; text: string }
+		/** Money they sent or asked for */
+		| { kind: 'payment'; key: string; id: number; payment: PaymentView }
 		| {
 				kind: 'text';
 				key: string;
@@ -290,6 +330,10 @@
 				out.push({ kind: 'time', key: `t${m.id}`, at });
 			}
 			if (at) last = at;
+			if (m.payment) {
+				out.push({ kind: 'payment', key: `m${m.id}`, id: m.id, payment: m.payment });
+				return;
+			}
 			if (m.role === 'system') {
 				out.push({ kind: 'notice', key: `m${m.id}`, text: m.content.replace(/^\[|\]$/g, '') });
 				return;
@@ -317,15 +361,16 @@
 	let editingId = $state<number | null>(null);
 	let editText = $state('');
 	let chatInput = $state<ReturnType<typeof TextComposer> | null>(null);
-	let busy = $derived(sending || regenerating || impersonating || revealing || answering !== null);
+	let busy = $derived(sending || regenerating || impersonating || revealing || answering !== null || paying !== null);
 	let lastMessage = $derived(messages.at(-1));
 	// Notices (a planned meetup) aren't texts: a reply before one is still the last
 	let texts = $derived(messages.filter((m) => m.role !== 'system'));
 	// Their reply that ends the thread (several texts), which can be redone
 	let lastReply = $derived.by(() => {
-		let start = texts.length;
-		while (start > 0 && texts[start - 1].role === 'assistant') start--;
-		return texts.slice(start);
+		const end = messages.findLastIndex((m) => m.role !== 'system') + 1;
+		let start = end;
+		while (start > 0 && messages[start - 1].role === 'assistant') start--;
+		return messages.slice(start, end);
 	});
 	let canReroll = $derived(!data.inEncounter && lastReply.length > 0 && lastReply[0].id > 0);
 	// Its versions live on its first text: whole replies
@@ -545,6 +590,7 @@
 				return;
 			}
 			clock = { day: result.game.day, hour: result.game.hour, minute: result.game.minute };
+			money = result.game.money;
 			if (result.problems?.length) error = result.problems.join(' ');
 			// The reply waits for them to pick up and type it
 			await pickUp;
@@ -639,6 +685,42 @@
 									<div class="max-w-[90%] text-center text-xs leading-relaxed text-[var(--text-muted)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] px-3.5 py-1.5 rounded-2xl">
 										{row.text}
 									</div>
+								</div>
+							{:else if row.kind === 'payment'}
+								{@const p = row.payment}
+								<!-- Money, as the payment app's card on their side of the thread -->
+								<div class="mt-3 self-start {embedded ? 'w-56' : 'w-64'} max-w-full rounded-2xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3.5 {arrived.has(row.id) ? 'animate-slide-up' : ''}">
+									<p class="text-xs text-[var(--text-muted)]">{character.name} {p.kind === 'gift' ? 'sent you' : 'requests'}</p>
+									<p class="text-2xl font-bold tabular-nums leading-tight {p.kind === 'gift' ? 'text-[var(--success)]' : 'text-[var(--text-primary)]'}">
+										{p.kind === 'gift' ? '+' : ''}{formatMoney(p.amount)}
+									</p>
+									{#if p.note}<p class="text-sm text-[var(--text-secondary)] mt-0.5 break-words">{p.note}</p>{/if}
+									{#if p.state === 'open'}
+										<div class="mt-2.5 flex items-center gap-2">
+											{#if money < p.amount}
+												<span class="flex-1 text-xs text-[var(--text-muted)]">You don't have {formatMoney(p.amount)}</span>
+											{:else}
+												<button
+													type="button"
+													onclick={() => answerPayment(p, true)}
+													disabled={busy}
+													class="flex-1 px-3 py-1.5 rounded-full text-sm font-medium bg-[var(--accent-primary)] text-[var(--on-accent)] hover:opacity-90 disabled:opacity-40 transition"
+												>
+													Pay
+												</button>
+											{/if}
+											<button
+												type="button"
+												onclick={() => answerPayment(p, false)}
+												disabled={busy}
+												class="flex-1 px-3 py-1.5 rounded-full text-sm text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] disabled:opacity-40 transition"
+											>
+												Decline
+											</button>
+										</div>
+									{:else}
+										<p class="text-xs text-[var(--text-muted)] mt-1.5">{p.state === 'declined' ? 'Declined' : p.kind === 'gift' ? 'Received' : 'Paid'}</p>
+									{/if}
 								</div>
 							{:else if row.kind === 'time'}
 								<p class="text-center text-[0.7rem] text-[var(--text-muted)] mt-5 mb-2">

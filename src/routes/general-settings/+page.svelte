@@ -14,6 +14,7 @@
 	let textImageCooldown = $state(3);
 	let textsPerDay = $state(1.5);
 	let strangerTextShare = $state(25);
+	let textMoneyCooldown = $state(10);
 	let textReactionCooldown = $state(4);
 	let textThoughtFrequency = $state(5);
 	let textMoodFrequency = $state(5);
@@ -44,6 +45,7 @@
 				textImageCooldown = data.textImageCooldown ?? 3;
 				textsPerDay = data.textsPerDay ?? 1.5;
 				strangerTextShare = data.strangerTextShare ?? 25;
+				textMoneyCooldown = data.textMoneyCooldown ?? 10;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
 				textThoughtFrequency = data.textThoughtFrequency ?? 5;
 				textMoodFrequency = data.textMoodFrequency ?? 5;
@@ -70,13 +72,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -618,6 +620,23 @@
 											min="0"
 											step="1"
 											bind:value={textImageCooldown}
+											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+										/>
+										<span class="text-[var(--text-muted)]">replies</span>
+									</label>
+								</div>
+								<div class="p-4 rounded-xl border border-[var(--border-primary)]">
+									<p class="font-medium text-[var(--text-primary)] mb-1">Replies Between Money</p>
+									<p class="text-sm text-[var(--text-muted)] mb-4">
+										The fewest replies after they send or ask for money before they can again. 0
+										leaves it to the Decision LLM.
+									</p>
+									<label class="flex items-center gap-4">
+										<input
+											type="number"
+											min="0"
+											step="1"
+											bind:value={textMoneyCooldown}
 											class="w-32 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-lg border border-[var(--border-primary)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 										/>
 										<span class="text-[var(--text-muted)]">replies</span>

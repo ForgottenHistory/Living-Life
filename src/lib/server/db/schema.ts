@@ -23,6 +23,7 @@ export const users = sqliteTable('users', {
 	autoWorldStateMinMessages: integer('auto_world_state_min_messages').notNull().default(5), // Fewest messages between automatic refreshes
 	autoWorldStateMaxMessages: integer('auto_world_state_max_messages').notNull().default(12), // Most messages between automatic refreshes
 	textImageCooldown: integer('text_image_cooldown').notNull().default(3), // Fewest replies between photos in a text thread (0 = none), Cupid-AI's image cooldown
+	textMoneyCooldown: integer('text_money_cooldown').notNull().default(10), // Fewest replies between money sent or asked for in a text thread (0 = none)
 	textReactionCooldown: integer('text_reaction_cooldown').notNull().default(4), // Fewest texts of yours between reactions to them (0 = none)
 	textThoughtFrequency: integer('text_thought_frequency').notNull().default(5), // Their inner thought shows every N replies in a text thread (0 = off), Cupid-AI's thought frequency
 	textsPerDay: real('texts_per_day').notNull().default(1.5), // Texts out of the blue per game day, on average, from contacts and strangers together (textPacing.ts; 0 = never), Cupid-AI's proactive messages
@@ -741,6 +742,32 @@ export const favours = sqliteTable('favours', {
 });
 
 export type Favour = typeof favours.$inferSelect;
+
+/**
+ * Money between you and someone in your phone, sent or asked for in the middle
+ * of a chat (the decision engine's choice). `messageId` is its notice in the
+ * thread, which shows it as a card; null once that's been deleted.
+ */
+export const payments = sqliteTable('payments', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	gameId: integer('game_id')
+		.notNull()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	characterId: integer('character_id')
+		.notNull()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	messageId: integer('message_id').references(() => messages.id, { onDelete: 'set null' }),
+	// They sent it to you, or asked you for it
+	kind: text('kind').$type<'gift' | 'request'>().notNull(),
+	amount: real('amount').notNull(),
+	// What it's for, in their words ('' = nothing said)
+	note: text('note').notNull().default(''),
+	// A gift is paid at once; a request is open until you answer
+	state: text('state').$type<'open' | 'paid' | 'declined'>().notNull(),
+	day: integer('day').notNull()
+});
+
+export type Payment = typeof payments.$inferSelect;
 
 /**
  * "Your week": a short paragraph per finished week of a life, written in the
