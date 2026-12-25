@@ -45,7 +45,7 @@ import { seeded } from '$lib/game/news';
 import { relationshipLine } from '$lib/game/people';
 import { skillLevel } from '$lib/game/skills';
 import { ARREST_HEAT, addHeat } from '$lib/game/underworld';
-import { KIT, MARK_BULK, PAPERS, PERSON_BULK, TIP, bulkListing, personalFile } from '$lib/game/hackLoot';
+import { KIT, MARK_BULK, PAPERS, PAPER_KINDS, PERSON_BULK, SECRET_KINDS, TIP, bulkListing, personalFile, type SecretKind } from '$lib/game/hackLoot';
 import { MARKS, PRACTICE_MARK, getMark, marksToday } from '$lib/game/hackMarks';
 import { demand, insiderTip, salePrice, veil } from '$lib/game/undertow';
 import {
@@ -763,6 +763,12 @@ class HackService {
 		return db.insert(hackFiles).values(values).returning();
 	}
 
+	/** What the next file is like and about: every subject is as likely as any other. */
+	private dealKind(kinds: readonly SecretKind[]): { like: string; subject: string } {
+		const all = kinds.flatMap(({ like, about }) => about.map((a) => ({ like, subject: a })));
+		return all[randomInt(0, all.length)];
+	}
+
 	/**
 	 * Write a character's private file with the Content LLM, in the background:
 	 * who they are, what's between you, who they know, and the secrets you have
@@ -802,7 +808,8 @@ class HackService {
 							: '',
 					memories: memories.map((m) => `- ${m.summary}`).join('\n'),
 					known: known.map((k) => `- ${k.secret}`).join('\n'),
-					ask: personalFile(fileId).ask
+					ask: personalFile(fileId).ask,
+					...this.dealKind(SECRET_KINDS)
 				};
 				// Twice: a card's own text has {{char}} and {{user}} in it too
 				const fill = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m));
@@ -844,7 +851,8 @@ class HackService {
 					about: mark.about,
 					city: game.cityName,
 					known: [...mark.files, ...had].map((f) => `${f.title}:\n${f.body}`).join('\n\n'),
-					ask: paper.ask
+					ask: paper.ask,
+					...this.dealKind(PAPER_KINDS)
 				};
 				const prompt = processConditionals(await readPrompt('content_hack_paper'), values).replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m));
 				const settings = await contentLlmSettingsService.getUserSettings(userId);

@@ -24,10 +24,16 @@ WHAT TO WRITE: {{ask}}
 
 The file gives away ONE secret: something {{char}} has told nobody, or only
 the one person in the file.
-- It must follow from who {{char}} is above. Specific and personal: a thing
-  they did, want, hide, owe, fear or lied about. Not a generic trauma.
-- It can be sad, funny, petty, sweet, embarrassing or a little frightening.
-  It should change how a reader looks at them.
+- What it's like: {{like}}
+- What it's about: {{subject}}.
+- Make it {{char}}'s own: work out how somebody like the person above would end
+  up there, with their job, their habits and the people around them. If the
+  subject can't fit them, take the closest thing that does, just as bad.
+- Go all the way. The worst detail is in the file, concrete and exact, not
+  hinted at. Don't soften it, excuse it, or turn it into a quirk, a joke or a
+  sweet misunderstanding. If a reader would find it endearing, it's the wrong
+  secret.
+- Not pills or poison in somebody's food or drink: that's everybody's first idea.
 {{#if user_line}}
 - {{user}} may come up if it fits: what {{char}} really thinks of them, said
   where they were never meant to see it. Not in every file. Only what's written

@@ -383,6 +383,58 @@ export const ABOUT_YOU: PersonalFile = {
 
 export const personalFile = (id: string): PersonalFile => (id === 'about_you' ? ABOUT_YOU : (PERSONAL_FILES as Record<string, PersonalFile>)[id] ?? PERSONAL_FILES.notes);
 
+// ── What the secret is like ──
+
+export interface SecretKind {
+	/** How it should land. */
+	like: string;
+	/** What it's about: one of these. */
+	about: readonly string[];
+}
+
+/**
+ * What sort of secret a private file holds, dealt per file: left to itself the
+ * writer always picks something sweet. `like` says how it should land, and one
+ * of `about` what it is. More lines in `about` means it comes up more often.
+ */
+export const SECRET_KINDS: readonly SecretKind[] = [
+	{
+		like: 'EMBARRASSING. The reader should cringe and want to look away. It is humiliating, not cute: if this got out, {{char}} could not face the people they know.',
+		about: [
+			'something they did to impress somebody, that went badly wrong and that they are still covering up',
+			'a crush or fixation on somebody who would be appalled to know, and the pathetic thing they did about it',
+			'a problem with their body or their hygiene that they go to absurd lengths to hide',
+			'begging: how low they went to get somebody or something back, and the answer they got',
+			'a fake version of themselves they keep up for others, and how sad the real one is next to it',
+			'something they do when they are alone that nobody could explain if they were walked in on',
+			'the time they lost control of themselves in front of others, and what they claimed had happened',
+			'what they secretly pay for, and how much, to feel wanted or important',
+			'being caught doing something shameful, and what they did to keep the one who saw it quiet'
+		]
+	},
+	{
+		like: 'DISTURBING. The reader should feel a chill, and be uneasy the next time they meet {{char}}. What makes it worse is how normal {{char}} finds it: they are calm, practical, or sure they are in the right.',
+		about: [
+			'they watch or follow somebody who has no idea, and how far it has gone',
+			'something they took from somebody and keep, and what they do with it',
+			'something cruel they did on purpose to somebody who trusted them, and that they do not regret',
+			'somebody got badly hurt or died, and what {{char}} did, or stood there and did not do',
+			'they are slowly ruining the life of somebody close to them, who comes to them for comfort',
+			'a thing they have been preparing for a long time, step by step, that somebody should be warned about',
+			'what they felt when something terrible happened to somebody else, and what they did to feel it again',
+			'something in their home that no visitor may find, and the rules they have for it'
+		]
+	},
+	{
+		like: 'PAINFUL. The reader should wish they had not opened it. Raw and plain, with nothing sweet about it.',
+		about: [
+			'what they really think of somebody who loves them',
+			'the worst thing they ever did to somebody, that the other still blames on themselves',
+			'something they gave up or walked out on, and the lie they tell about it'
+		]
+	}
+];
+
 // ── Bulk data ──
 
 /** A pile of data, worth something only to a broker. `{a-b}` in a line becomes a number in between. */
@@ -437,7 +489,7 @@ export const PAPERS: Record<string, Paper> = {
 	minutes: {
 		names: ['minutes_CONFIDENTIAL.docx', 'meeting_notes.txt'],
 		label: 'Minutes of a meeting',
-		ask: 'the minutes of an internal meeting, 5 to 8 numbered items, that goes off the rails',
+		ask: 'the minutes of an internal meeting, 5 to 8 numbered items, that should never have been written down',
 		spare: '1. Apologies. None were offered.\n2. The smell. Still there. Item moved to next month, as last month.\n3. Who keeps ordering the balloons? Silence. The balloons were admired.\n4. Budget. There is one. It is in the drawer that does not open.\n5. Any other business. Dennis asked if we are happy. Meeting closed early.'
 	},
 	suggestions: {
@@ -449,7 +501,7 @@ export const PAPERS: Record<string, Paper> = {
 	incident: {
 		names: ['incident_report_31.pdf', 'what_happened_tuesday.pdf'],
 		label: 'An incident report',
-		ask: 'an official incident report about something absurd that happened at this business, with time, place, persons involved, what happened and measures taken',
+		ask: 'an official incident report about something that happened at this business, with time, place, persons involved, what happened and measures taken',
 		spare: 'TIME: 14:20 to 17:45\nPLACE: the small lift\nPERSONS: 6, and a cake\nWHAT HAPPENED: The lift stopped. At 14:50 the cake was discussed. At 15:30 there was a vote. By 16:00 there were two groups.\nINJURIES: a friendship\nMEASURES TAKEN: The lift may no longer carry cake. The birthday has been moved to the stairs.'
 	},
 	staffchat: {
@@ -461,7 +513,7 @@ export const PAPERS: Record<string, Paper> = {
 	exitinterview: {
 		names: ['exit_interview.docx'],
 		label: 'An exit interview',
-		ask: 'the notes of an exit interview with somebody leaving this business, 5 to 8 questions with answers, politely devastating',
+		ask: 'the notes of an exit interview with somebody leaving this business, 5 to 8 questions with answers, by somebody with nothing left to lose',
 		spare: 'Why are you leaving? The question is why I came back after lunch on the first day.\nWhat did you enjoy? The fire drill.\nWas your manager supportive? He held a door once. It was the wrong door.\nWould you recommend us? I have. To people I do not like.\nAnything we could do to keep you? You are standing in front of the exit.'
 	},
 	training: {
@@ -497,16 +549,119 @@ export const PAPERS: Record<string, Paper> = {
 	security: {
 		names: ['night_guard.log', 'security_round.txt'],
 		label: 'The night guard\'s log',
-		ask: 'the log of the night guard at this business over one night, 7 to 11 lines like "02:15  text", bored at first, then less so',
+		ask: 'the log of the night guard at this business over one night, 7 to 11 lines like "02:15  text", in which the night turns out not to be quiet',
 		spare: '22:00  all quiet\n23:00  all quiet\n00:00  ate my sandwich\n00:10  heard someone eating a sandwich\n01:00  all quiet. checked the kitchen. my mug is washed up\n01:05  I did not wash my mug\n02:00  said "thank you" out loud, to be safe\n02:01  the light went off and on, once. nice of them\n06:00  all quiet. left half a sandwich'
+	},
+	settlement: {
+		names: ['settlement_SIGNED.pdf', 'nda_7.pdf'],
+		label: 'Paid to keep quiet',
+		ask: 'a short settlement this business had somebody sign: who gets how much, what for, and 4 to 6 numbered things they may never say again. The list gives away what happened',
+		spare: 'The business pays Ms Hale $14,000. Ms Hale agrees:\n1. that she slipped\n2. that the floor was dry\n3. that nobody had told us about the floor\n4. not to contact the other four\n5. that there are no other four'
+	},
+	watchlist: {
+		names: ['do_not_serve.xlsx', 'watchlist.xlsx'],
+		label: 'The blacklist',
+		ask: 'the list this business keeps of people to look out for, 6 to 9 rows like "name or description | since | why | what to do", with one row that says more about the business than about the person',
+		spare: 'man, grey coat | March | asks for receipts | say the printer is broken\nMrs Oduya | April | wrote to the council | be nice, record it\ntwo students | May | filming | lights off\ninspector, new one | June | does not take envelopes | find out where she lives\nformer cleaner | always | knows | call me first, not the police'
+	},
+	staffnotes: {
+		names: ['staff_files_PRIVATE.docx', 'notes_on_people.docx'],
+		label: 'The manager\'s notes on the staff',
+		ask: 'the notes a manager here secretly keeps on 4 to 6 people who work there, a line or two each, meant for nobody. They say as much about the manager as about the staff',
+		spare: 'Tomas: cries in the store room at ten past three. Moved the camera so I can see if he is done.\nLina: pregnant. Has not said. Let her go before she does.\nOwen: owes me $300, so does the bad shifts.\nBea: asked for her hours in writing. Watch her.\nAll: they gave me a card. Nobody signed it.'
+	},
+	callnote: {
+		names: ['call_transcript_0418.txt', 'recorded_line_2.txt'],
+		label: 'A recorded phone call',
+		ask: 'the transcript of a phone call recorded at this business, 9 to 14 short lines, between somebody who works there and somebody outside, who both thought the line was private',
+		spare: 'OFFICE: Not on this number.\nCALLER: You did not answer the other one.\nOFFICE: It is in the river.\nCALLER: He came home. He told his wife what he saw.\nOFFICE: What did he see?\nCALLER: The second set of books.\nOFFICE: Offer him the summer house.\nCALLER: And if he says no?\nOFFICE: Then offer it to his wife.'
+	},
+	warning: {
+		names: ['re_safety_concern.eml', 'fwd_I_am_putting_this_in_writing.eml'],
+		label: 'A warning nobody listened to',
+		ask: 'a mail thread at this business, 4 to 6 short mails with dates, in which somebody warns about a danger and is put off each time, until the last mail',
+		spare: '2 May, Ilse: The railing on the back stairs is loose.\n3 May, Office: Noted!\n19 May, Ilse: It is looser. I have put tape on it.\n20 May, Office: Please remove the tape, customers can see it.\n4 June, Ilse: Third time. Somebody will fall.\n11 June, Office: To all staff. Delete any mail about the railing. Ilse\'s things can be collected from the front desk.'
+	},
+	shredder: {
+		names: ['to_shred.txt', 'before_the_audit.docx'],
+		label: 'Before the inspection',
+		ask: 'the checklist this business made for the day before an inspection, 7 to 10 items, some ticked, of what has to be gone, hidden or rehearsed',
+		spare: '[x] real calendar off the wall, nice one up\n[x] fire doors: unlock\n[x] Marek and the others: day off, unpaid, not near the building\n[x] mattresses out of the store room\n[ ] smell\n[x] practise: "we have never had an accident here"\n[ ] Dina keeps laughing when she says it. Dina also day off\n[ ] fire doors: lock again after'
+	},
+	pricelist: {
+		names: ['special_customers.xlsx', 'under_the_counter.xlsx'],
+		label: 'The other price list',
+		ask: 'the price list for what this business sells to people who know to ask, 6 to 9 lines like "what ..... $amount  (remark)", next to its normal trade',
+		spare: 'letter saying you were here ........ $80\nletter, with stamp ................. $140\nsaying you were not here ........... $300\nkeeping a bag, a week .............. $200\nkeeping a bag, no questions ........ $450\nthe bag from March ................. nobody has come. do not open. it leaks'
+	},
+	affair: {
+		names: ['budget_review.ics', 'late_shift_messages.log'],
+		label: 'Something between two of them',
+		ask: 'messages between two people who work at this business and are hiding something between them, 9 to 13 short lines like "name: text". Nothing sexual on the page',
+		spare: 'Rolf: she asked why I smell of your shampoo\nKat: what did you say\nRolf: that we share a sink\nKat: we do not have a sink\nRolf: she wants to come and see the sink\nKat: Rolf\nKat: she does the wages. she is going to see the hotel\nRolf: I put it down as printer ink\nKat: eleven times?'
 	},
 	rival: {
 		names: ['competitor_analysis.pdf', 'operation_neighbour.docx'],
 		label: 'The plan against the competition',
-		ask: 'a secret plan by this business to get the better of a competitor, 6 to 9 lines, petty and far too detailed',
+		ask: 'a secret plan by this business to get the better of a competitor, 6 to 9 lines, far too detailed',
 		spare: 'PHASE 1: Park in front of their door.\nPHASE 2: They have parked in front of ours. Reassess.\nPHASE 3: Send Linda in as a customer.\nPHASE 4: Linda says it is very good there.\nPHASE 5: Get Linda back.\nPHASE 6: Linda works there now. She sends her regards, and a voucher.'
 	}
 };
+
+/**
+ * What a business's paper is like, dealt per paper like SECRET_KINDS: comedy is
+ * only one of them.
+ */
+export const PAPER_KINDS: readonly SecretKind[] = [
+	{
+		like: "DEADPAN COMEDY. Everybody in it is completely serious. The joke is in what they take for normal, and nobody explains it.",
+		about: [
+			'a rule or habit there that got completely out of hand',
+			'a small feud between people who work there, fought with official means',
+			'something the business is hopelessly bad at, and how it covers for that',
+			'a customer or visitor nobody knows how to deal with',
+			'an object or animal on the premises that has become a problem'
+		]
+	},
+	{
+		like: 'A SCANDAL. Greedy, cynical and believable: the reader should be angry. No jokes. The people in it know exactly what they are doing, and write about it as routine.',
+		about: [
+			'how customers are cheated, who came up with it and what it brings in',
+			'someone got hurt because of the business, and what was done to bury it',
+			'who gets paid to look the other way, and what they look away from',
+			'how the people who work there are used, and what happens to the ones who complain',
+			'what is really in the thing they sell, or what really happens to it',
+			'what they collect on people who come in, and who they sell it to'
+		]
+	},
+	{
+		like: 'CREEPY. It starts as ordinary paperwork, and by the end the reader does not want to go near the place. No jokes and no explanation, and nothing openly supernatural.',
+		about: [
+			'someone who comes there again and again, and what the staff have noticed about them',
+			'a part of the building the staff are told to stay out of, and what was found there',
+			'someone who worked there, stopped turning up, and is not to be asked about',
+			'somebody on the staff who takes an interest in a customer that goes much too far',
+			'something that keeps being found there, and that they have agreed not to report'
+		]
+	},
+	{
+		like: 'HUMILIATING. Somebody at the business is exposed, and the reader cringes for them. Real shame, not a cute mishap.',
+		about: [
+			'the boss makes a fool of themselves over somebody who works there',
+			'somebody was caught doing something disgusting at work, and it has to be put in writing',
+			'the success the business boasts about is made up, and somebody important is about to notice',
+			'something private went to everybody there by mistake'
+		]
+	},
+	{
+		like: 'SAD. A real person shows through the paperwork, and it hurts. Plain and restrained, with nothing sweet or comforting about it.',
+		about: [
+			'somebody has given the place their whole life, and what they get for it',
+			'the business is finished, and one person has not told the others',
+			'a customer who only comes because they have nobody else, and how the business deals with that'
+		]
+	}
+];
 
 // ── What happens while you're in there ──
 

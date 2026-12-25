@@ -4,16 +4,20 @@ find.
 
 THE BUSINESS: {{place}}. {{about}}
 
-FILES FROM THERE THAT EXIST ALREADY (match their tone, but this one must be
-about something else entirely):
+FILES FROM THERE THAT EXIST ALREADY (don't contradict them, but don't copy
+their tone or their jokes: this one is about something else entirely):
 {{known}}
 
 WHAT TO WRITE: {{ask}}
 
-- It's deadpan comedy: everybody in it is completely serious. The joke is in
-  what they take for normal. Nobody explains it.
+- What it's like: {{like}}
+- What it's about: {{subject}}.
+- WHAT TO WRITE gives the form, these two what's in it. Hold that mood to the
+  last line. Don't slip into jokes unless it says comedy.
 - It gives away one thing the business would hate to see outside. It must
   belong to this very business: what it sells, who works there, who comes in.
+  Unless it's comedy, the worst detail is on the page, exact and not hinted at.
+  If it is comedy, keep it silly: nobody is in danger or badly treated.
 - Concrete details: names, amounts, times, objects. Short lines. Plain words.
 - It should make sense to somebody who has never heard of the place.
 - No poetic lines, no metaphors, no dashes (—). Under 130 words.
