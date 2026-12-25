@@ -30,7 +30,8 @@
 			unsave: null,
 			leak: `Put ${who}'s secret online? Everyone will read it, and there's no taking it back. ${who} won't know it was you.`,
 			blackmail: `Ask ${who} for ${veil(file.ask ?? 0)} to stay quiet? You ask anonymously. If they pay, they never learn it was you. If they go to the police instead, someone who has your number may work it out.`,
-			delete: file.kind === 'secret' ? `Delete this file? The secret goes with it: ${who} won't have it anymore. Save the file instead to keep it true.` : 'Delete this file?'
+			// No asking: what it does is said under the buttons
+			delete: null
 		}[what];
 		if (ask && !confirm(ask)) return;
 		const result = await city.act(`file:${file.id}`, `/api/games/${gameId}/computer/hack/file`, { fileId: file.id, use: what });
@@ -41,7 +42,6 @@
 
 	let sold = $derived(files.filter((f) => f.state === 'sold' && !f.saved).length);
 	async function clearSold() {
-		if (!confirm(`Delete ${sold === 1 ? 'the file' : `all ${sold} files`} you've sold? Secrets in them stop being true. Saved files are left alone.`)) return;
 		const result = await city.act('files:sold', `/api/games/${gameId}/computer/hack/file/clear`, {});
 		if (!result) return bad();
 		good();
@@ -138,6 +138,7 @@
 						<button type="button" class="hack-btn-alt" disabled={city.busy() !== null} onclick={() => use(open!, open!.saved ? 'unsave' : 'save')}>{open.saved ? 'Unsave' : 'Save'}</button>
 						<button type="button" class="hack-btn-alt hack-btn-danger" disabled={city.busy() !== null} onclick={() => use(open!, 'delete')}>Delete</button>
 					</div>
+					{#if open.kind === 'secret'}<p class="text-xs hack-dim">Delete it and the secret stops being true. Save it to keep it.</p>{/if}
 					{#if open.ask !== null}
 						<p class="text-xs hack-dim">Asking and leaking are both anonymous. If they won't pay, though, someone who has your number may work out it was you.</p>
 						<p class="text-xs hack-dim">Or keep it to yourself. It's true, so bring it up with {open.owner} and see what happens.</p>
