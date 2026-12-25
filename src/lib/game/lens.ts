@@ -174,6 +174,9 @@ export function followBackChance(tierIndex: number, charisma: number): number {
 	return Math.min(FOLLOW_BACK_MAX, FOLLOW_BACK_BASE + tierIndex * FOLLOW_BACK_PER_TIER + charisma * FOLLOW_BACK_PER_CHARISMA);
 }
 
+/** Chance per day that someone you follow, who follows you too and isn't in your phone, messages you first. */
+export const MUTUAL_MESSAGE_CHANCE_PER_DAY = 0.05;
+
 // ── People reacting to your posts ──
 
 /** Chance someone you know likes a post of yours, before how close you are… */

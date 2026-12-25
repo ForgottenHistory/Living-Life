@@ -1,0 +1,7 @@
+FIRST MESSAGE: {{char}} and {{user}} follow each other on Lens, a social app, and have never talked. It's {{now}}. {{char}} has decided to message {{user}} first.
+
+- Have a reason that's {{char}}'s own: something {{user}} posted (only if a post is mentioned above), curiosity, boredom, a question, a joke, flirting, wanting something. Whatever fits who {{char}} is.
+- {{char}} knows {{user}} only from Lens. Don't act like friends, don't bring up things you couldn't know, and don't claim you've met.
+- Don't invent a post or a photo of {{user}}'s.
+- Not a generic "hey", and easy to answer.
+- One or two lines is perfect for a first message.

@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { blockedContacts, characterDrama, characters, contacts, datingBios, games, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
+import { blockedContacts, characterDrama, characters, contacts, datingBios, games, messages, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
 import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
 import type { PostKind } from '$lib/game/lens';
 import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
@@ -57,6 +57,7 @@ import {
 	TEMPLATE_COMMENTS,
 	accountCounts,
 	followBackChance,
+	MUTUAL_MESSAGE_CHANCE_PER_DAY,
 	friendLikeChance,
 	NPC_FRIEND_COMMENT_CHANCE,
 	NPC_FRIEND_LIKE_CHANCE,
@@ -774,6 +775,7 @@ class SocialService {
 				}
 			}
 			set.feedCheckedTo = now;
+			await this.mutualMessages(game, userId, (now - game.feedCheckedTo) / MINUTES_PER_DAY);
 		}
 
 		await this.retryPending(game, userId);
@@ -1199,6 +1201,54 @@ class SocialService {
 		await textService.notice(userId, character.id, `[${userName} and ${character.name} follow each other on ${SOCIAL_APP_NAME} and started talking there]`);
 		await lifeService.log(game, 'social', `You and ${character.name} got talking on ${SOCIAL_APP_NAME}. They're in your phone now.`, 'good');
 		return { characterId: character.id, name: character.name };
+	}
+
+	/**
+	 * Over the `days` since the last look, someone you follow who follows you
+	 * back may message you first (MUTUAL_MESSAGE_CHANCE_PER_DAY each, one of them
+	 * at a time). Not while you're talking to someone.
+	 */
+	private async mutualMessages(game: Game, userId: number, days: number): Promise<void> {
+		if (game.encounterConversationId !== null) return;
+		const now = absMinutes(game.day, game.hour, game.minute);
+		const chance = 1 - Math.pow(1 - MUTUAL_MESSAGE_CHANCE_PER_DAY, days);
+		const keen = (await this.followRows(game.id)).filter(
+			(f) => f.youFollow && followsYouBy(f, now) && f.characterId !== game.encounterCharacterId && Math.random() < chance
+		);
+		const free: number[] = [];
+		for (const { characterId } of keen) {
+			if (!(await contactService.get(game.id, characterId)) && !(await contactService.isBlocked(game.id, characterId))) free.push(characterId);
+		}
+		if (free.length === 0) return;
+		const characterId = free[Math.floor(Math.random() * free.length)];
+		// In the background: it arrives when it's written
+		this.messageYou(game, userId, characterId).catch((error) => console.error(`Failed to have someone message you on ${SOCIAL_APP_NAME}:`, error));
+	}
+
+	/**
+	 * They message you first (`text_lens_first.txt`): in your phone from then
+	 * on, as when you message them (`message`). If it can't be written it never
+	 * happened.
+	 */
+	private async messageYou(game: Game, userId: number, characterId: number): Promise<void> {
+		const [character] = await db.select().from(characters).where(eq(characters.id, characterId)).limit(1);
+		if (!character) return;
+		await contactService.addMatch(game, characterId, LENS_LOCATION_ID);
+		const userName = (await personaService.getActiveUserInfo(userId)).name;
+		const thread = await textService.notice(userId, characterId, `[${character.name} and ${userName} follow each other on ${SOCIAL_APP_NAME}, and ${character.name} messaged first]`);
+		const notice = thread?.at(-1);
+		let sent = false;
+		try {
+			sent = await textService.textAbout(game, userId, characterId, 'text_lens_first', {});
+		} finally {
+			// Unless you've texted them in the meantime
+			const wrote = notice && (await textService.getMessages(notice.conversationId)).some((m) => m.id > notice.id);
+			if (!sent && !wrote) {
+				await db.delete(contacts).where(and(eq(contacts.gameId, game.id), eq(contacts.characterId, characterId)));
+				if (notice) await db.delete(messages).where(eq(messages.id, notice.id));
+			}
+		}
+		if (sent) await lifeService.log(game, 'social', `${character.name} messaged you on ${SOCIAL_APP_NAME}. They're in your phone now.`, 'good');
 	}
 
 	/** Write your bio. Takes no time. */
