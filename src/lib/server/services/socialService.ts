@@ -924,7 +924,9 @@ class SocialService {
 		const followChance = this.followBack(game);
 		// They're among the followers the post brings, so never more of them than that
 		let followersLeft = post.followersTarget;
-		for (const characterId of await this.strangersWhoSee(game, userId, post, postsToday)) {
+		const reach = strangersFor(post.followersTarget, postsToday, Math.random());
+		const strangers = await this.strangersWhoSee(game, userId, reach);
+		for (const characterId of strangers) {
 			const at = later(nowOf(game));
 			await db.insert(socialLikes).values({ postId: post.id, characterId, ...at }).onConflictDoNothing();
 			if (Math.random() < STRANGER_COMMENT_CHANCE) commenters.push(characterId);
@@ -939,6 +941,12 @@ class SocialService {
 				followedHour: at.hour,
 				followedMinute: at.minute
 			});
+		}
+		// Out of strangers: the rest of its reach is people who follow you already, as taken with it as a stranger
+		const followers = [...audience.keys()].filter((id) => !inPhone.has(id) && !angry.has(id)).sort(() => Math.random() - 0.5);
+		for (const characterId of followers.slice(0, reach - strangers.length)) {
+			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(nowOf(game)) }).onConflictDoNothing();
+			if (Math.random() < STRANGER_COMMENT_CHANCE && !commenters.includes(characterId)) commenters.push(characterId);
 		}
 		if (commenters.length > 0) {
 			const people = await db.select().from(characters).where(inArray(characters.id, commenters));
@@ -959,7 +967,7 @@ class SocialService {
 	}
 
 	/** People from the library with no tie to you on Lens or in your phone who come across a post of yours. */
-	private async strangersWhoSee(game: Game, userId: number, post: SocialPost, postsToday: number): Promise<number[]> {
+	private async strangersWhoSee(game: Game, userId: number, reach: number): Promise<number[]> {
 		const known = new Set([
 			...(await this.contactRows(game.id)).map((c) => c.characterId),
 			...(await this.followRows(game.id)).map((f) => f.characterId),
@@ -970,7 +978,7 @@ class SocialService {
 			.map((c) => ({ id: c.id, order: Math.random() }))
 			.filter((c) => !known.has(c.id))
 			.sort((a, b) => a.order - b.order);
-		return strangers.slice(0, strangersFor(post.followersTarget, postsToday, Math.random())).map((c) => c.id);
+		return strangers.slice(0, reach).map((c) => c.id);
 	}
 
 	/** Write someone's comment on a post in their voice (`content_social_comment.txt`). */
