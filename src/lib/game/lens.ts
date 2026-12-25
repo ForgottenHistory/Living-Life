@@ -184,8 +184,17 @@ export const FRIEND_LIKE_CHANCE = 0.35;
 /** …plus this per relationship point (contacts.relationship), up to FRIEND_LIKE_MAX. */
 export const FRIEND_LIKE_PER_POINT = 0.004;
 export const FRIEND_LIKE_MAX = 0.9;
-/** Chance someone who liked it comments too. */
+/** Chance a contact who liked it comments too. */
 export const FRIEND_COMMENT_CHANCE = 0.3;
+/** With this many characters following you, each is half as likely to comment as a contact. */
+export const FOLLOWERS_HALF_AS_CHATTY = 20;
+
+/**
+ * Chance one of `followers` characters who follow you (and aren't in your
+ * phone) comments on a post they liked: less the more there are, so comments
+ * level off instead of growing with every one of them.
+ */
+export const followerCommentChance = (followers: number): number => FRIEND_COMMENT_CHANCE / (1 + followers / FOLLOWERS_HALF_AS_CHATTY);
 
 export function friendLikeChance(relationship: number): number {
 	return Math.min(FRIEND_LIKE_MAX, Math.max(0.05, FRIEND_LIKE_CHANCE + relationship * FRIEND_LIKE_PER_POINT));

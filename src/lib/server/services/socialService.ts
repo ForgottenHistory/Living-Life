@@ -57,6 +57,7 @@ import {
 	TEMPLATE_COMMENTS,
 	accountCounts,
 	followBackChance,
+	followerCommentChance,
 	MUTUAL_MESSAGE_CHANCE_PER_DAY,
 	friendLikeChance,
 	NPC_FRIEND_COMMENT_CHANCE,
@@ -900,12 +901,14 @@ class SocialService {
 	private async react(game: Game, userId: number, post: SocialPost, postsToday: number): Promise<void> {
 		const now = absMinutes(game.day, game.hour, game.minute);
 		const audience = new Map((await this.contactRows(game.id)).map((c) => [c.characterId, c.relationship]));
+		const inPhone = new Set(audience.keys());
 		const follows = await this.followRows(game.id);
 		for (const f of follows) if (followsYouBy(f, now) && !audience.has(f.characterId)) audience.set(f.characterId, 0);
 		// Someone right here with you sees it in person, not on the app
 		if (game.encounterCharacterId !== null) audience.delete(game.encounterCharacterId);
 
 		const commenters: number[] = [];
+		const fromFollower = followerCommentChance([...audience.keys()].filter((id) => !inPhone.has(id)).length);
 		const angry = await knowsYouHacked(game.id);
 		for (const [characterId, relationship] of audience) {
 			// Someone who knows you hacked them won't like it, but may have something to say
@@ -915,7 +918,7 @@ class SocialService {
 			}
 			if (Math.random() >= friendLikeChance(relationship)) continue;
 			await db.insert(socialLikes).values({ postId: post.id, characterId, ...later(nowOf(game)) }).onConflictDoNothing();
-			if (Math.random() < FRIEND_COMMENT_CHANCE) commenters.push(characterId);
+			if (Math.random() < (inPhone.has(characterId) ? FRIEND_COMMENT_CHANCE : fromFollower)) commenters.push(characterId);
 		}
 
 		const followChance = this.followBack(game);
