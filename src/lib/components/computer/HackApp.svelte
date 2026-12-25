@@ -195,7 +195,7 @@
 						}}
 						class="px-3 py-2 text-sm border-b-2 {tab === t.id ? 'border-[var(--hack-green)] hack-green font-bold' : 'border-transparent hack-dim hover:text-[var(--hack-text)]'}"
 					>
-						{t.label}{#if t.id === 'vault' && data.files.length > 0}<span class="text-xs ml-1.5">{data.files.length}</span>{/if}{#if t.id === 'leeches'}<span class="text-xs ml-1.5">{data.leeches.length}/{you.slots}</span>{/if}
+						{t.label}{#if t.id === 'vault' && data.files.some((f) => !f.saved)}<span class="text-xs ml-1.5">{data.files.filter((f) => !f.saved).length}</span>{/if}{#if t.id === 'leeches'}<span class="text-xs ml-1.5">{data.leeches.length}/{you.slots}</span>{/if}
 					</button>
 				{/each}
 			</div>

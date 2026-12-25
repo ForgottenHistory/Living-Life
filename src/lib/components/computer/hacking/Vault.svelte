@@ -12,30 +12,36 @@
 	const city = getCityActions();
 
 	let openId = $state<number | null>(null);
-	let open = $derived(files.find((f) => f.id === openId) ?? files[0] ?? null);
+	// Saved files are out of the way, but what's in them stays true
+	let showSaved = $state(false);
+	let saved = $derived(files.filter((f) => f.saved));
+	let shown = $derived(files.filter((f) => f.saved === showSaved));
+	let open = $derived(shown.find((f) => f.id === openId) ?? shown[0] ?? null);
 	let outcome = $state<{ id: number; text: string } | null>(null);
 
 	const KIND: Record<FileView['kind'], string> = { secret: 'Private', dump: 'Data', paper: 'Papers', tip: 'Tip' };
 	const STATE: Record<FileView['state'], string> = { kept: '', sold: 'Sold', leaked: 'Leaked', paid: 'They paid', refused: "They wouldn't pay" };
 
-	async function use(file: FileView, what: 'sell' | 'leak' | 'blackmail' | 'delete') {
+	async function use(file: FileView, what: 'sell' | 'leak' | 'blackmail' | 'save' | 'unsave' | 'delete') {
 		const who = file.owner ?? 'them';
 		const ask = {
 			sell: null,
+			save: null,
+			unsave: null,
 			leak: `Put ${who}'s secret online? Everyone will read it, and there's no taking it back. ${who} won't know it was you.`,
 			blackmail: `Ask ${who} for ${veil(file.ask ?? 0)} to stay quiet? You ask anonymously. If they pay, they never learn it was you. If they go to the police instead, someone who has your number may work it out.`,
-			delete: 'Delete this file?'
+			delete: file.kind === 'secret' ? `Delete this file? The secret goes with it: ${who} won't have it anymore. Save the file instead to keep it true.` : 'Delete this file?'
 		}[what];
 		if (ask && !confirm(ask)) return;
 		const result = await city.act(`file:${file.id}`, `/api/games/${gameId}/computer/hack/file`, { fileId: file.id, use: what });
 		if (!result) return bad();
 		good();
-		outcome = what === 'delete' ? null : { id: file.id, text: result.outcome };
+		outcome = what === 'delete' || what === 'save' || what === 'unsave' ? null : { id: file.id, text: result.outcome };
 	}
 
-	let sold = $derived(files.filter((f) => f.state === 'sold').length);
+	let sold = $derived(files.filter((f) => f.state === 'sold' && !f.saved).length);
 	async function clearSold() {
-		if (!confirm(`Delete ${sold === 1 ? 'the file' : `all ${sold} files`} you've sold?`)) return;
+		if (!confirm(`Delete ${sold === 1 ? 'the file' : `all ${sold} files`} you've sold? Secrets in them stop being true. Saved files are left alone.`)) return;
 		const result = await city.act('files:sold', `/api/games/${gameId}/computer/hack/file/clear`, {});
 		if (!result) return bad();
 		good();
@@ -52,13 +58,19 @@
 {:else}
 	<div class="h-full flex flex-col @3xl:flex-row min-h-0">
 		<div class="@3xl:w-80 max-h-52 @3xl:max-h-none flex-shrink-0 flex flex-col min-h-0 border-b @3xl:border-b-0 @3xl:border-r border-[var(--hack-line)]">
-			{#if sold > 0}
+			{#if saved.length > 0 || showSaved}
+				<div class="flex-shrink-0 flex gap-2 px-4 py-2 border-b border-[var(--hack-line)]">
+					<button type="button" class="{showSaved ? 'hack-btn-alt' : 'hack-btn'} flex-1" aria-pressed={!showSaved} onclick={() => ((showSaved = false), tick())}>Files ({files.length - saved.length})</button>
+					<button type="button" class="{showSaved ? 'hack-btn' : 'hack-btn-alt'} flex-1" aria-pressed={showSaved} onclick={() => ((showSaved = true), tick())}>Saved ({saved.length})</button>
+				</div>
+			{/if}
+			{#if sold > 0 && !showSaved}
 				<div class="flex-shrink-0 px-4 py-2 border-b border-[var(--hack-line)]">
 					<button type="button" class="hack-btn-alt hack-btn-danger w-full" disabled={city.busy() !== null} onclick={clearSold}>Delete sold files ({sold})</button>
 				</div>
 			{/if}
 			<ul class="flex-1 min-h-0 overflow-y-auto">
-				{#each files as file (file.id)}
+				{#each shown as file (file.id)}
 					<li>
 						<button
 							type="button"
@@ -85,6 +97,8 @@
 							{/if}
 						</button>
 					</li>
+				{:else}
+					<li class="px-4 py-3 text-sm hack-dim">{showSaved ? 'Nothing saved.' : 'Everything is saved.'}</li>
 				{/each}
 			</ul>
 		</div>
@@ -121,6 +135,7 @@
 							<button type="button" class="hack-btn-alt" disabled={city.busy() !== null} onclick={() => use(open!, 'blackmail')}>Ask them for {veil(open.ask)}</button>
 							<button type="button" class="hack-btn-alt" disabled={city.busy() !== null} onclick={() => use(open!, 'leak')}>Leak it</button>
 						{/if}
+						<button type="button" class="hack-btn-alt" disabled={city.busy() !== null} onclick={() => use(open!, open!.saved ? 'unsave' : 'save')}>{open.saved ? 'Unsave' : 'Save'}</button>
 						<button type="button" class="hack-btn-alt hack-btn-danger" disabled={city.busy() !== null} onclick={() => use(open!, 'delete')}>Delete</button>
 					</div>
 					{#if open.ask !== null}

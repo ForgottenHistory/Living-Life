@@ -367,12 +367,12 @@ export const PERSONAL_FILES = {
 } as const satisfies Record<string, PersonalFile>;
 export type PersonalFileId = keyof typeof PERSONAL_FILES | 'about_you';
 
-/** A file about you: only people who know you have one. Its name is yours. */
+/** A file about you: only your contacts have one. Its name is yours. */
 export const ABOUT_YOU: PersonalFile = {
 	names: [],
 	label: 'A file about you',
 	on: ['phone', 'laptop', 'tablet', 'cloud'],
-	ask: 'a private file {{char}} keeps about {{user}}: notes written over time, 80 to 140 words, on what they really think of {{user}}, what they noticed, and what they would never say to their face. The secret is what {{char}} really feels or suspects about {{user}}',
+	ask: 'a private file {{char}} keeps about {{user}}: a few notes, 60 to 130 words, on what they really think of {{user}} and would never say to their face. The secret is that opinion, and it is no stronger than how well they know each other',
 	spare: [
 		{
 			secret: '{char} writes down what you say, because they are never sure you mean it.',
@@ -386,6 +386,8 @@ export const personalFile = (id: string): PersonalFile => (id === 'about_you' ? 
 // ── What the secret is like ──
 
 export interface SecretKind {
+	/** How often it comes up, next to the others. */
+	weight: number;
 	/** How it should land. */
 	like: string;
 	/** What it's about: one of these. */
@@ -394,12 +396,39 @@ export interface SecretKind {
 
 /**
  * What sort of secret a private file holds, dealt per file: left to itself the
- * writer always picks something sweet. `like` says how it should land, and one
- * of `about` what it is. More lines in `about` means it comes up more often.
+ * writer always picks the same sort. About half are small and human, so that
+ * the dark ones still come as a shock.
  */
 export const SECRET_KINDS: readonly SecretKind[] = [
 	{
-		like: 'EMBARRASSING. The reader should cringe and want to look away. It is humiliating, not cute: if this got out, {{char}} could not face the people they know.',
+		weight: 3,
+		like: 'SMALL AND FUNNY. Petty, silly or odd, and taken far too seriously by {{char}}. The reader should smile, and like them a bit more, or a bit less.',
+		about: [
+			'a petty feud or revenge they are quietly carrying on',
+			'a small lie that got out of hand and now has to be kept up',
+			'something they claim to be good at or to love, and can\'t do or can\'t stand',
+			'a silly habit or ritual they would deny',
+			'a competition nobody else knows they are in',
+			'something of somebody else\'s that they broke, lost or ate, and how they covered it up',
+			'a guilty pleasure that doesn\'t go with how people see them',
+			'an absurd plan they are serious about'
+		]
+	},
+	{
+		weight: 2,
+		like: 'TENDER. Something soft or a little sad that {{char}} keeps hidden because it would show too much. The reader should feel for them. Not tragic.',
+		about: [
+			'something kind they do for somebody who doesn\'t know it is them',
+			'somebody they miss, and what they still do because of it',
+			'a dream they are working on and too shy to mention',
+			'somebody they like, and what they can\'t get themselves to say',
+			'something they are afraid of or can\'t do, and how they get around it',
+			'a big decision they have made or are putting off, and have told nobody about'
+		]
+	},
+	{
+		weight: 2,
+		like: 'EMBARRASSING. The reader should cringe and want to look away. It is humiliating, not cute: if this got out, {{char}} could not face the people they know. Go all the way: the worst detail is in the file, concrete and exact. Don\'t soften it, excuse it, or turn it into a quirk or a joke.',
 		about: [
 			'something they did to impress somebody, that went badly wrong and that they are still covering up',
 			'a crush or fixation on somebody who would be appalled to know, and the pathetic thing they did about it',
@@ -413,7 +442,8 @@ export const SECRET_KINDS: readonly SecretKind[] = [
 		]
 	},
 	{
-		like: 'DISTURBING. The reader should feel a chill, and be uneasy the next time they meet {{char}}. What makes it worse is how normal {{char}} finds it: they are calm, practical, or sure they are in the right.',
+		weight: 2,
+		like: 'DISTURBING. The reader should feel a chill, and be uneasy the next time they meet {{char}}. What makes it worse is how normal {{char}} finds it: they are calm, practical, or sure they are in the right. Go all the way: the worst detail is in the file, concrete and exact. Don\'t soften it, excuse it, or turn it into a quirk or a joke.',
 		about: [
 			'they watch or follow somebody who has no idea, and how far it has gone',
 			'something they took from somebody and keep, and what they do with it',
@@ -426,7 +456,8 @@ export const SECRET_KINDS: readonly SecretKind[] = [
 		]
 	},
 	{
-		like: 'PAINFUL. The reader should wish they had not opened it. Raw and plain, with nothing sweet about it.',
+		weight: 1,
+		like: 'PAINFUL. The reader should wish they had not opened it. Raw and plain, with nothing sweet about it. Go all the way: the worst detail is in the file, concrete and exact. Don\'t soften it, excuse it, or turn it into a quirk or a joke.',
 		about: [
 			'what they really think of somebody who loves them',
 			'the worst thing they ever did to somebody, that the other still blames on themselves',
@@ -434,6 +465,37 @@ export const SECRET_KINDS: readonly SecretKind[] = [
 		]
 	}
 ];
+
+/** What a file about you is like, by whether they hardly know you yet or do. */
+export const ABOUT_YOU_KINDS: Record<'barely' | 'known', readonly SecretKind[]> = {
+	barely: [
+		{
+			weight: 1,
+			like: 'LIGHT. The passing thoughts of somebody who has met {{user}} a few times at most, and has a life of their own. Dry, honest, a little unfair.',
+			about: [
+				'a first impression of {{user}}, and the one thing that doesn\'t add up about them',
+				'something {{user}} did or said that annoyed them, and that they were too polite to mention',
+				'whether {{user}} is worth the bother of getting to know, for and against',
+				'something they told {{user}} about themselves that isn\'t true, and now have to remember',
+				'something they could use {{user}} for'
+			]
+		}
+	],
+	known: [
+		{
+			weight: 1,
+			like: 'HONEST. What somebody writes about a person they know well when they are sure that person will never read it. Mixed feelings, exact observations.',
+			about: [
+				'something about {{user}} that has been bothering them for a while',
+				'something they noticed about {{user}} and have decided not to bring up',
+				'what {{user}} means to them, which they would be embarrassed to say',
+				'something they did behind {{user}}\'s back',
+				'something they envy {{user}} for',
+				'a suspicion about {{user}} that they are collecting evidence for'
+			]
+		}
+	]
+};
 
 // ── Bulk data ──
 
@@ -609,21 +671,27 @@ export const PAPERS: Record<string, Paper> = {
 };
 
 /**
- * What a business's paper is like, dealt per paper like SECRET_KINDS: comedy is
- * only one of them.
+ * What a business's paper is like, dealt per paper like SECRET_KINDS: half of
+ * them are comedy.
  */
 export const PAPER_KINDS: readonly SecretKind[] = [
 	{
+		weight: 5,
 		like: "DEADPAN COMEDY. Everybody in it is completely serious. The joke is in what they take for normal, and nobody explains it.",
 		about: [
 			'a rule or habit there that got completely out of hand',
 			'a small feud between people who work there, fought with official means',
 			'something the business is hopelessly bad at, and how it covers for that',
 			'a customer or visitor nobody knows how to deal with',
-			'an object or animal on the premises that has become a problem'
+			'an object or animal on the premises that has become a problem',
+			'something the business tells its customers that is plainly not true, and the trouble it takes to keep that up',
+			'an idea from the boss that everybody has to pretend is working',
+			'a mystery among the staff that is being investigated far too thoroughly',
+			'a job there that nobody can explain, and the person who has it'
 		]
 	},
 	{
+		weight: 2,
 		like: 'A SCANDAL. Greedy, cynical and believable: the reader should be angry. No jokes. The people in it know exactly what they are doing, and write about it as routine.',
 		about: [
 			'how customers are cheated, who came up with it and what it brings in',
@@ -635,6 +703,7 @@ export const PAPER_KINDS: readonly SecretKind[] = [
 		]
 	},
 	{
+		weight: 1,
 		like: 'CREEPY. It starts as ordinary paperwork, and by the end the reader does not want to go near the place. No jokes and no explanation, and nothing openly supernatural.',
 		about: [
 			'someone who comes there again and again, and what the staff have noticed about them',
@@ -645,6 +714,7 @@ export const PAPER_KINDS: readonly SecretKind[] = [
 		]
 	},
 	{
+		weight: 1,
 		like: 'HUMILIATING. Somebody at the business is exposed, and the reader cringes for them. Real shame, not a cute mishap.',
 		about: [
 			'the boss makes a fool of themselves over somebody who works there',
@@ -654,6 +724,7 @@ export const PAPER_KINDS: readonly SecretKind[] = [
 		]
 	},
 	{
+		weight: 1,
 		like: 'SAD. A real person shows through the paperwork, and it hurts. Plain and restrained, with nothing sweet or comforting about it.',
 		about: [
 			'somebody has given the place their whole life, and what they get for it',

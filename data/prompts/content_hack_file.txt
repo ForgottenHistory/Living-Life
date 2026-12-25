@@ -28,16 +28,20 @@ the one person in the file.
 - What it's about: {{subject}}.
 - Make it {{char}}'s own: work out how somebody like the person above would end
   up there, with their job, their habits and the people around them. If the
-  subject can't fit them, take the closest thing that does, just as bad.
-- Go all the way. The worst detail is in the file, concrete and exact, not
-  hinted at. Don't soften it, excuse it, or turn it into a quirk, a joke or a
-  sweet misunderstanding. If a reader would find it endearing, it's the wrong
-  secret.
+  subject can't fit them, take the closest thing of the same weight that does.
+- Keep to that mood, whatever the secrets already found are like. A small secret
+  stays small: no crime, no cruelty, nobody hurt. A dark one isn't softened.
 - Not pills or poison in somebody's food or drink: that's everybody's first idea.
 {{#if user_line}}
 - {{user}} may come up if it fits: what {{char}} really thinks of them, said
   where they were never meant to see it. Not in every file. Only what's written
-  above has happened between them: never invent more history.
+  above has happened between them: never invent more history, and no feelings
+  stronger than that history explains.
+{{/if}}
+{{#if barely}}
+- {{char}} barely knows {{user}}. A first impression in passing is the most there
+  is: no crush, love, longing or obsession, no keeping track of them. Whoever
+  {{char}} loves, misses, wants or is fixated on is somebody else.
 {{/if}}
 {{#unless user_line}}
 - The hacker is a total stranger to {{char}}. The file is about {{char}}'s own

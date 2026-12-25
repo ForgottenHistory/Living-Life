@@ -1755,6 +1755,8 @@ export const hackFiles = sqliteTable('hack_files', {
 	readyAt: integer('ready_at').notNull().default(0),
 	state: text('state').$type<'kept' | 'sold' | 'leaked' | 'paid' | 'refused'>().notNull().default('kept'),
 	stateDay: integer('state_day'),
+	// Put away in the Vault's Saved list: a secret is only true while its row exists
+	saved: integer('saved', { mode: 'boolean' }).notNull().default(false),
 	day: integer('day').notNull(),
 	hour: integer('hour').notNull(),
 	minute: integer('minute').notNull()

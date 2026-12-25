@@ -42,10 +42,10 @@ import { absMinutes } from '$lib/game/jobs';
 import { formatMoney } from '$lib/game/money';
 import { spendTime } from '$lib/game/needs';
 import { seeded } from '$lib/game/news';
-import { relationshipLine } from '$lib/game/people';
+import { relationshipLevel, relationshipLine } from '$lib/game/people';
 import { skillLevel } from '$lib/game/skills';
 import { ARREST_HEAT, addHeat } from '$lib/game/underworld';
-import { KIT, MARK_BULK, PAPERS, PAPER_KINDS, PERSON_BULK, SECRET_KINDS, TIP, bulkListing, personalFile, type SecretKind } from '$lib/game/hackLoot';
+import { ABOUT_YOU_KINDS, KIT, MARK_BULK, PAPERS, PAPER_KINDS, PERSON_BULK, SECRET_KINDS, TIP, bulkListing, personalFile, type SecretKind } from '$lib/game/hackLoot';
 import { MARKS, PRACTICE_MARK, getMark, marksToday } from '$lib/game/hackMarks';
 import { demand, insiderTip, salePrice, veil } from '$lib/game/undertow';
 import {
@@ -140,6 +140,8 @@ export interface FileView {
 	/** When your computer is done with it, while it isn't. */
 	readyAt: { day: number; hour: number; minute: number } | null;
 	state: HackFile['state'];
+	/** Put away in the Saved list. */
+	saved: boolean;
 	owner: string | null;
 	image: string | null;
 	characterId: number | null;
@@ -374,6 +376,7 @@ class HackService {
 				pending,
 				readyAt: decrypting ? addMinutes(1, 0, 0, file.readyAt) : null,
 				state: file.state,
+				saved: file.saved,
 				owner: name ?? getMark(file.markId)?.name ?? null,
 				image: thumb || full || null,
 				characterId: file.characterId,
@@ -472,8 +475,7 @@ class HackService {
 		// A mark's own papers are numbered, so another mark's say nothing
 		const seen = rows.filter((r, i) => theirs(r) || (i < LATELY && !r.fileId?.startsWith('mark:'))).flatMap((r) => (r.fileId ? [r.fileId] : []));
 		if (listed.characterId === null) return { seen };
-		const knowsYou = !!(await contactService.get(game.id, listed.characterId)) || (await encounterService.hasMet(game.id, listed.characterId));
-		const you = knowsYou ? (await personaService.getActiveUserInfo(userId)).name.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '') || 'you' : null;
+		const you = (await contactService.get(game.id, listed.characterId)) ? (await personaService.getActiveUserInfo(userId)).name.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '') || 'you' : null;
 		return { seen, you, ...(listed.name === handsetName(game.id, listed.characterId) ? { first: 'The owner' } : {}) };
 	}
 
@@ -763,10 +765,11 @@ class HackService {
 		return db.insert(hackFiles).values(values).returning();
 	}
 
-	/** What the next file is like and about: every subject is as likely as any other. */
+	/** What the next file is like (by weight) and about. */
 	private dealKind(kinds: readonly SecretKind[]): { like: string; subject: string } {
-		const all = kinds.flatMap(({ like, about }) => about.map((a) => ({ like, subject: a })));
-		return all[randomInt(0, all.length)];
+		const all = kinds.flatMap((kind) => Array<SecretKind>(kind.weight).fill(kind));
+		const { like, about } = all[randomInt(0, all.length)];
+		return { like, subject: about[randomInt(0, about.length)] };
 	}
 
 	/**
@@ -795,6 +798,7 @@ class HackService {
 				// Strangers have no thoughts about you. Your name stays out of the prompt
 				// entirely, or the model makes up a past with you.
 				const knowsYou = !!contact || (await encounterService.hasMet(game.id, character.id));
+				const barely = knowsYou && (!contact || relationshipLevel(contact.relationship).id === 'acquaintance');
 				const values: Record<string, string> = {
 					char: character.name,
 					user: knowsYou ? user : 'someone',
@@ -809,7 +813,8 @@ class HackService {
 					memories: memories.map((m) => `- ${m.summary}`).join('\n'),
 					known: known.map((k) => `- ${k.secret}`).join('\n'),
 					ask: personalFile(fileId).ask,
-					...this.dealKind(SECRET_KINDS)
+					barely: barely ? 'yes' : '',
+					...this.dealKind(fileId === 'about_you' ? ABOUT_YOU_KINDS[barely ? 'barely' : 'known'] : SECRET_KINDS)
 				};
 				// Twice: a card's own text has {{char}} and {{user}} in it too
 				const fill = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m));
@@ -871,7 +876,7 @@ class HackService {
 
 	/**
 	 * What you do with a file: sell it to a broker on Undertow, put a secret
-	 * online, ask its owner for money, or delete it. No time passes.
+	 * online, ask its owner for money, put it away or delete it. No time passes.
 	 */
 	async useFile(gameId: number, userId: number, fileId: number, use: string): Promise<{ outcome: string } | null> {
 		const at = await this.atRig(gameId, userId);
@@ -882,6 +887,10 @@ class HackService {
 		if (use === 'delete') {
 			await db.delete(hackFiles).where(eq(hackFiles.id, file.id));
 			return { outcome: 'Deleted. Nobody will ever know, except you.' };
+		}
+		if (use === 'save' || use === 'unsave') {
+			await db.update(hackFiles).set({ saved: use === 'save' }).where(eq(hackFiles.id, file.id));
+			return { outcome: use === 'save' ? 'Saved.' : 'Back with the other files.' };
 		}
 		if (file.pending || file.readyAt > absMinutes(game.day, game.hour, game.minute)) throw new GameActionError("It's still being decrypted", 409);
 		if (file.state !== 'kept') throw new GameActionError("You've already used it", 409);
@@ -942,11 +951,11 @@ class HackService {
 		throw new GameActionError('No such thing to do with it', 400);
 	}
 
-	/** Delete every file you've sold. No time passes. */
+	/** Delete every file you've sold, except the saved ones. No time passes. */
 	async clearSold(gameId: number, userId: number): Promise<{ ok: true } | null> {
 		const at = await this.atRig(gameId, userId);
 		if (!at) return null;
-		await db.delete(hackFiles).where(and(eq(hackFiles.gameId, at.game.id), eq(hackFiles.state, 'sold')));
+		await db.delete(hackFiles).where(and(eq(hackFiles.gameId, at.game.id), eq(hackFiles.state, 'sold'), eq(hackFiles.saved, false)));
 		return { ok: true };
 	}
 
