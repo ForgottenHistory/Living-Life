@@ -694,13 +694,12 @@ class TextService {
 		const sinceLast = lastPhoto === -1 ? Infinity : replies.length - 1 - lastPhoto;
 		const canSendImage = !!baseTags && sinceLast >= (user?.cooldown ?? 0);
 
-		// The most they could send you (0: only ask), or null for no money at all
-		let canSpare: number | null = null;
+		let canPay = false;
 		if (money) {
 			const last = await paymentService.latest(thread.game.id, character.id);
 			// The reply that came with it isn't one between
 			const since = last ? replyRuns(raw.slice(raw.findIndex((m) => m.id === last.messageId) + 1)).length - 1 : Infinity;
-			if (last?.state !== 'open' && since >= (user?.moneyGap ?? 0)) canSpare = await paymentService.canSpare(thread.game, thread.contact);
+			canPay = last?.state !== 'open' && since >= (user?.moneyGap ?? 0);
 		}
 
 		// Your texts this reply answers: the run of yours that ends the thread
@@ -729,7 +728,7 @@ class TextService {
 		const wantMood =
 			!conversation.characterMood || timePassed || (moodEvery > 0 && (replies.length + 1) % moodEvery === 0);
 		const states = wantMood || conversation.characterState ? await loadCharacterStates() : [];
-		if (!canSendImage && canSpare === null && !canReact && !wantThought && !wantMood) {
+		if (!canSendImage && !canPay && !canReact && !wantThought && !wantMood) {
 			// Nothing to decide; a reroll inside the gap drops its old reaction
 			if (yours.length > 0) await this.setReaction(conversation.id, yours[yours.length - 1].id, null);
 			return {};
@@ -758,7 +757,7 @@ class TextService {
 				lastText: yours.map((m) => m.content).join('\n'),
 				canReact,
 				canSendImage,
-				canSpare,
+				canPay,
 				wantThought,
 				wantMood,
 				states,

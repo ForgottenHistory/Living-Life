@@ -63,7 +63,6 @@ Guidelines:
   * {{char}} would say no, is too proud, or barely knows {{user}}
 
   * The amount fits the reason and what {{char}} would have: a coffee is 5, not 50
-  * {{money_limit}}
 {{/if}}{{#if thought}}- "Thought": This is {{char}}'s internal monologue - what they're REALLY thinking/feeling about the conversation.
   * Keep it 1-2 sentences max
   * Be honest about their feelings (interest, confusion, attraction, concern, excitement, etc.)

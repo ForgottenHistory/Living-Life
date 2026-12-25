@@ -14,7 +14,7 @@
 	let textImageCooldown = $state(3);
 	let textsPerDay = $state(1.5);
 	let strangerTextShare = $state(25);
-	let textMoneyCooldown = $state(10);
+	let textMoneyCooldown = $state(0);
 	let textReactionCooldown = $state(4);
 	let textThoughtFrequency = $state(5);
 	let textMoodFrequency = $state(5);
@@ -45,7 +45,7 @@
 				textImageCooldown = data.textImageCooldown ?? 3;
 				textsPerDay = data.textsPerDay ?? 1.5;
 				strangerTextShare = data.strangerTextShare ?? 25;
-				textMoneyCooldown = data.textMoneyCooldown ?? 10;
+				textMoneyCooldown = data.textMoneyCooldown ?? 0;
 				textReactionCooldown = data.textReactionCooldown ?? 4;
 				textThoughtFrequency = data.textThoughtFrequency ?? 5;
 				textMoodFrequency = data.textMoodFrequency ?? 5;

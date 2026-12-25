@@ -50,7 +50,7 @@ class DecisionEngineService {
 		lastText,
 		canReact,
 		canSendImage,
-		canSpare,
+		canPay,
 		wantThought,
 		wantMood,
 		states,
@@ -69,8 +69,8 @@ class DecisionEngineService {
 		canReact: boolean;
 		/** Image Tags set and not in the cooldown: else the prompt doesn't ask */
 		canSendImage: boolean;
-		/** The most they could send you now (0: they can only ask); null = no money with this reply, and the prompt doesn't ask */
-		canSpare: number | null;
+		/** Money may go with this reply, sent or asked for: else the prompt doesn't ask */
+		canPay: boolean;
 		/** A thought is due this reply (Cupid's every-N thought frequency) */
 		wantThought: boolean;
 		/** Mood, goal and state are due (Cupid's triggers) */
@@ -92,16 +92,11 @@ class DecisionEngineService {
 			image: canSendImage ? 'yes' : '',
 			last_text: lastText,
 			react: canReact && lastText ? 'yes' : '',
-			money: canSpare !== null ? 'yes' : '',
+			money: canPay ? 'yes' : '',
 			thought: wantThought ? 'yes' : '',
 			mood: wantMood ? 'yes' : '',
 			current_context: currentContext
 		})
-			.replace(/\{\{money_limit\}\}/g, () =>
-				canSpare
-					? `The most {{char}} can spare for {{user}} right now is $${canSpare}. Less is normal`
-					: `{{char}} has nothing to spare for {{user}} right now: never "send"`
-			)
 			.replace(/\{\{char\}\}/g, () => characterName)
 			.replace(/\{\{user\}\}/g, () => userName)
 			.replace(/\{\{description\}\}/g, () => fill(description))
@@ -127,11 +122,7 @@ class DecisionEngineService {
 		const decision = parseTextDecision(result.content);
 		// Only what was asked for counts
 		if (!canSendImage) decision.sendImage = false;
-		if (canSpare === null) decision.payment = null;
-		else if (decision.payment?.kind === 'gift') {
-			const amount = Math.min(decision.payment.amount, canSpare);
-			decision.payment = amount > 0 ? { ...decision.payment, amount } : null;
-		}
+		if (!canPay) decision.payment = null;
 		if (!canReact || !lastText) decision.reaction = null;
 		if (!wantThought) decision.thought = null;
 		if (!wantMood) {

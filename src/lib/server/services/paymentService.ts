@@ -1,8 +1,8 @@
 import { db } from '../db';
 import { games, messages, payments } from '../db/schema';
-import type { Contact, Game, Message, Payment } from '../db/schema';
-import { and, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
-import { GIFT_DAYS, POINTS_MONEY_SENT, giftMost, paymentNotice, type PaymentPlan, type ThreadMessage } from '$lib/game/payments';
+import type { Game, Message, Payment } from '../db/schema';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { POINTS_MONEY_SENT, paymentNotice, type PaymentPlan, type ThreadMessage } from '$lib/game/payments';
 import { POINTS_FAVOUR_DECLINED } from '$lib/game/people';
 import { formatMoney } from '$lib/game/money';
 import { GameActionError } from './gameActionError';
@@ -37,22 +37,6 @@ class PaymentService {
 			.orderBy(desc(payments.id))
 			.limit(1);
 		return row ?? null;
-	}
-
-	/** What they'd still part with for you: by how close you are, less what they've sent lately. */
-	async canSpare(game: Game, contact: Contact): Promise<number> {
-		const [row] = await db
-			.select({ sent: sql<number>`coalesce(sum(${payments.amount}), 0)` })
-			.from(payments)
-			.where(
-				and(
-					eq(payments.gameId, game.id),
-					eq(payments.characterId, contact.characterId),
-					eq(payments.kind, 'gift'),
-					gt(payments.day, game.day - GIFT_DAYS)
-				)
-			);
-		return Math.max(0, cents(giftMost(contact.relationship) - (row?.sent ?? 0)));
 	}
 
 	/** Do what was decided: the notice in the thread, and a gift's money in your pocket. Returns the game. */
@@ -134,7 +118,5 @@ class PaymentService {
 		return updated;
 	}
 }
-
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 export const paymentService = new PaymentService();
