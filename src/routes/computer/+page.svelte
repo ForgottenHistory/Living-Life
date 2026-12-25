@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import MainLayout from '$lib/components/MainLayout.svelte';
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
@@ -273,11 +272,6 @@
 	function shutDown() {
 		goto('/city');
 	}
-
-	onMount(() => {
-		// Opening the computer greets you with what's new on the freelance board
-		launch('gigs');
-	});
 
 	const TRAY_TEXT = 'text-xs tabular-nums text-[var(--text-secondary)]';
 </script>
