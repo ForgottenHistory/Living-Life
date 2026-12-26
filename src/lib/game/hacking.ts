@@ -9,9 +9,12 @@
  *   shows what it holds and what it leads to. It's put together anew each time
  *   (`startHack`, from the data in `hackLoot.ts`): which machines are on, what's
  *   on them, and now and then a surprise.
- * - **Each machine has a lock**, one of three puzzles (`LockKind`): `breach`
+ * - **Each machine has a lock**, one of eight puzzles (`LockKind`): `breach`
  *   (pick codes from a grid, alternating row and column), `password` (guess
- *   from a list, told how many letters fit) and `signal` (match a wave).
+ *   from a list, told how many letters fit), `signal` (match a wave), and the
+ *   livelier ones in `hackLocks.ts`.
+ * - **They hit back**: as you open a machine, somebody may get into yours, and
+ *   you have a few seconds to throw them out (`hackAttacks.ts`).
  * - **The trace runs in real time** (`traceAt`). Mistakes add to it, and so
  *   does a watchdog you don't kill in time. At 100 you're traced: everything
  *   you took is lost. Leave with `disconnect` before that and it's yours.
@@ -21,6 +24,30 @@
  */
 import { COMPUTERS } from './computer';
 import { weekOf } from './finance';
+import { ATTACKS, attackOver, planAttacks, type Attack, type AttackPlan } from './hackAttacks';
+import {
+	TUNNEL_SHIELDS,
+	canStep,
+	circuitSolved,
+	crossed,
+	echoOf,
+	echoView,
+	inGap,
+	makeCircuit,
+	makeEcho,
+	makeSpin,
+	makeTripwire,
+	makeTunnel,
+	stepOn,
+	tripwireView,
+	type CircuitLock,
+	type EchoLock,
+	type EchoView,
+	type SpinLock,
+	type TripwireLock,
+	type TripwireView,
+	type TunnelLock
+} from './hackLocks';
 import {
 	ABOUT_YOU,
 	BAIT,
@@ -96,6 +123,17 @@ export const NOISE = {
 	wrongPassword: 3,
 	lockedOut: 12,
 	mistuned: 6,
+	/** The power came on before the circuit was closed. */
+	blown: 8,
+	wrongEcho: 5,
+	tripped: 5,
+	missedGap: 4,
+	/** A wall hit in a tunnel; and falling apart in there. */
+	bumped: 2,
+	crashed: 6,
+	/** They got into your computer, or you threw them out. */
+	attacked: 14,
+	repelled: -4,
 	watchdog: 14,
 	smoke: -30,
 	/** Taking over a camera system blinds whoever is looking. */
@@ -116,17 +154,35 @@ export interface Watchdog {
 }
 /** How long you have to kill one. */
 export const WATCHDOG_MS = 10_000;
+/** How soon after an attack a watchdog that had to wait wakes. */
+const DOG_AFTER_MS = 2_000;
 
 /** How far along the trace is, 0-100, `elapsed` ms after connecting. */
-export function traceAt(s: { limitMs: number; noise: number; dogs: readonly Watchdog[] }, elapsed: number): number {
+export function traceAt(s: { limitMs: number; noise: number; dogs: readonly Watchdog[]; attack?: Attack | null }, elapsed: number): number {
 	const bitten = s.dogs.filter((d) => !d.killed && elapsed >= d.at + WATCHDOG_MS).length;
-	return Math.max(0, Math.min(100, (elapsed / s.limitMs) * 100 + s.noise + bitten * NOISE.watchdog));
+	const lost = s.attack && attackOver(s.attack, elapsed) ? NOISE.attacked : 0;
+	return Math.max(0, Math.min(100, (elapsed / s.limitMs) * 100 + s.noise + bitten * NOISE.watchdog + lost));
 }
 
 // ── Locks ──
 
-export type LockKind = 'breach' | 'password' | 'signal';
-export const LOCK_LABEL: Record<LockKind, string> = { breach: 'Memory grid', password: 'Password', signal: 'Encrypted signal' };
+export type LockKind = 'breach' | 'password' | 'signal' | CircuitLock['kind'] | EchoLock['kind'] | TripwireLock['kind'] | SpinLock['kind'] | TunnelLock['kind'];
+export const LOCK_LABEL: Record<LockKind, string> = {
+	breach: 'Memory grid',
+	password: 'Password',
+	signal: 'Encrypted signal',
+	circuit: 'Circuit',
+	echo: 'Echo',
+	tripwire: 'Tripwires',
+	spin: 'Spin lock',
+	tunnel: 'Tunnel'
+};
+/** Locks of a kind. A hack deals from each in turn, so what you know, solve and do with your hands all come up. */
+const LOCK_FAMILIES: readonly (readonly LockKind[])[] = [
+	['password', 'echo'],
+	['breach', 'circuit', 'tripwire'],
+	['signal', 'spin', 'tunnel']
+];
 
 export interface BreachLock {
 	kind: 'breach';
@@ -152,7 +208,7 @@ export interface SignalLock {
 	wave: Wave;
 	tolerance: number;
 }
-export type Lock = BreachLock | PasswordLock | SignalLock;
+export type Lock = BreachLock | PasswordLock | SignalLock | CircuitLock | EchoLock | TripwireLock | SpinLock | TunnelLock;
 
 const CODES = ['1C', '55', '7A', 'BD', 'E9', 'FF'];
 
@@ -267,8 +323,18 @@ export function waveY(w: Wave, x: number): number {
 	return (w.amp / 100) * Math.sin(2 * Math.PI * ((1 + (w.freq / 100) * 5) * x + w.phase / 100));
 }
 
+const LOCK_MAKERS: Record<LockKind, (tier: Tier, rig: Rig, rng: Rng) => Lock> = {
+	breach: makeBreach,
+	password: makePassword,
+	signal: makeSignal,
+	circuit: makeCircuit,
+	echo: makeEcho,
+	tripwire: makeTripwire,
+	spin: makeSpin,
+	tunnel: makeTunnel
+};
 function makeLock(kind: LockKind, tier: Tier, rig: Rig, rng: Rng): Lock {
-	return kind === 'breach' ? makeBreach(tier, rig, rng) : kind === 'password' ? makePassword(tier, rig, rng) : makeSignal(tier, rig, rng);
+	return LOCK_MAKERS[kind](tier, rig, rng);
 }
 
 // ── The network ──
@@ -336,6 +402,9 @@ export interface HackState {
 	wiped: boolean;
 	/** The contract's job, as the terminal names it, if this is one. */
 	job: string | null;
+	/** Somebody in your computer right now, and who's still to come. */
+	attack: Attack | null;
+	attacks: AttackPlan[];
 }
 
 /** A machine before it's laid out: what it is, and which one leads to it (null for the edge). */
@@ -383,6 +452,18 @@ function personMachines(who: Owner, tier: Tier, rng: Rng): Machine[] {
 	machines.push(machine('bank', 'bank', 'Bank account', tier === 3 ? 'token' : via));
 	return machines;
 }
+
+/** Practice: a machine for every kind of lock. */
+const PRACTICE_MACHINES: readonly Machine[] = [
+	machine('edge', 'router', 'Front door', null),
+	machine('office', 'laptop', 'Old laptop', 'edge'),
+	machine('console', 'console', 'Game console', 'edge'),
+	machine('phone', 'oldphone', 'Old phone', 'edge'),
+	machine('server', 'server', 'Spare server', 'office'),
+	machine('mail', 'mail', 'Junk mail', 'office'),
+	machine('watch', 'watch', 'Broken watch', 'console'),
+	machine('till', 'bank', 'Play money', 'phone')
+];
 
 /** A mark's machines by tier, with its own odd ones (`rooms`) among them. */
 function markMachines(rooms: readonly string[], tier: Tier, rng: Rng): Machine[] {
@@ -517,7 +598,20 @@ function addSurprise(machines: Machine[], isMark: boolean, tier: Tier, rng: Rng)
 const COLUMNS: Record<number, readonly number[]> = { 2: [16, 70], 3: [12, 48, 84], 4: [10, 36, 63, 89], 5: [8, 28, 49, 70, 90] };
 const MAP_EDGE = 14;
 
-/** Lay the machines out from the edge inwards, and give each a lock: all three kinds come round before one does again. */
+/** Locks for this many machines: one of each family by turns, and within a family none twice before the others have been. */
+function dealLocks(count: number, rng: Rng): LockKind[] {
+	const left = LOCK_FAMILIES.map((): LockKind[] => []);
+	const locks: LockKind[] = [];
+	while (locks.length < count) {
+		for (const i of shuffled([...left.keys()], rng)) {
+			if (left[i].length === 0) left[i] = shuffled(LOCK_FAMILIES[i], rng);
+			locks.push(left[i].pop()!);
+		}
+	}
+	return locks.slice(0, count);
+}
+
+/** Lay the machines out from the edge inwards, and give each a lock. */
 function layOut(machines: readonly Machine[], rng: Rng): Omit<HackNode, 'open' | 'host' | 'objective' | 'balance'>[] {
 	const columns: Machine[][] = [machines.filter((m) => m.parent === null)];
 	while (true) {
@@ -526,10 +620,9 @@ function layOut(machines: readonly Machine[], rng: Rng): Omit<HackNode, 'open' |
 		columns.push(next);
 	}
 	const xs = COLUMNS[columns.length] ?? columns.map((_, i) => 8 + (82 * i) / Math.max(1, columns.length - 1));
-	const locks: LockKind[] = [];
+	const locks = dealLocks(machines.length, rng);
 	return columns.flatMap((column, c) =>
 		column.map(({ id, kind, label, files, moment, hidden }, i) => {
-			if (locks.length === 0) locks.push(...shuffled(Object.keys(LOCK_LABEL) as LockKind[], rng));
 			return {
 				id,
 				kind,
@@ -588,7 +681,7 @@ export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random):
 	const isMark = target.files !== null;
 	const first = target.first ?? (isMark ? 'Somebody' : target.name.split(/\s+/)[0]);
 	const seen = new Set(target.seen);
-	const machines = isMark ? markMachines(target.rooms ?? [], tier, rng) : personMachines({ key: target.key ?? target.name, first }, tier, rng);
+	const machines = practice ? structuredClone([...PRACTICE_MACHINES]) : isMark ? markMachines(target.rooms ?? [], tier, rng) : personMachines({ key: target.key ?? target.name, first }, tier, rng);
 	if (isMark) fillMark(machines, target, seen, rng);
 	else fillPerson(machines, target, seen, rng);
 	if (!practice && rng() < SURPRISE_CHANCE) addSurprise(machines, isMark, tier, rng);
@@ -599,6 +692,8 @@ export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random):
 		if (m.moment) m.moment = { ...m.moment, text: m.moment.text.replaceAll('{who}', first) };
 	}
 	const plain = layOut(machines, rng);
+	// Eight machines, eight locks
+	if (practice) shuffled(Object.keys(LOCK_LABEL) as LockKind[], rng).forEach((lock, i) => { plain[i].lock = lock; });
 	const subnet = `10.${between(2, 250, rng)}.${between(2, 250, rng)}`;
 	// A contract's job is on a person's phone, or a mark's mail or records
 	const jobAt = target.job === null ? null : target.files ? (tier === 1 ? 'records' : pick(['records', 'mail'], rng)) : 'phone';
@@ -623,7 +718,9 @@ export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random):
 		dogs: makeDogs(tier, practice ? TRACE_MS : limitMs, rng),
 		loot: { money: 0, share: 0, files: [], leech: false, objective: false },
 		wiped: false,
-		job: target.job
+		job: target.job,
+		attack: null,
+		attacks: planAttacks(tier, nodes.length, practice, (items) => shuffled(items, rng), rng)
 	};
 }
 
@@ -654,6 +751,12 @@ export type HackStep =
 	| { do: 'breach'; path: Cell[] }
 	| { do: 'guess'; word: string }
 	| { do: 'tune'; wave: Wave }
+	| { do: 'route'; turns: number[] }
+	| { do: 'echo'; pads: number[] }
+	| { do: 'tread'; square: number }
+	| { do: 'spin'; angle: number }
+	| { do: 'fly'; hits: number }
+	| { do: 'defend'; won: boolean }
 	| { do: 'zeroday' }
 	| { do: 'smoke' }
 	| { do: 'kill'; pid: number }
@@ -693,11 +796,34 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			s.noise += NOISE.cameras;
 			say('Feeds looped. Whoever is watching is watching yesterday.', 'good');
 		}
+		const open = s.nodes.filter((n) => n.open).length;
+		const next = s.attacks.find((a) => a.open === open);
+		if (next) {
+			s.attacks = s.attacks.filter((a) => a !== next);
+			s.attack = { kind: next.kind, at: elapsed, ms: ATTACKS[next.kind].ms[s.tier] };
+			// One thing at a time: the watchdogs wait their turn
+			const over = elapsed + s.attack.ms + DOG_AFTER_MS;
+			for (const dog of s.dogs) if (!dog.killed && elapsed < dog.at + WATCHDOG_MS && dog.at < over) dog.at = over;
+			say(`!! ${ATTACKS[next.kind].name.toUpperCase()}: somebody is in YOUR computer`, 'bad');
+		}
+	};
+	/** It didn't work: they heard, and the lock starts over. */
+	const spoiled = (noise: number, text: string) => {
+		s.noise += noise;
+		say(text, 'bad');
+		relock();
 	};
 	const relock = () => {
 		const node = s.nodes.find((n) => n.id === s.lock!.nodeId)!;
 		s.lock = { nodeId: node.id, lock: makeLock(node.lock, s.tier, s.rig, rng) };
 	};
+
+	// Nobody answered it: they got what they came for
+	if (s.attack && attackOver(s.attack, elapsed)) {
+		s.attack = null;
+		s.noise += NOISE.attacked;
+	}
+	if (s.attack && !['defend', 'kill', 'smoke'].includes(step.do)) return { error: 'they are in your computer: throw them out first' };
 
 	switch (step.do) {
 		case 'connect': {
@@ -712,8 +838,8 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			// Coming back to the lock you left finds it as it was
 			if (s.lock?.nodeId === node.id) return done();
 			s.lock = { nodeId: node.id, lock: makeLock(node.lock, s.tier, s.rig, rng) };
-			if (node.lock === 'password' && s.rig.tools.includes('passkey')) {
-				say(`${node.host} asks for a password. It gets one.`);
+			if ((node.lock === 'password' || node.lock === 'echo') && s.rig.tools.includes('passkey')) {
+				say(`${node.host} asks a question. It gets the right answer.`);
 				openNode(node.id);
 				return done();
 			}
@@ -762,6 +888,66 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			else {
 				s.noise += NOISE.mistuned;
 				say('Out of tune. They heard the static.', 'bad');
+			}
+			return done();
+		}
+		case 'route': {
+			const lock = s.lock?.lock;
+			if (lock?.kind !== 'circuit') return { error: 'no circuit here' };
+			if (circuitSolved(lock, step.turns)) openNode(s.lock!.nodeId);
+			else spoiled(NOISE.blown, 'Short circuit. The lights flickered in the whole building.');
+			return done();
+		}
+		case 'echo': {
+			const lock = s.lock?.lock;
+			if (lock?.kind !== 'echo') return { error: 'nothing to play back' };
+			const wanted = lock.rounds[lock.round];
+			if (step.pads.length !== wanted.length || step.pads.some((pad, i) => pad !== wanted[i])) {
+				s.noise += NOISE.wrongEcho;
+				lock.rounds[lock.round] = echoOf(wanted.length, lock.size, rng);
+				say('Wrong. It plays something else now.', 'bad');
+			} else if (++lock.round >= lock.rounds.length) openNode(s.lock!.nodeId);
+			return done();
+		}
+		case 'tread': {
+			const lock = s.lock?.lock;
+			if (lock?.kind !== 'tripwire') return { error: 'nothing to cross' };
+			if (!canStep(tripwireView(lock), step.square)) return { error: 'too far to step' };
+			stepOn(lock, step.square);
+			if (lock.wires[step.square]) {
+				s.noise += NOISE.tripped;
+				say('Tripped a wire. They heard that.', 'bad');
+			} else if (crossed(lock)) openNode(s.lock!.nodeId);
+			return done();
+		}
+		case 'spin': {
+			const lock = s.lock?.lock;
+			if (lock?.kind !== 'spin') return { error: 'nothing is spinning' };
+			if (!inGap(lock.rings[lock.done], step.angle)) {
+				s.noise += NOISE.missedGap;
+				say('Missed the gap. It clanged.', 'bad');
+			} else if (++lock.done >= lock.rings.length) openNode(s.lock!.nodeId);
+			return done();
+		}
+		case 'fly': {
+			if (s.lock?.lock.kind !== 'tunnel') return { error: 'no tunnel here' };
+			if (step.hits >= TUNNEL_SHIELDS) spoiled(NOISE.crashed, 'The packet fell apart in there.');
+			else {
+				s.noise += step.hits * NOISE.bumped;
+				openNode(s.lock.nodeId);
+			}
+			return done();
+		}
+		case 'defend': {
+			if (!s.attack) return { error: 'nobody is in your computer' };
+			s.attack = null;
+			if (step.won) {
+				// Only as far as it can go, as with smoke
+				s.noise -= Math.min(-NOISE.repelled, traceAt(s, elapsed));
+				say('Thrown out. That bought you a little time.', 'good');
+			} else {
+				s.noise += NOISE.attacked;
+				say('They got your address off your own computer.', 'bad');
 			}
 			return done();
 		}
@@ -826,7 +1012,24 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 // ── What the client sees ──
 
 /** `out`: the words crossed out for you (Process of Elimination); empty without it. */
-export type LockView = BreachLock | (Omit<PasswordLock, 'answer'> & { out: string[] }) | SignalLock;
+export type LockView = BreachLock | (Omit<PasswordLock, 'answer'> & { out: string[] }) | SignalLock | CircuitLock | EchoView | TripwireView | SpinLock | TunnelLock;
+
+/** A lock without its answer. */
+function lockView(lock: Lock, rig: Rig): LockView {
+	switch (lock.kind) {
+		case 'password': {
+			const { kind, words, guesses, left } = lock;
+			return { kind, words, guesses, left, out: rig.tools.includes('crib') ? ruledOut(lock) : [] };
+		}
+		case 'echo':
+			return echoView(lock);
+		case 'tripwire':
+			return tripwireView(lock);
+		default:
+			return lock;
+	}
+}
+
 export interface HackNodeView extends Omit<HackNode, 'files' | 'balance' | 'moment' | 'hidden'> {
 	/** Whether you can go for it now; the rest are shapes in the dark. */
 	near: boolean;
@@ -850,19 +1053,15 @@ export interface HackView {
 	loot: HackLoot;
 	wiped: boolean;
 	job: string | null;
+	/** Somebody in your computer. Who's still to come isn't told. */
+	attack: Attack | null;
 }
 
 /** The hack without what you haven't found out: passwords, what's on closed machines, and machines off the map. */
 export function hackView(s: HackState, elapsed: number): HackView {
 	const near = reachable(s.nodes);
 	const offMap = (n: HackNode) => !!n.hidden && !near.has(n.id);
-	let lock: HackView['lock'] = null;
-	if (s.lock) {
-		if (s.lock.lock.kind === 'password') {
-			const { kind, words, guesses, left } = s.lock.lock;
-			lock = { nodeId: s.lock.nodeId, lock: { kind, words, guesses, left, out: s.rig.tools.includes('crib') ? ruledOut(s.lock.lock) : [] } };
-		} else lock = { nodeId: s.lock.nodeId, lock: s.lock.lock };
-	}
+	const lock = s.lock && { nodeId: s.lock.nodeId, lock: lockView(s.lock.lock, s.rig) };
 	return {
 		name: s.name,
 		tier: s.tier,
@@ -892,7 +1091,8 @@ export function hackView(s: HackState, elapsed: number): HackView {
 		lock,
 		loot: s.loot,
 		wiped: s.wiped,
-		job: s.job
+		job: s.job,
+		attack: s.attack
 	};
 }
 

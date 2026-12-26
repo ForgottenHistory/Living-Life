@@ -7,16 +7,21 @@
 		WATCHDOG_MS,
 		jobMs,
 		traceAt,
-		type Cell,
 		type HackLine,
 		type HackStep,
 		type HackView,
 		type SupplyId
 	} from '$lib/game/hacking';
 	import BreachLock from './BreachLock.svelte';
+	import CircuitLock from './CircuitLock.svelte';
+	import EchoLock from './EchoLock.svelte';
+	import HitBack from './HitBack.svelte';
 	import NetMap from './NetMap.svelte';
 	import PasswordLock from './PasswordLock.svelte';
 	import SignalLock from './SignalLock.svelte';
+	import SpinLock from './SpinLock.svelte';
+	import TripwireLock from './TripwireLock.svelte';
+	import TunnelLock from './TunnelLock.svelte';
 	import { alert, bad, connect as dial, good, hangUp, pulse, tick, traced as caught } from './sounds.svelte';
 
 	/**
@@ -60,7 +65,7 @@
 	let here = $derived(view.nodes.find((n) => n.id === view.at) ?? null);
 	let dog = $derived(view.dogs.find((d) => !d.killed && elapsed >= d.at && elapsed < d.at + WATCHDOG_MS) ?? null);
 	let locked = $derived(view.lock ? (view.nodes.find((n) => n.id === view.lock!.nodeId) ?? null) : null);
-	let idle = $derived(!sending && !job && !ended);
+	let idle = $derived(!sending && !job && !ended && !view.attack);
 
 	// ---- The terminal
 
@@ -129,10 +134,10 @@
 		dial();
 		await send({ do: 'connect', node: id });
 	}
-	/** Counts grids sent, so each comes back fresh, even the same one after a lost connection. */
+	/** Counts answers sent, so a lock comes back fresh, even the same one after a lost connection. */
 	let attempt = $state(0);
-	async function breach(path: Cell[]) {
-		await send({ do: 'breach', path });
+	async function answer(step: HackStep) {
+		await send(step);
 		attempt++;
 	}
 	const grab = (file: { id: string; name: string; size: number }) => run(`copying ${file.name}…`, jobMs.file(file.size, view.power), { do: 'grab', file: file.id });
@@ -144,7 +149,7 @@
 		if (await run('attaching leech…', jobMs.leech(view.power), { do: 'leech' })) spend('leech');
 	}
 	async function use(id: 'smoke' | 'zeroday') {
-		if (sending || ended) return;
+		if (sending || ended || (id === 'zeroday' && view.attack)) return;
 		if ((stock[id] ?? 0) <= 0) return say(`${id}: you have none`, 'bad');
 		if (await send({ do: id })) spend(id);
 	}
@@ -213,6 +218,7 @@
 			case 'zeroday':
 				return use(name);
 		}
+		if (view.attack) return say('they are in your computer: throw them out first', 'bad');
 		if (!idle) return say('busy: wait for it', 'bad');
 		switch (name) {
 			case 'connect':
@@ -299,7 +305,7 @@
 
 	/** Typing anywhere lands in the terminal, so a watchdog can be killed mid-puzzle. */
 	function onKey(event: KeyboardEvent) {
-		if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey || ended) return;
+		if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey || ended || view.attack) return;
 		if ((event.target as Element).closest?.('input:not([type="range"]), textarea, [contenteditable]')) return;
 		field?.focus();
 	}
@@ -376,11 +382,16 @@
 		<button type="button" class="hack-btn-alt hack-btn-danger" onclick={() => end('out')} disabled={ended !== null || sending}>Disconnect</button>
 	</div>
 
-	<div class="flex-1 min-h-0 flex flex-col @4xl:flex-row">
+	<div class="relative flex-1 min-h-0 flex flex-col @4xl:flex-row">
+		{#if view.attack && !ended}
+			{#key view.attack.at}
+				<HitBack attack={view.attack} tier={view.tier} {elapsed} onDone={(won) => send({ do: 'defend', won })} />
+			{/key}
+		{/if}
 		<!-- The network, or the lock you're at -->
 		<div class="relative flex-1 min-h-72 min-w-0 border-b @4xl:border-b-0 @4xl:border-r border-[var(--hack-line)] overflow-y-auto">
 			{#if view.lock && locked}
-				<div class="min-h-full p-5 flex flex-col gap-5">
+				<div class="min-h-full p-3 @4xl:p-5 flex flex-col gap-3 @4xl:gap-5">
 					<div class="flex items-center gap-3">
 						<button type="button" class="hack-btn-alt" disabled={!idle} onclick={() => send({ do: 'back' })}>← Map</button>
 						<div class="min-w-0 flex-1">
@@ -392,16 +403,29 @@
 						{/if}
 					</div>
 					<div class="flex-1 flex items-center justify-center">
-						{#key `${JSON.stringify(view.lock.lock)}:${attempt}`}
-							{#if view.lock.lock.kind === 'breach'}
-								<BreachLock lock={view.lock.lock} onSubmit={breach} />
-							{/if}
-						{/key}
 						{#if view.lock.lock.kind === 'password'}
 							<PasswordLock lock={view.lock.lock} busy={!idle} onGuess={(word) => send({ do: 'guess', word })} />
-						{:else if view.lock.lock.kind === 'signal'}
+						{:else if view.lock.lock.kind === 'signal' || view.lock.lock.kind === 'tripwire' || view.lock.lock.kind === 'spin'}
 							{#key view.lock.nodeId}
-								<SignalLock lock={view.lock.lock} busy={!idle} onTune={(wave) => send({ do: 'tune', wave })} />
+								{#if view.lock.lock.kind === 'signal'}
+									<SignalLock lock={view.lock.lock} busy={!idle} onTune={(wave) => send({ do: 'tune', wave })} />
+								{:else if view.lock.lock.kind === 'tripwire'}
+									<TripwireLock lock={view.lock.lock} busy={!idle} onTread={(square) => send({ do: 'tread', square })} />
+								{:else}
+									<SpinLock lock={view.lock.lock} busy={!idle} onStop={(angle) => send({ do: 'spin', angle })} />
+								{/if}
+							{/key}
+						{:else}
+							{#key `${JSON.stringify(view.lock.lock)}:${attempt}`}
+								{#if view.lock.lock.kind === 'breach'}
+									<BreachLock lock={view.lock.lock} onSubmit={(path) => answer({ do: 'breach', path })} />
+								{:else if view.lock.lock.kind === 'circuit'}
+									<CircuitLock lock={view.lock.lock} onRoute={(turns) => answer({ do: 'route', turns })} />
+								{:else if view.lock.lock.kind === 'echo'}
+									<EchoLock lock={view.lock.lock} onPlay={(pads) => answer({ do: 'echo', pads })} />
+								{:else}
+									<TunnelLock lock={view.lock.lock} onFly={(hits) => answer({ do: 'fly', hits })} />
+								{/if}
 							{/key}
 						{/if}
 					</div>
@@ -418,7 +442,7 @@
 		</div>
 
 		<!-- The terminal -->
-		<div class="@4xl:w-[42%] h-72 @4xl:h-auto flex flex-col min-h-0">
+		<div class="@4xl:w-[42%] {view.lock ? 'h-36' : 'h-72'} @4xl:h-auto flex flex-col min-h-0">
 			{#if dog}
 				<button
 					type="button"

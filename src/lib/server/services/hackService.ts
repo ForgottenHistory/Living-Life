@@ -407,7 +407,7 @@ class HackService {
 
 	private async session(gameId: number): Promise<{ row: HackSession; state: HackState } | null> {
 		const [row] = await db.select().from(hackSessions).where(eq(hackSessions.gameId, gameId)).limit(1);
-		return row ? { row, state: JSON.parse(row.state) as HackState } : null;
+		return row ? { row, state: { attack: null, attacks: [], ...JSON.parse(row.state) } as HackState } : null;
 	}
 
 	/** Connect: the network is laid out and the trace starts. Time passes in the life when you're out again. */

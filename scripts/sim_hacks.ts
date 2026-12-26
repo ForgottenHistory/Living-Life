@@ -1,10 +1,12 @@
 /**
- * Checks Blackout's locks and money: that every grid can be solved, how often
- * a sensible guesser gets the password, how long a trace lasts on each rig,
+ * Checks Blackout's locks and money: that every lock can be solved, how often
+ * a sensible guesser gets the password, how many tripwires a careful player
+ * touches, how often they hit back, how long a trace lasts on each rig,
  * what a hack pays against the chance it's noticed, and how different the
  * hacks are from each other. Run:
  *   npx esbuild scripts/sim_hacks.ts --bundle --platform=node --outfile=/tmp/sim_hacks.cjs && node /tmp/sim_hacks.cjs
  */
+import { circuitSolved, canStep, crossed, makeCircuit, makeTripwire, stepOn, tripwireView, around, type CircuitLock } from '../src/lib/game/hackLocks';
 import { MARKS } from '../src/lib/game/hackMarks';
 import { FILE_VALUE, SIPHON_SHARES, accountBalance, breachSolved, canPick, hackStep, hackView, lettersFit, noticeChance, personTier, startHack, traceMs, type BreachLock, type Cell, type HackState, type HackStep, type LockView, type PasswordLock, type Rig, type Tier } from '../src/lib/game/hacking';
 
@@ -90,6 +92,79 @@ for (const tier of TIERS) {
 		}
 	}
 	console.log(tier, `${((solvable / grids) * 100).toFixed(1)}%`.padStart(14), `${((opened / words) * 100).toFixed(0)}%`.padStart(16), ' '.repeat(12), [1, 2, 3].map((p) => Math.round(traceMs(rig(p, 0)) / 1000)).join(' / '), ' ', Math.round(traceMs(rig(3, 10, ['mesh'])) / 1000));
+}
+
+/** Some way to turn the pieces so the power gets across, or null: walk from piece to piece, entering from a side. */
+function route(lock: CircuitLock): number[] | null {
+	const { cols, rows, tiles } = lock;
+	const sides = (tile: number, t: number) => { let v = tile; for (let i = 0; i < t; i++) v = ((v << 1) & 15) | (v >> 3); return v; };
+	const been = new Set<number>();
+	const turns: number[] = tiles.map(() => 0);
+	const walk = (i: number, enter: number): boolean => {
+		been.add(i);
+		for (let t = 0; t < 4; t++) {
+			const open = sides(tiles[i], t);
+			if (!(open & (1 << enter))) continue;
+			turns[i] = t;
+			if (i === lock.to * cols + cols - 1 && open & 2) return true;
+			for (let side = 0; side < 4; side++) {
+				if (side === enter || !(open & (1 << side))) continue;
+				const [c, r] = [(i % cols) + [0, 1, 0, -1][side], Math.floor(i / cols) + [-1, 0, 1, 0][side]];
+				if (c < 0 || r < 0 || c >= cols || r >= rows || been.has(r * cols + c)) continue;
+				if (walk(r * cols + c, (side + 2) % 4)) return true;
+			}
+		}
+		been.delete(i);
+		return false;
+	};
+	return walk(lock.from * cols, 3) ? turns : null;
+}
+/** How many wires someone touches who works out what they can and otherwise takes the safest-looking step. */
+function tread(tier: Tier, tools: Rig['tools']): { hits: number; steps: number } {
+	const lock = makeTripwire(tier, rig(tier, 0, tools), Math.random);
+	let hits = 0, steps = 0;
+	while (!crossed(lock)) {
+		const view = tripwireView(lock);
+		const sure = new Set<number>(), safe = new Set<number>();
+		for (let again = true; again; ) {
+			again = false;
+			view.squares.forEach((n, i) => {
+				if (typeof n !== 'number') return;
+				const near = around(lock, i);
+				const wires = near.filter((x) => view.squares[x] === 'wire' || sure.has(x)).length;
+				const open = near.filter((x) => view.squares[x] === null && !sure.has(x) && !safe.has(x));
+				if (open.length === 0) return;
+				if (wires === n) open.forEach((x) => ((again = true), safe.add(x)));
+				else if (n - wires === open.length) open.forEach((x) => ((again = true), sure.add(x)));
+			});
+		}
+		const risk = (i: number) => safe.has(i) ? 0 : Math.max(...around(lock, i).filter((x) => typeof view.squares[x] === 'number').map((x) => {
+			const near = around(lock, x);
+			return ((view.squares[x] as number) - near.filter((y) => view.squares[y] === 'wire' || sure.has(y)).length) / near.filter((y) => view.squares[y] === null && !sure.has(y) && !safe.has(y)).length;
+		}));
+		const steppable = view.squares.map((_, i) => i).filter((i) => canStep(view, i) && !sure.has(i));
+		const next = (steppable.length ? steppable : view.squares.map((_, i) => i).filter((i) => canStep(view, i))).sort((a, b) => risk(a) - risk(b) || (b % lock.cols) - (a % lock.cols))[0];
+		stepOn(lock, next);
+		steps++;
+		if (lock.wires[next]) hits++;
+	}
+	return { hits, steps };
+}
+console.log('\ntier  circuits solvable (pieces to turn)  tripwires touched, steps (nothing / Process of Elimination)  hit back in a hack');
+for (const tier of TIERS) {
+	let ok = 0, pieces = 0, attacks = 0;
+	for (let i = 0; i < N; i++) {
+		const lock = makeCircuit(tier, rig(tier, 0), Math.random);
+		const turns = route(lock);
+		if (turns && circuitSolved(lock, turns)) ok++;
+		pieces += turns?.filter((t) => t > 0).length ?? 0;
+		attacks += startHack({ name: 'Test', tier, balance: 1000, files: null, job: null }, rig(tier, 0)).attacks.length;
+	}
+	const walked = ([[], ['crib']] as Rig['tools'][]).map((tools) => {
+		const all = Array.from({ length: N }, () => tread(tier, tools));
+		return `${(all.reduce((n, w) => n + w.hits, 0) / N).toFixed(2)}, ${(all.reduce((n, w) => n + w.steps, 0) / N).toFixed(1)}`;
+	});
+	console.log(tier, `${((ok / N) * 100).toFixed(1)}% (${(pieces / N).toFixed(1)})`.padStart(16), walked.join(' / ').padStart(30), (attacks / N).toFixed(2).padStart(18));
 }
 
 console.log('\nWhat a person has (average by tier), and people per tier');
