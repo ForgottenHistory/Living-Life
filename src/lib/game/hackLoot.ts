@@ -365,7 +365,7 @@ export const PERSONAL_FILES = {
 		]
 	}
 } as const satisfies Record<string, PersonalFile>;
-export type PersonalFileId = keyof typeof PERSONAL_FILES | 'about_you';
+export type PersonalFileId = keyof typeof PERSONAL_FILES | 'about_you' | 'photo';
 
 /** A file about you: only your contacts have one. Its name is yours. */
 export const ABOUT_YOU: PersonalFile = {
@@ -381,7 +381,29 @@ export const ABOUT_YOU: PersonalFile = {
 	]
 };
 
-export const personalFile = (id: string): PersonalFile => (id === 'about_you' ? ABOUT_YOU : (PERSONAL_FILES as Record<string, PersonalFile>)[id] ?? PERSONAL_FILES.notes);
+/**
+ * A photo they're in, with its picture (the Stolen Photos setting): only who
+ * has Image Tags. The writer does the text saved with it, and the picture is
+ * made from that (`image_hack_photo.txt`).
+ */
+export const PHOTO: PersonalFile = {
+	names: ['IMG_4471.jpg', 'IMG_0093.jpg', 'dont_post.jpg', 'photo_hidden.png'],
+	label: 'A private photo',
+	on: ['phone', 'tablet', 'cloud', 'oldphone', 'laptop'],
+	ask: 'what is saved with one photo of {{char}}, alone in the picture, that they have shown nobody. First one line with a made-up camera file name, the day and time it was taken, and the place. Then "In the picture:" and one or two plain sentences on what {{char}} is doing, where, what they have on and the one thing in it that gives the secret away. Then "Note to self:" and what {{char}} wrote under it, 25 to 60 words. Only things that can be seen go in the picture. Nothing nude or sexual in it',
+	spare: [
+		{
+			secret: '{char} still has the coat of someone who left them, and wears it at home.',
+			body: 'IMG_4471  Sun 23:48  home, hallway\n\nIn the picture: {char} in front of the hallway mirror, in a dark green coat several sizes too big, holding the collar up to their face.\n\nNote to self: It stopped smelling of anything in March. I said I had posted it back. I keep saying the post is slow.'
+		},
+		{
+			secret: '{char} has been sleeping in the car for a week and has told nobody.',
+			body: 'IMG_0093  Thu 06:12  car park, level 3\n\nIn the picture: {char} on the back seat of a car in a grey hoodie, under a blanket, with a toothbrush in a paper cup on the armrest.\n\nNote to self: Day seven. Taking one each morning so I can laugh about it later. Showers at the gym from six. If anyone asks, I am an early riser now.'
+		}
+	]
+};
+
+export const personalFile = (id: string): PersonalFile => (id === 'about_you' ? ABOUT_YOU : id === 'photo' ? PHOTO : (PERSONAL_FILES as Record<string, PersonalFile>)[id] ?? PERSONAL_FILES.notes);
 
 // ── What the secret is like ──
 

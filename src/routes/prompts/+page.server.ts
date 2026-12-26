@@ -21,7 +21,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// Their defaults are read from the files, rather than copied into the page
 	const hackDefaults = {
 		file: (await readDefaultPrompt('content_hack_file')) ?? '',
-		paper: (await readDefaultPrompt('content_hack_paper')) ?? ''
+		paper: (await readDefaultPrompt('content_hack_paper')) ?? '',
+		photo: (await readDefaultPrompt('image_hack_photo')) ?? ''
 	};
 
 	return { user, hackDefaults };
