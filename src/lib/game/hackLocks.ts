@@ -1,9 +1,9 @@
 /**
  * Blackout's livelier locks: circuits, echoes, tripwires, spin locks and
- * tunnels. Each has a maker, its rules, and what the client may see of it;
+ * data streams. Each has a maker, its rules, and what the client may see of it;
  * `hacking.ts` deals them out next to the grid, the password and the signal,
  * and says what a mistake costs. What's played in real time (a spin lock, a
- * tunnel) is judged from what the browser reports, like the mini games.
+ * stream) is judged from what the browser reports, like the mini games.
  */
 import type { Rig, Tier } from './hacking';
 
@@ -257,38 +257,60 @@ export function inGap(ring: SpinRing, angle: number): boolean {
 	return off <= ring.width / 2;
 }
 
-// ── Tunnel: fly a packet through the holes in their firewall ──
+// ── Stream: find four codes in a row in a sliding wall of them ──
 
-export interface TunnelLock {
-	kind: 'tunnel';
-	/** The walls, in order: where the hole's middle is (0-1), and how far it drifts. */
-	walls: { hole: number; drift: number }[];
-	/** The holes' height, as a share of the tunnel. */
-	height: number;
-	/** Seconds between walls. */
-	every: number;
-	/** Walls you can hit; the last one breaks it. */
-	shields: number;
+export interface StreamLock {
+	kind: 'stream';
+	cols: number;
+	/** The wall, row by row; the end carries on at the start. */
+	codes: string[];
+	/** The ones to find, standing in a row once. */
+	need: string[];
+	/** How long you have, and how often it all slides on a square. */
+	ms: number;
+	slideMs: number;
+	/** Rounds done, and how many there are. */
+	done: number;
+	of: number;
 }
-const TUNNEL_WALLS: Record<Tier, number> = { 1: 8, 2: 10, 3: 12 };
-const TUNNEL_HOLE: Record<Tier, number> = { 1: 0.36, 2: 0.32, 3: 0.3 };
-const TUNNEL_EVERY: Record<Tier, number> = { 1: 1.15, 2: 1.05, 3: 1 };
-const TUNNEL_DRIFT: Record<Tier, number> = { 1: 0, 2: 0.06, 3: 0.1 };
-const HARMONIZER_HOLE = 0.08;
-/** Walls you can hit before the packet falls apart, and how many more with Tailwind. */
-const TUNNEL_SHIELDS = 3;
-const TAILWIND_SHIELDS = 2;
+export const STREAM_NEED = 4;
+const STREAM_ROUNDS = 3;
+const STREAM_SIZE: Record<Tier, readonly [cols: number, rows: number]> = { 1: [10, 6], 2: [12, 7], 3: [12, 8] };
+const STREAM_MS: Record<Tier, number> = { 1: 24_000, 2: 22_000, 3: 20_000 };
+const STREAM_SLIDE: Record<Tier, number> = { 1: 1200, 2: 1000, 3: 850 };
+/** Each round has this much of the last one's time, and slides that much sooner. */
+const STREAM_FASTER = 0.9;
+/** Rows that begin like the right one and go wrong. */
+const STREAM_LOOKALIKES: Record<Tier, number> = { 1: 4, 2: 6, 3: 8 };
+const HARMONIZER_STREAM = 1.3;
+const TAILWIND_SLIDE = 2;
 
-export function makeTunnel(tier: Tier, rig: Rig, rng: Rng): TunnelLock {
-	const height = TUNNEL_HOLE[tier] + (rig.tools.includes('harmonizer') ? HARMONIZER_HOLE : 0);
-	const edge = height / 2 + TUNNEL_DRIFT[tier] + 0.03;
-	return {
-		kind: 'tunnel',
-		height,
-		every: TUNNEL_EVERY[tier],
-		shields: TUNNEL_SHIELDS + (rig.tools.includes('tailwind') ? TAILWIND_SHIELDS : 0),
-		walls: Array.from({ length: TUNNEL_WALLS[tier] }, () => ({ hole: edge + rng() * (1 - 2 * edge), drift: TUNNEL_DRIFT[tier] * (rng() < 0.5 ? -1 : 1) }))
-	};
+/** Where the wanted codes stand, however often. */
+const standing = (codes: readonly string[], need: readonly string[]) =>
+	codes.flatMap((_, at) => (need.every((code, i) => codes[(at + i) % codes.length] === code) ? [at] : []));
+
+export function makeStream(tier: Tier, rig: Rig, rng: Rng, done = 0): StreamLock {
+	const [cols, rows] = STREAM_SIZE[tier];
+	const size = cols * rows;
+	const code = () => between(16, 255, rng).toString(16).toUpperCase();
+	const pace = STREAM_FASTER ** done;
+	while (true) {
+		const codes = Array.from({ length: size }, code);
+		const need = Array.from({ length: STREAM_NEED }, code);
+		const put = (at: number, what: readonly string[]) => what.forEach((c, i) => { codes[(at + i) % size] = c; });
+		for (let i = 0; i < STREAM_LOOKALIKES[tier]; i++) put(between(0, size - 1, rng), need.slice(0, between(2, STREAM_NEED - 1, rng)));
+		put(between(0, size - 1, rng), need);
+		if (standing(codes, need).length !== 1) continue;
+		return {
+			kind: 'stream',
+			cols,
+			codes,
+			need,
+			ms: Math.round(STREAM_MS[tier] * pace * (rig.tools.includes('harmonizer') ? HARMONIZER_STREAM : 1)),
+			slideMs: Math.round(STREAM_SLIDE[tier] * pace * (rig.tools.includes('tailwind') ? TAILWIND_SLIDE : 1)),
+			done,
+			of: STREAM_ROUNDS
+		};
+	}
 }
-/** Where a wall's hole is `seconds` in. */
-export const holeAt = (wall: TunnelLock['walls'][number], seconds: number) => wall.hole + wall.drift * Math.sin(seconds * 2.4);
+export const caught = (lock: StreamLock, at: number) => standing(lock.codes, lock.need).includes(at);

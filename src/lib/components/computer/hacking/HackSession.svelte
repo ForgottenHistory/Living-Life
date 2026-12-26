@@ -20,8 +20,8 @@
 	import PasswordLock from './PasswordLock.svelte';
 	import SignalLock from './SignalLock.svelte';
 	import SpinLock from './SpinLock.svelte';
+	import StreamLock from './StreamLock.svelte';
 	import TripwireLock from './TripwireLock.svelte';
-	import TunnelLock from './TunnelLock.svelte';
 	import { alert, bad, connect as dial, good, hangUp, pulse, tick, traced as caught } from './sounds.svelte';
 
 	/**
@@ -424,7 +424,7 @@
 								{:else if view.lock.lock.kind === 'echo'}
 									<EchoLock lock={view.lock.lock} onPlay={(pads) => answer({ do: 'echo', pads })} />
 								{:else}
-									<TunnelLock lock={view.lock.lock} onFly={(hits) => answer({ do: 'fly', hits })} />
+									<StreamLock lock={view.lock.lock} onCatch={(at) => answer({ do: 'catch', at })} />
 								{/if}
 							{/key}
 						{/if}
