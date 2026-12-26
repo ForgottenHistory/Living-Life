@@ -80,6 +80,8 @@ Guidelines:
   * Goals can be friendly, playful, practical, emotional, curious, or defensive
   * Examples: "find out what he does for work", "convince him to stay up past midnight talking", "make him admit he was jealous earlier", "get him to describe his apartment", "steer the convo toward Friday plans"
   * Use "none" if nothing specific - don't invent goals if {{char}} is just chatting casually
+  * A goal is good for a few texts, not the whole conversation. Check {{char}}'s last texts: if they already asked for it, hinted at it or pushed for it, that goal is used up, whether {{user}} went along, dodged it or said no. Pick something DIFFERENT (another subject, not the same thing in other words) or "none"
+  * A Used-up Goal in the character context is the last one. Don't copy it, reword it or pick the next step of it
   * This guides {{char}}'s behavior subtly - they should steer toward it without announcing it
 - "Character State": A special state that affects how {{char}} behaves. Be LIBERAL with states - they make conversations more dynamic!
   * Set a state whenever the time of day, the situation, or the conversation suggests one

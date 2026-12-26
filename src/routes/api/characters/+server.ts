@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { characters } from '$lib/server/db/schema';
-import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 
 // GET - One page of the library: ?search= &offset= &limit= (no limit = all),
 // &sort=newest|oldest|random (random takes a &seed=, and the same seed gives the
@@ -24,16 +24,9 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 		const thumbnailsOnly = url.searchParams.get('thumbnails') === '1';
 
 		const owned = eq(characters.userId, parseInt(userId));
-		// instr rather than LIKE, so % and _ in a search are just characters
-		const matches = search
-			? and(
-					owned,
-					or(
-						sql`instr(lower(${characters.name}), ${search}) > 0`,
-						sql`instr(lower(${characters.description}), ${search}) > 0`
-					)
-				)
-			: owned;
+		// By name only: descriptions match nearly anything ("ally" is in every
+		// "really"). instr rather than LIKE, so % and _ are just characters
+		const matches = search ? and(owned, sql`instr(lower(${characters.name}), ${search}) > 0`) : owned;
 
 		// Ids scrambled by the seed; squaring breaks up the even steps between them.
 		// Both factors stay under 2^31, so the products fit SQLite's integers.

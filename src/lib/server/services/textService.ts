@@ -761,7 +761,12 @@ class TextService {
 				wantThought,
 				wantMood,
 				states,
-				currentContext: timePassed ? '' : characterContext(conversation, states),
+				currentContext: [
+					timePassed ? '' : characterContext(wantMood ? { ...conversation, characterGoal: null } : conversation, states),
+					wantMood ? usedGoal(conversation, character.name) : ''
+				]
+					.filter(Boolean)
+					.join('\n'),
 				recentPhotos:
 					recent > 0
 						? `RECENT PHOTOS: ${character.name} sent ${recent} photo${recent === 1 ? '' : 's'} in their last few replies. Space them out!`
@@ -1167,12 +1172,22 @@ function characterContext(conversation: Conversation, states: CharacterState[], 
 		conversation.characterMood &&
 			`Current Mood: ${conversation.characterMood} - Let this influence your tone and responses.`,
 		conversation.characterGoal &&
-			`Current Goal: ${conversation.characterGoal} - Let this quietly guide what you steer the conversation toward, without stating it outright.`,
+			`Current Goal: ${conversation.characterGoal} - Let this quietly guide what you steer the conversation toward, without stating it outright. If your last texts already went for it, leave it alone now.`,
 		state &&
 			`[Right now: ${state.name}]\n${state.description}\nLet this subtly affect your responses without constantly mentioning it.`
 	]
 		.filter(Boolean)
 		.join('\n');
+}
+
+/**
+ * The goal a new one replaces, for the decision: shown as the current one, it
+ * was picked again and again, and they kept pushing for the same thing.
+ */
+function usedGoal(conversation: Conversation, name: string): string {
+	return conversation.characterGoal
+		? `Used-up Goal: ${conversation.characterGoal} - ${name} has already gone for this. The new goal must be about something else entirely, or "none".`
+		: '';
 }
 
 /** Your texts in a thread, a run of rows at a time (one send). */

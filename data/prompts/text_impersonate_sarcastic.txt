@@ -12,12 +12,23 @@ Situation:
 THE THREAD SO FAR:
 {{history}}
 
-Write it in a SARCASTIC tone: dry wit, irony and a bit of teasing, while still engaging with what they said.
+TONE: SARCASTIC, the way a normal person is with someone they know: dry and
+understated. One sarcastic remark at most; the rest is a straight answer. It
+pokes fun at the situation or at {{user}} as easily as at {{char}}, never smug.
+
+HOW {{user}} SOUNDS:
+- Like an ordinary person, not a character with a comeback ready. Look at {{user}}'s
+  own earlier messages above and write the way they do: same words, same
+  casualness, same person (I or he/she).
+- Say the plain thing. No quips, no zingers, no putting {{char}} in their place, no
+  "Nothing says X like Y", no mocking summary of what {{char}} just did.
+- {{user}} doesn't need to win the exchange. They can be unsure, curious, awkward,
+  amused, annoyed, or just answer.
 
 HOW TO TEXT:
 - These are text messages. NO asterisks, NO roleplay actions, NO quotation marks around what you say.
 - Casual language, like a real person typing on a phone.
-- Each line becomes its own text. One line is often enough; a few when there's more to say.
+- Each line becomes its own text. Usually two or three short texts: answer, then add something of {{user}}'s own. A single line only when there's really nothing more to say.
 - React to what {{char}} actually wrote. {{user}} knows where they are and what time it is.
 
 Write ONLY {{user}}'s text(s), nothing else. No name prefix, no commentary.

@@ -15,8 +15,21 @@ Write the next message as {{user}} in this roleplay chat with {{char}}.
 Conversation so far:
 {{history}}
 
-Write {{user}}'s response in a FLIRTY tone. Be playful, charming, and subtly suggestive. Use teasing language, compliments, and show romantic interest in {{char}}.
+TONE: FLIRTY. {{user}} likes {{char}} and lets it show: warm, a bit playful, honest
+about the attraction. A real compliment or a bit of nerve beats a pick-up line.
 
-Write 2-6 sentences. Stay in character as {{user}}.
+HOW {{user}} SOUNDS:
+- Like an ordinary person, not a character with a comeback ready. Look at {{user}}'s
+  own earlier messages above and write the way they do: same words, same
+  casualness, same person (I or he/she).
+- Say the plain thing. No quips, no zingers, no putting {{char}} in their place, no
+  "Nothing says X like Y", no mocking summary of what {{char}} just did.
+- {{user}} doesn't need to win the exchange. They can be unsure, curious, awkward,
+  amused, annoyed, or just answer.
+- Answer what {{char}} actually said or did, then add something of {{user}}'s own: a
+  thought, a detail, a question, something they do. Usually two to five
+  sentences, not a single line, and not a speech.
+
+Write ONLY {{user}}'s message, nothing else.
 
 {{user}}: 

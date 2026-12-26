@@ -23,7 +23,10 @@ inherited from the template and type-only. Anything above that is a regression.
 ## Rules
 
 - Don't git commit without permission
-- Don't add features that were not part of the original request
+- **Build only what was asked for.** No extra features or behaviour, however
+  small. If something extra seems worth having, ask first.
+- **Test it the way the user would use it**, with real data, before saying it's
+  done.
 - Don't hardcode in arbitrary limits
 - Styling needs to be consistent. Check similar components first.
 - **Go slowly.** One step at a time, working before the next.
