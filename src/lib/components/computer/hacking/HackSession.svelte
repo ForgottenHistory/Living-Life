@@ -18,9 +18,9 @@
 	import HitBack from './HitBack.svelte';
 	import NetMap from './NetMap.svelte';
 	import PasswordLock from './PasswordLock.svelte';
+	import PatrolLock from './PatrolLock.svelte';
 	import SignalLock from './SignalLock.svelte';
 	import SpinLock from './SpinLock.svelte';
-	import StreamLock from './StreamLock.svelte';
 	import TripwireLock from './TripwireLock.svelte';
 	import { alert, bad, connect as dial, good, hangUp, pulse, tick, traced as caught } from './sounds.svelte';
 
@@ -405,12 +405,14 @@
 					<div class="flex-1 flex items-center justify-center">
 						{#if view.lock.lock.kind === 'password'}
 							<PasswordLock lock={view.lock.lock} busy={!idle} onGuess={(word) => send({ do: 'guess', word })} />
-						{:else if view.lock.lock.kind === 'signal' || view.lock.lock.kind === 'tripwire' || view.lock.lock.kind === 'spin'}
+						{:else if view.lock.lock.kind === 'signal' || view.lock.lock.kind === 'tripwire' || view.lock.lock.kind === 'spin' || view.lock.lock.kind === 'patrol'}
 							{#key view.lock.nodeId}
 								{#if view.lock.lock.kind === 'signal'}
 									<SignalLock lock={view.lock.lock} busy={!idle} onTune={(wave) => send({ do: 'tune', wave })} />
 								{:else if view.lock.lock.kind === 'tripwire'}
 									<TripwireLock lock={view.lock.lock} busy={!idle} onTread={(square) => send({ do: 'tread', square })} />
+								{:else if view.lock.lock.kind === 'patrol'}
+									<PatrolLock lock={view.lock.lock} busy={!idle} onCross={(through) => send({ do: 'cross', through })} />
 								{:else}
 									<SpinLock lock={view.lock.lock} busy={!idle} onStop={(angle) => send({ do: 'spin', angle })} />
 								{/if}
@@ -421,10 +423,8 @@
 									<BreachLock lock={view.lock.lock} onSubmit={(path) => answer({ do: 'breach', path })} />
 								{:else if view.lock.lock.kind === 'circuit'}
 									<CircuitLock lock={view.lock.lock} onRoute={(turns) => answer({ do: 'route', turns })} />
-								{:else if view.lock.lock.kind === 'echo'}
-									<EchoLock lock={view.lock.lock} onPlay={(pads) => answer({ do: 'echo', pads })} />
 								{:else}
-									<StreamLock lock={view.lock.lock} onCatch={(at) => answer({ do: 'catch', at })} />
+									<EchoLock lock={view.lock.lock} onPlay={(pads) => answer({ do: 'echo', pads })} />
 								{/if}
 							{/key}
 						{/if}

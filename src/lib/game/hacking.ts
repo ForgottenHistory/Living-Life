@@ -27,7 +27,6 @@ import { weekOf } from './finance';
 import { ATTACKS, DOORMAN_STOPS, attackOver, planAttacks, type Attack, type AttackPlan } from './hackAttacks';
 import {
 	canStep,
-	caught,
 	circuitSolved,
 	crossed,
 	echoOf,
@@ -36,7 +35,7 @@ import {
 	makeCircuit,
 	makeEcho,
 	makeSpin,
-	makeStream,
+	makePatrol,
 	makeTripwire,
 	stepOn,
 	tripwireView,
@@ -45,7 +44,7 @@ import {
 	type EchoView,
 	type SpinLock,
 	type TripwireLock,
-	type StreamLock,
+	type PatrolLock,
 	type TripwireView
 } from './hackLocks';
 import {
@@ -133,8 +132,8 @@ export const NOISE = {
 	wrongEcho: 5,
 	tripped: 5,
 	missedGap: 4,
-	/** Grabbed the wrong codes from a stream, or none in time. */
-	lostStream: 3,
+	/** Walked into a patrol. */
+	spotted: 4,
 	/** They got into your computer, or you threw them out. */
 	attacked: 14,
 	repelled: -4,
@@ -172,7 +171,7 @@ export function traceAt(s: { limitMs: number; noise: number; dogs: readonly Watc
 
 // ── Locks ──
 
-export type LockKind = 'breach' | 'password' | 'signal' | CircuitLock['kind'] | EchoLock['kind'] | TripwireLock['kind'] | SpinLock['kind'] | StreamLock['kind'];
+export type LockKind = 'breach' | 'password' | 'signal' | CircuitLock['kind'] | EchoLock['kind'] | TripwireLock['kind'] | SpinLock['kind'] | PatrolLock['kind'];
 export const LOCK_LABEL: Record<LockKind, string> = {
 	breach: 'Memory grid',
 	password: 'Password',
@@ -181,18 +180,18 @@ export const LOCK_LABEL: Record<LockKind, string> = {
 	echo: 'Echo',
 	tripwire: 'Tripwires',
 	spin: 'Spin lock',
-	stream: 'Data stream'
+	patrol: 'Patrol'
 };
 /** Software that opens some locks for you. */
 const OPENERS: readonly { tool: ToolId; locks: readonly LockKind[]; line: string }[] = [
 	{ tool: 'passkey', locks: ['password', 'echo'], line: 'asks a question. It gets the right answer.' },
-	{ tool: 'autopilot', locks: ['stream', 'spin'], line: 'never saw you coming. You barely looked up.' }
+	{ tool: 'autopilot', locks: ['patrol', 'spin'], line: 'never saw you coming. You barely looked up.' }
 ];
 /** Locks of a kind. A hack deals from each in turn, so what you know, solve and do with your hands all come up. */
 const LOCK_FAMILIES: readonly (readonly LockKind[])[] = [
 	['password', 'echo'],
 	['breach', 'circuit', 'tripwire'],
-	['signal', 'spin', 'stream']
+	['signal', 'spin', 'patrol']
 ];
 
 export interface BreachLock {
@@ -219,7 +218,7 @@ export interface SignalLock {
 	wave: Wave;
 	tolerance: number;
 }
-export type Lock = BreachLock | PasswordLock | SignalLock | CircuitLock | EchoLock | TripwireLock | SpinLock | StreamLock;
+export type Lock = BreachLock | PasswordLock | SignalLock | CircuitLock | EchoLock | TripwireLock | SpinLock | PatrolLock;
 
 const CODES = ['1C', '55', '7A', 'BD', 'E9', 'FF'];
 
@@ -342,7 +341,7 @@ const LOCK_MAKERS: Record<LockKind, (tier: Tier, rig: Rig, rng: Rng) => Lock> = 
 	echo: makeEcho,
 	tripwire: makeTripwire,
 	spin: makeSpin,
-	stream: (tier, rig, rng) => makeStream(tier, rig, rng)
+	patrol: (tier, rig, rng) => makePatrol(tier, rig, rng)
 };
 function makeLock(kind: LockKind, tier: Tier, rig: Rig, rng: Rng): Lock {
 	return LOCK_MAKERS[kind](tier, rig, rng);
@@ -771,8 +770,8 @@ export type HackStep =
 	| { do: 'echo'; pads: number[] }
 	| { do: 'tread'; square: number }
 	| { do: 'spin'; angle: number }
-	/** Any one of the codes in the stream; null when time ran out. */
-	| { do: 'catch'; at: number | null }
+	/** Past the patrols: through the door, or into one of them. */
+	| { do: 'cross'; through: boolean }
 	| { do: 'defend'; won: boolean }
 	| { do: 'eject' }
 	| { do: 'zeroday' }
@@ -961,18 +960,13 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			} else if (++lock.done >= lock.rings.length) openNode(s.lock!.nodeId);
 			return done();
 		}
-		case 'catch': {
-			const lock = s.lock?.lock;
-			if (lock?.kind !== 'stream') return { error: 'no stream here' };
-			const hit = step.at !== null && caught(lock, step.at);
-			if (!hit) {
-				s.noise += NOISE.lostStream;
-				say(step.at === null ? 'It slid past you. They saw you looking.' : 'Wrong codes. They saw you grab them.', 'bad');
-			} else if (lock.done + 1 >= lock.of) {
-				openNode(s.lock!.nodeId);
-				return done();
+		case 'cross': {
+			if (s.lock?.lock.kind !== 'patrol') return { error: 'nobody is on patrol here' };
+			if (step.through) openNode(s.lock.nodeId);
+			else {
+				s.noise += NOISE.spotted;
+				say('You walked into a guard. They called it in.', 'bad');
 			}
-			s.lock!.lock = makeStream(s.tier, s.rig, rng, lock.done + (hit ? 1 : 0));
 			return done();
 		}
 		case 'defend': {
@@ -1053,7 +1047,7 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 // ── What the client sees ──
 
 /** `out`: the words crossed out for you (Process of Elimination); empty without it. */
-export type LockView = BreachLock | (Omit<PasswordLock, 'answer'> & { out: string[] }) | SignalLock | CircuitLock | EchoView | TripwireView | SpinLock | StreamLock;
+export type LockView = BreachLock | (Omit<PasswordLock, 'answer'> & { out: string[] }) | SignalLock | CircuitLock | EchoView | TripwireView | SpinLock | PatrolLock;
 
 /** A lock without its answer. */
 function lockView(lock: Lock, rig: Rig): LockView {

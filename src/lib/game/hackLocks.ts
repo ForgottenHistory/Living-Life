@@ -1,9 +1,9 @@
 /**
  * Blackout's livelier locks: circuits, echoes, tripwires, spin locks and
- * data streams. Each has a maker, its rules, and what the client may see of it;
+ * patrols. Each has a maker, its rules, and what the client may see of it;
  * `hacking.ts` deals them out next to the grid, the password and the signal,
  * and says what a mistake costs. What's played in real time (a spin lock, a
- * stream) is judged from what the browser reports, like the mini games.
+ * patrol) is judged from what the browser reports, like the mini games.
  */
 import type { Rig, Tier } from './hacking';
 
@@ -257,58 +257,55 @@ export function inGap(ring: SpinRing, angle: number): boolean {
 	return off <= ring.width / 2;
 }
 
-// ── Stream: find four codes in a row in a wall that moves up a line at a time ──
+// ── Patrol: walk to the door, and don't touch anything red ──
 
-export interface StreamLock {
-	kind: 'stream';
-	cols: number;
-	/** The wall, row by row; the bottom line comes after the top one. */
-	codes: string[];
-	/** The ones to find, standing side by side on one line, once. */
-	need: string[];
-	/** How long you have, and how often it all moves up a line. */
-	ms: number;
-	slideMs: number;
-	/** Rounds done, and how many there are. */
-	done: number;
-	of: number;
+/** One line of guards going up or down. */
+export interface PatrolLane {
+	/** Its middle, from the left. */
+	x: number;
+	/** How long each guard is, and how much room there is behind it. */
+	guard: number;
+	gap: number;
+	/** How far along they are to begin with, and how fast they go; below zero is up. */
+	from: number;
+	speed: number;
 }
-export const STREAM_NEED = 4;
-const STREAM_ROUNDS: Record<Tier, number> = { 1: 2, 2: 3, 3: 3 };
-const STREAM_SIZE: Record<Tier, readonly [cols: number, rows: number]> = { 1: [8, 5], 2: [8, 6], 3: [9, 7] };
-const STREAM_MS: Record<Tier, number> = { 1: 40_000, 2: 36_000, 3: 32_000 };
-const STREAM_SLIDE: Record<Tier, number> = { 1: 4000, 2: 3200, 3: 2500 };
-/** Places that begin like the right one and go wrong, and how many codes in at the latest. */
-const STREAM_LOOKALIKES: Record<Tier, readonly [count: number, codes: number]> = { 1: [2, 2], 2: [3, 2], 3: [4, 3] };
-const HARMONIZER_STREAM = 1.3;
-const TAILWIND_SLIDE = 2;
-
-/** Where the wanted codes stand on one line, however often. */
-const standing = (codes: readonly string[], need: readonly string[], cols: number) =>
-	codes.flatMap((_, at) => (at % cols <= cols - need.length && need.every((code, i) => codes[at + i] === code) ? [at] : []));
-
-export function makeStream(tier: Tier, rig: Rig, rng: Rng, done = 0): StreamLock {
-	const [cols, rows] = STREAM_SIZE[tier];
-	const code = () => between(16, 255, rng).toString(16).toUpperCase();
-	while (true) {
-		const codes = Array.from({ length: cols * rows }, code);
-		const need = Array.from({ length: STREAM_NEED }, code);
-		const put = (what: readonly string[]) => codes.splice(between(0, rows - 1, rng) * cols + between(0, cols - what.length, rng), what.length, ...what);
-		const [count, most] = STREAM_LOOKALIKES[tier];
-		for (let i = 0; i < count; i++) put(need.slice(0, between(2, most, rng)));
-		put(need);
-		if (standing(codes, need, cols).length !== 1) continue;
-		return {
-			kind: 'stream',
-			cols,
-			codes,
-			need,
-			ms: Math.round(STREAM_MS[tier] * (rig.tools.includes('harmonizer') ? HARMONIZER_STREAM : 1)),
-			slideMs: STREAM_SLIDE[tier] * (rig.tools.includes('tailwind') ? TAILWIND_SLIDE : 1),
-			done,
-			of: STREAM_ROUNDS[tier]
-		};
-	}
+export interface PatrolLock {
+	kind: 'patrol';
+	lanes: PatrolLane[];
 }
-/** Whether the code at `at` is one of the ones to find, where they stand together. */
-export const caught = (lock: StreamLock, at: number) => standing(lock.codes, lock.need, lock.cols).some((from) => at >= from && at < from + lock.need.length);
+/** The room, in its own units. You start at the left; past `door` you're through. */
+export const PATROL = { width: 760, height: 400, start: 44, door: 700, lane: 34, you: 11, pace: 230 } as const;
+const PATROL_LANES: Record<Tier, number> = { 1: 4, 2: 5, 3: 6 };
+const PATROL_GAP: Record<Tier, number> = { 1: 150, 2: 138, 3: 130 };
+const PATROL_SPEED: Record<Tier, readonly [number, number]> = { 1: [90, 130], 2: [115, 160], 3: [135, 185] };
+const GUARD_LENGTH = [70, 120] as const;
+/** The harmonizer spreads them out, Tailwind holds them back. */
+const HARMONIZER_GAP = 35;
+const TAILWIND_SPEED = 0.5;
+
+export function makePatrol(tier: Tier, rig: Rig, rng: Rng): PatrolLock {
+	const count = PATROL_LANES[tier];
+	const [first, last] = [130, 630];
+	const way = rng() < 0.5 ? 1 : -1;
+	return {
+		kind: 'patrol',
+		lanes: Array.from({ length: count }, (_, i) => ({
+			x: Math.round(first + ((last - first) * i) / (count - 1)),
+			guard: between(...GUARD_LENGTH, rng),
+			gap: PATROL_GAP[tier] + (rig.tools.includes('harmonizer') ? HARMONIZER_GAP : 0),
+			from: between(0, 400, rng),
+			speed: Math.round(between(...PATROL_SPEED[tier], rng) * (rig.tools.includes('tailwind') ? TAILWIND_SPEED : 1)) * (i % 2 ? -way : way)
+		}))
+	};
+}
+/** Where the guards of a lane begin, from the top, `seconds` in. */
+export function guards(lane: PatrolLane, seconds: number): number[] {
+	const every = lane.guard + lane.gap;
+	const from = ((((lane.from + lane.speed * seconds) % every) + every) % every) - every;
+	return Array.from({ length: Math.ceil(PATROL.height / every) + 1 }, (_, i) => from + i * every);
+}
+/** The lane whose guard you touch, standing at `x`, `y`, if any. */
+export function spotted(lock: PatrolLock, x: number, y: number, seconds: number): PatrolLane | undefined {
+	return lock.lanes.find((lane) => Math.abs(x - lane.x) < PATROL.lane / 2 + PATROL.you && guards(lane, seconds).some((top) => y > top - PATROL.you && y < top + lane.guard + PATROL.you));
+}
