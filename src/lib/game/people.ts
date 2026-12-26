@@ -116,8 +116,8 @@ export function relationshipLine(points: number, charName: string, userName: str
 
 // ── Favours ──
 
-/** Chance per in-game hour that someone in your phone asks you a favour. */
-export const FAVOUR_CHANCE_PER_HOUR = 0.02;
+/** Chance per in-game hour that someone in your phone asks you a favour, while none is open: about one every nine days. */
+export const FAVOUR_CHANCE_PER_HOUR = 0.006;
 /** How many days ahead a favour with a time (moving, their thing) is set: 1 to this. */
 export const FAVOUR_LEAD_DAYS = 3;
 /** Hours helping someone move takes. */

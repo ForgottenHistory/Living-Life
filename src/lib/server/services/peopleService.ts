@@ -722,21 +722,14 @@ class PeopleService {
 	}
 
 	/**
-	 * Ask a favour of you, from someone in your phone without one open and
-	 * not here with you: a kind that fits (their thing needs no meetup planned
+	 * Ask a favour of you, from someone in your phone who's not here with you,
+	 * unless one is still open (whoever's it is): a kind that fits (their thing needs no meetup planned
 	 * with them already), at a place and time it can happen.
 	 */
 	private async ask(game: Game, userId: number, at: Moment): Promise<void> {
+		if ((await this.openFavours(game)).length > 0) return;
 		const people = await db.select().from(contacts).where(eq(contacts.gameId, game.id));
-		const busy = new Set(
-			(
-				await db
-					.select({ id: favours.characterId })
-					.from(favours)
-					.where(and(eq(favours.gameId, game.id), inArray(favours.state, ['asked', 'accepted'])))
-			).map((r) => r.id)
-		);
-		const free = people.filter((c) => !busy.has(c.characterId) && c.characterId !== game.encounterCharacterId);
+		const free = people.filter((c) => c.characterId !== game.encounterCharacterId);
 		if (free.length === 0) return;
 		const contact = pick(free);
 		const kinds = FAVOUR_KINDS.filter((k) => k !== 'event' || !meetupOf(contact));
