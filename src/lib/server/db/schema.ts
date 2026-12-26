@@ -1747,7 +1747,7 @@ export const hackers = sqliteTable('hackers', {
 	// The Vault's checkbox: a file is deleted as soon as it's sold (unless it's saved)
 	autoDeleteSold: integer('auto_delete_sold', { mode: 'boolean' }).notNull().default(false),
 	// Who you've sent bait to, and when it turns out whether they clicked (absolute game minutes)
-	baitFor: integer('bait_for').references(() => characters.id, { onDelete: 'set null' }),
+	baitFor: integer('bait_for'),
 	baitDueAt: integer('bait_due_at')
 });
 
