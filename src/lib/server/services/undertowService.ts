@@ -6,7 +6,7 @@ import type { Game, Hacker } from '../db/schema';
 import { gameService, type ActionResult } from './gameService';
 import { GameActionError } from './gameActionError';
 import { dropshipService } from './dropshipService';
-import { hackService, markKey, personKey } from './hackService';
+import { hackService } from './hackService';
 import { lifeService, registerCatchUp } from './lifeService';
 import { pumpGroupService } from './pumpGroupService';
 import { reputationService } from './reputationService';
@@ -18,7 +18,7 @@ import { absMinutes } from '$lib/game/jobs';
 import { formatMoney } from '$lib/game/money';
 import { NEED_MAX, spendTime } from '$lib/game/needs';
 import { addHeat } from '$lib/game/underworld';
-import { hackerRank, type LootKind, type SupplyId, type ToolId } from '$lib/game/hacking';
+import { hackerRank, markKey, personKey, type LootKind, type SupplyId, type ToolId } from '$lib/game/hacking';
 import {
 	COOLER_HEAT,
 	CRATE_FINDS,

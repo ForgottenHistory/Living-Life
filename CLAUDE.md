@@ -248,7 +248,16 @@ Read the code for details; these are the entry points and the non-obvious bits.
   stays worth it) against a trace that runs in **real time on
   the server's clock**; the pure reducer `hackStep` moves the state in
   `hack_sessions`, and `hackView` is all the client gets (**never send the
-  password or closed machines' contents**). Each hack is dealt anew by
+  password or closed machines' contents**). Who you can go for is
+  what Blackout's **scanner** finds (`hackOpenings.ts`, `hackOpeningService.ts`):
+  3, 5 or 7 openings by the computer's `power`, however big the library, rows in
+  `hack_openings` that close on the game's clock and are replaced when looked at.
+  Each has a slip (wifi, bad link, leaked password, old router) that sets where
+  you start (`enterAt` turns the network around), how long it lasts, the trace
+  and the chance they notice. Most show as a handset; **who it is never goes to
+  the client until you're in** (`HackState.alias`). Bait (`hackers.baitFor`)
+  makes one for somebody you know, a few days later if they click; a contract
+  has its own, computed. Each hack is dealt anew by
   `startHack` from the data in `hackLoot.ts` (private files, bulk data, papers,
   moments, surprises such as a machine off the map), passing over what you had
   lately; a mark's papers beyond its authored ones are written by

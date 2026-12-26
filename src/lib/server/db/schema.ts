@@ -1744,7 +1744,10 @@ export const hackers = sqliteTable('hackers', {
 	lastMark: text('last_mark'),
 	lastMarkDay: integer('last_mark_day'),
 	// The Vault's checkbox: a file is deleted as soon as it's sold (unless it's saved)
-	autoDeleteSold: integer('auto_delete_sold', { mode: 'boolean' }).notNull().default(false)
+	autoDeleteSold: integer('auto_delete_sold', { mode: 'boolean' }).notNull().default(false),
+	// Who you've sent bait to, and when it turns out whether they clicked (absolute game minutes)
+	baitFor: integer('bait_for').references(() => characters.id, { onDelete: 'set null' }),
+	baitDueAt: integer('bait_due_at')
 });
 
 export type Hacker = typeof hackers.$inferSelect;
@@ -1767,6 +1770,35 @@ export const hackSessions = sqliteTable('hack_sessions', {
 });
 
 export type HackSession = typeof hackSessions.$inferSelect;
+
+/**
+ * The openings Blackout's scanner has found ($lib/game/hackOpenings.ts), one
+ * row per slot of the scanner: who (a character, or a mark's id), what slip
+ * let you in, and from when to when (absolute game minutes). The next one is
+ * written when one closes, so it can be still to come. `slot` -1 is the one
+ * your bait made; paid jobs have theirs worked out, not stored. `named` =
+ * the scanner can tell who it is.
+ */
+export const hackOpenings = sqliteTable(
+	'hack_openings',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		slot: integer('slot').notNull(),
+		characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+		markId: text('mark_id'),
+		slip: text('slip').notNull(),
+		placeId: text('place_id'),
+		named: integer('named', { mode: 'boolean' }).notNull().default(false),
+		opensAt: integer('opens_at').notNull(),
+		closesAt: integer('closes_at').notNull()
+	},
+	(t) => [uniqueIndex('hack_openings_game_slot').on(t.gameId, t.slot)]
+);
+
+export type HackOpening = typeof hackOpenings.$inferSelect;
 
 /**
  * Who you've hacked in a life, one row per target (`key`: "c:<character id>"

@@ -65,6 +65,7 @@ import {
 	type Bulk,
 	type Moment
 } from './hackLoot';
+import { getSlip, type SlipId } from './hackOpenings';
 import { seeded } from './news';
 
 export const HACK_APP_NAME = 'Blackout';
@@ -396,6 +397,13 @@ export interface HackLoot {
 /** Everything about a hack under way. Kept on the server; the client gets `hackView`. */
 export interface HackState {
 	name: string;
+	/** What the scanner calls them, until you're in and know better. */
+	alias: string | null;
+	/** What went wrong to let you in, and the machine that put you on (hackOpenings.ts). */
+	slip: SlipId | null;
+	entry: string | null;
+	/** The opening it came from (`hack_openings`): gone once you've used it. */
+	openingId: number | null;
 	tier: Tier;
 	practice: boolean;
 	rig: Rig;
@@ -683,6 +691,22 @@ export interface HackTarget {
 	you?: string | null;
 	job: string | null;
 	practice?: boolean;
+	/** For someone the scanner couldn't name: what it calls them. */
+	alias?: string | null;
+	slip?: SlipId | null;
+	openingId?: number | null;
+}
+
+/** Turn the network around so it starts at this machine: what led to it now hangs off it. */
+function enterAt(machines: Machine[], id: string): void {
+	let from: string | null = null;
+	let at: string | null = id;
+	while (at !== null) {
+		const m: Machine = machines.find((x) => x.id === at)!;
+		at = m.parent;
+		m.parent = from;
+		from = m.id;
+	}
 }
 
 /** Connect to a target: its network, the locks still to be made, the trace set running. */
@@ -695,6 +719,9 @@ export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random):
 	if (isMark) fillMark(machines, target, seen, rng);
 	else fillPerson(machines, target, seen, rng);
 	if (!practice && rng() < SURPRISE_CHANCE) addSurprise(machines, isMark, tier, rng);
+	const slip = getSlip(target.slip);
+	const entry = slip?.entry[isMark ? 'mark' : 'person']?.find((id) => machines.some((m) => m.id === id)) ?? null;
+	if (entry) enterAt(machines, entry);
 	for (const m of machines) {
 		// A firewall isn't somebody's wifi
 		const moments = MOMENTS[m.kind === 'router' && isMark && tier > 1 ? 'server' : m.kind];
@@ -712,18 +739,23 @@ export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random):
 		host: `${subnet}.${10 + i * 9 + between(0, 8, rng)}`,
 		balance: n.kind === 'bank' ? target.balance : 0,
 		objective: n.id === jobAt,
-		open: false
+		open: n.id === entry
 	}));
-	const limitMs = practice ? PRACTICE_TRACE_MS : traceMs(rig, tier);
+	const limitMs = practice ? PRACTICE_TRACE_MS : Math.round(traceMs(rig, tier) * (slip?.trace ?? 1));
 	return {
 		name: target.name,
+		// Starting inside, you see whose it is at once
+		alias: entry ? null : (target.alias ?? null),
+		slip: slip?.id ?? null,
+		entry,
+		openingId: target.openingId ?? null,
 		tier,
 		practice,
 		rig,
 		limitMs,
 		noise: 0,
 		nodes,
-		at: null,
+		at: entry,
 		lock: null,
 		dogs: makeDogs(tier, practice ? TRACE_MS : limitMs, rng),
 		loot: { money: 0, share: 0, files: [], leech: false, objective: false },
@@ -799,6 +831,10 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		s.at = id;
 		s.lock = null;
 		say(`ACCESS GRANTED  ${node.label} (${node.host})`, 'good');
+		if (s.alias) {
+			say(`${s.alias} belongs to ${s.name}.`, 'good');
+			s.alias = null;
+		}
 		if (node.moment) {
 			s.noise += node.moment.noise ?? 0;
 			say(node.moment.text, (node.moment.noise ?? 0) > 0 ? 'bad' : (node.moment.noise ?? 0) < 0 ? 'good' : 'plain');
@@ -1073,6 +1109,7 @@ export interface HackNodeView extends Omit<HackNode, 'files' | 'balance' | 'mome
 }
 export interface HackView {
 	name: string;
+	slip: SlipId | null;
 	tier: Tier;
 	practice: boolean;
 	power: number;
@@ -1098,7 +1135,8 @@ export function hackView(s: HackState, elapsed: number): HackView {
 	const offMap = (n: HackNode) => !!n.hidden && !near.has(n.id);
 	const lock = s.lock && { nodeId: s.lock.nodeId, lock: lockView(s.lock.lock, s.rig) };
 	return {
-		name: s.name,
+		name: s.alias ?? s.name,
+		slip: s.slip,
 		tier: s.tier,
 		practice: s.practice,
 		power: s.rig.power,
@@ -1132,6 +1170,10 @@ export function hackView(s: HackState, elapsed: number): HackView {
 }
 
 // ── Targets ──
+
+/** What a target is kept under, wherever one is stored. */
+export const personKey = (characterId: number) => `c:${characterId}`;
+export const markKey = (markId: string) => `m:${markId}`;
 
 /** How careful a person is, the same all their life: most are soft. */
 export function personTier(gameId: number, characterId: number): Tier {
@@ -1174,8 +1216,8 @@ export const raidChance = (tier: Tier, heat: number) => RAID_CHANCE[tier] + heat
 export const NOTICE_BY_SHARE: Record<number, number> = { 0: 0.06, 10: 0.08, 25: 0.2, 50: 0.45, 100: 0.85 };
 const WIPED_NOTICE = 0.5;
 const MOLE_NOTICE = 0.6;
-export function noticeChance(share: number, wiped: boolean, tools: readonly ToolId[]): number {
-	return (NOTICE_BY_SHARE[share] ?? 0) * (wiped ? WIPED_NOTICE : 1) * (tools.includes('mole') ? MOLE_NOTICE : 1);
+export function noticeChance(share: number, wiped: boolean, tools: readonly ToolId[], slip: SlipId | null = null): number {
+	return Math.min(1, (NOTICE_BY_SHARE[share] ?? 0) * (wiped ? WIPED_NOTICE : 1) * (tools.includes('mole') ? MOLE_NOTICE : 1) * (getSlip(slip)?.notice ?? 1));
 }
 export const NOTICED_HEAT = 6;
 
@@ -1251,9 +1293,7 @@ export function hackerRank(rep: number): (typeof HACKER_RANKS)[number] {
 	return HACKER_RANKS.findLast((r) => rep >= r.min) ?? HACKER_RANKS[0];
 }
 
-/** A stand-in for someone you haven't met: a handset seen nearby. */
+/** What the scanner calls someone it can't name. */
 export function handsetName(gameId: number, characterId: number): string {
 	return `handset-${Math.floor(seeded('handset', gameId, characterId)() * 0xffff).toString(16).padStart(4, '0')}`;
 }
-/** How many phones of people you don't know are in range each day. */
-export const NEARBY_PER_DAY = 3;

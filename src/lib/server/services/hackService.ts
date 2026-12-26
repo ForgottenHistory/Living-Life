@@ -3,20 +3,17 @@ import { db } from '../db';
 import {
 	characters,
 	contacts,
-	conversations,
-	coworkers,
 	hackContracts,
 	hackFiles,
 	hackLeeches,
 	hackSessions,
 	hackTargets,
-	hackers,
-	socialFollows,
-	users
+	hackers
 } from '../db/schema';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Game, HackContract, HackFile, HackSession, Hacker } from '../db/schema';
 import { gameService, type ActionResult } from './gameService';
+import { hackOpeningService, type Found, type OpeningView } from './hackOpeningService';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { computerService } from './computerService';
@@ -41,12 +38,11 @@ import { addMinutes } from '$lib/game/clock';
 import { absMinutes } from '$lib/game/jobs';
 import { formatMoney } from '$lib/game/money';
 import { spendTime } from '$lib/game/needs';
-import { seeded } from '$lib/game/news';
 import { relationshipLevel, relationshipLine } from '$lib/game/people';
 import { skillLevel } from '$lib/game/skills';
 import { ARREST_HEAT, addHeat } from '$lib/game/underworld';
 import { ABOUT_YOU_KINDS, KIT, MARK_BULK, PAPERS, PAPER_KINDS, PERSON_BULK, SECRET_KINDS, TIP, bulkListing, personalFile, type SecretKind } from '$lib/game/hackLoot';
-import { MARKS, PRACTICE_MARK, getMark, marksToday } from '$lib/game/hackMarks';
+import { PRACTICE_MARK, getMark } from '$lib/game/hackMarks';
 import { demand, insiderTip, salePrice, veil } from '$lib/game/undertow';
 import {
 	BLACKMAIL_HEAT,
@@ -61,7 +57,6 @@ import {
 	LEAK_NOTORIETY,
 	LEECH_DAILY,
 	LEECH_FOUND_CHANCE,
-	NEARBY_PER_DAY,
 	NOTICED_HEAT,
 	RAID_FINE,
 	TRACED_HEAT,
@@ -73,14 +68,14 @@ import {
 	hackStep,
 	hackView,
 	hackerRank,
-	handsetName,
+	markKey,
 	noticeChance,
+	personKey,
 	personTier,
 	raidChance,
 	rigOf,
 	startHack,
 	suspectChance,
-	tierProblem,
 	traceAt,
 	type HackLine,
 	type HackNews,
@@ -99,9 +94,6 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 const chance = () => randomInt(0, 1_000_000) / 1_000_000;
 const within = ([min, max]: readonly [number, number]) => Math.round(min + chance() * (max - min));
 
-export const personKey = (characterId: number) => `c:${characterId}`;
-export const markKey = (markId: string) => `m:${markId}`;
-
 /** How many of the files you took last count as seen, whoever they were from. */
 const LATELY = 8;
 
@@ -110,28 +102,6 @@ const SUBJECT_CHOICES = 3;
 
 /** Files the Content LLM is on right now, so a page load doesn't ask twice. */
 const writing = new Set<number>();
-
-/** Someone or something to hack, as Blackout lists it. */
-export interface TargetView {
-	key: string;
-	characterId: number | null;
-	markId: string | null;
-	name: string;
-	image: string | null;
-	/** How you know them, or what the mark is. */
-	about: string;
-	group: 'job' | 'known' | 'nearby' | 'mark';
-	tier: Tier;
-	/** Why you can't go in now, or null. */
-	problem: string | null;
-	/** Days until they let their guard down again (0 = now). */
-	wait: number;
-	leech: boolean;
-	/** They know it was you, the last time. */
-	knowsYou: boolean;
-	/** The open contract on them. */
-	job: { client: string; reward: number; dueDay: number } | null;
-}
 
 export interface FileView {
 	id: number;
@@ -223,7 +193,7 @@ class HackService {
 	/** Everything Blackout shows; `hacker` is null until you've picked a handle. */
 	async view(game: Game, userId: number) {
 		const hacker = await this.hacker(game.id);
-		if (!hacker) return { hacker: null, targets: [], files: [], leeches: [], session: null };
+		if (!hacker) return { hacker: null, openings: [], bait: { waiting: null, people: [] }, files: [], leeches: [], session: null };
 		const rig = this.rig(game, hacker);
 		const session = await this.session(game.id);
 		return {
@@ -240,114 +210,12 @@ class HackService {
 				level: rig.level,
 				slots: rigOf(rig.power).slots
 			},
-			targets: await this.targets(game, userId, rig),
+			openings: (await hackOpeningService.list(game, rig)).map((f): OpeningView => f.view),
+			bait: await hackOpeningService.bait(game, hacker, rig),
 			files: await this.files(game, userId),
 			leeches: await this.leeches(game),
 			session: session ? hackView(session.state, Date.now() - session.row.startedAt) : null
 		};
-	}
-
-	/** People you know, a few phones in range today, today's marks, and whoever you have a contract on. */
-	private async targets(game: Game, userId: number, rig: Rig): Promise<TargetView[]> {
-		const library = await db
-			.select({ id: characters.id, name: characters.name, image: characters.thumbnailData, full: characters.imageData })
-			.from(characters)
-			.where(eq(characters.userId, userId))
-			.orderBy(asc(characters.id));
-		const [user] = await db.select({ anonymous: users.anonymousStrangers }).from(users).where(eq(users.id, userId)).limit(1);
-		const phone = new Set((await db.select({ id: contacts.characterId }).from(contacts).where(eq(contacts.gameId, game.id))).map((c) => c.id));
-		const work = new Set(
-			(
-				await db
-					.select({ id: coworkers.characterId })
-					.from(coworkers)
-					.where(and(eq(coworkers.gameId, game.id), isNull(coworkers.leftDay)))
-			).map((c) => c.id)
-		);
-		const follow = new Set(
-			(
-				await db
-					.select({ id: socialFollows.characterId })
-					.from(socialFollows)
-					.where(and(eq(socialFollows.gameId, game.id), eq(socialFollows.youFollow, true)))
-			).map((c) => c.id)
-		);
-		const met = new Set(
-			(
-				await db
-					.selectDistinct({ id: conversations.characterId })
-					.from(conversations)
-					.where(and(eq(conversations.gameId, game.id), eq(conversations.isTextThread, false)))
-			).map((c) => c.id)
-		);
-		const been = new Map((await db.select().from(hackTargets).where(eq(hackTargets.gameId, game.id))).map((t) => [t.key, t]));
-		const leeched = new Set((await db.select({ key: hackLeeches.key }).from(hackLeeches).where(eq(hackLeeches.gameId, game.id))).map((l) => l.key));
-		const jobs = await this.openContracts(game.id);
-
-		const common = (key: string, tier: Tier) => ({
-			key,
-			tier,
-			problem: tierProblem(tier, rig.power, rig.level),
-			wait: Math.max(0, (been.get(key)?.openDay ?? 0) - game.day),
-			leech: leeched.has(key),
-			knowsYou: been.get(key)?.knowsYou ?? false
-		});
-		const jobOf = (c: HackContract | undefined) => (c ? { client: c.client, reward: c.reward, dueDay: c.dueDay } : null);
-
-		const known: TargetView[] = [];
-		const strangers: typeof library = [];
-		for (const c of library) {
-			const job = jobs.find((j) => j.characterId === c.id);
-			const about = phone.has(c.id) ? 'In your phone' : work.has(c.id) ? 'Works with you' : met.has(c.id) ? "You've met" : follow.has(c.id) ? 'You follow them on Lens' : been.has(personKey(c.id)) ? "You've been in before" : null;
-			if (about === null && !job) {
-				strangers.push(c);
-				continue;
-			}
-			// A coworker you've never talked to stays nobody, as elsewhere with anonymous strangers on
-			const hidden = !!user?.anonymous && !phone.has(c.id) && !met.has(c.id) && !follow.has(c.id) && !been.has(personKey(c.id)) && !job;
-			known.push({
-				...common(personKey(c.id), personTier(game.id, c.id)),
-				characterId: c.id,
-				markId: null,
-				name: hidden ? handsetName(game.id, c.id) : c.name,
-				image: hidden ? null : c.image || c.full,
-				about: about ?? 'Somebody wants them hacked',
-				group: job ? 'job' : 'known',
-				job: jobOf(job)
-			});
-		}
-
-		const rand = seeded('hack-nearby', game.id, game.day);
-		const nearby = strangers
-			.map((c) => ({ c, order: rand() }))
-			.sort((a, b) => a.order - b.order)
-			.slice(0, NEARBY_PER_DAY)
-			.map(({ c }): TargetView => ({
-				...common(personKey(c.id), personTier(game.id, c.id)),
-				characterId: c.id,
-				markId: null,
-				name: handsetName(game.id, c.id),
-				image: null,
-				about: 'A stranger\'s phone, in range today',
-				group: 'nearby',
-				job: null
-			}));
-
-		const today = new Set(marksToday(game.id, game.day).map((m) => m.id));
-		const marks = MARKS.filter((m) => today.has(m.id) || jobs.some((j) => j.markId === m.id)).map((m): TargetView => {
-			const job = jobs.find((j) => j.markId === m.id);
-			return {
-				...common(markKey(m.id), m.tier),
-				characterId: null,
-				markId: m.id,
-				name: m.name,
-				image: null,
-				about: m.about,
-				group: job ? 'job' : 'mark',
-				job: jobOf(job)
-			};
-		});
-		return [...known, ...nearby, ...marks];
 	}
 
 	async openContracts(gameId: number): Promise<HackContract[]> {
@@ -407,49 +275,53 @@ class HackService {
 		}));
 	}
 
+	/** Send somebody you know a link, for a way in if they click it. */
+	async sendBait(gameId: number, userId: number, characterId: number): Promise<{ name: string } | null> {
+		const at = await this.atRig(gameId, userId);
+		if (!at) return null;
+		return hackOpeningService.sendBait(at.game, at.hacker, this.rig(at.game, at.hacker), characterId);
+	}
+
 	// ── The hack ──
 
 	private async session(gameId: number): Promise<{ row: HackSession; state: HackState } | null> {
 		const [row] = await db.select().from(hackSessions).where(eq(hackSessions.gameId, gameId)).limit(1);
-		return row ? { row, state: { attack: null, attacks: [], ...JSON.parse(row.state) } as HackState } : null;
+		return row ? { row, state: { attack: null, attacks: [], alias: null, slip: null, entry: null, openingId: null, ...JSON.parse(row.state) } as HackState } : null;
 	}
 
-	/** Connect: the network is laid out and the trace starts. Time passes in the life when you're out again. */
-	async start(gameId: number, userId: number, target: { characterId?: number; markId?: string }): Promise<{ session: HackView } | null> {
+	/** Connect through an opening (or to the practice box, for null): the network is laid out and the trace starts. Time passes in the life when you're out again. */
+	async start(gameId: number, userId: number, opening: string | null): Promise<{ session: HackView } | null> {
 		const at = await this.atRig(gameId, userId);
 		if (!at) return null;
 		const { game, hacker } = at;
 		if (game.encounterConversationId !== null) throw new GameActionError("You're with someone: finish talking first", 409);
 		if (await this.session(game.id)) throw new GameActionError("You're already connected somewhere", 409);
 		const rig = this.rig(game, hacker);
-
-		const practice = target.markId === PRACTICE_MARK.id;
-		// Only who's on the list: people you know, today's phones and marks
-		const listed = practice
-			? null
-			: (await this.targets(game, userId, rig)).find((t) => (target.markId !== undefined ? t.markId === target.markId : t.characterId === target.characterId));
+		const practice = opening === null;
+		const found = practice ? null : (await hackOpeningService.list(game, rig)).find((f) => f.view.id === opening);
 		if (!practice) {
-			if (!listed) throw new GameActionError("They're out of reach today", 404);
-			if (listed.problem) throw new GameActionError(listed.problem, 409);
-			if (listed.wait > 0) throw new GameActionError(`They're on their guard. Try again in ${listed.wait} day${listed.wait === 1 ? '' : 's'}.`, 409);
+			if (!found) throw new GameActionError('That way in has closed', 404);
+			const { problem, wait } = found.view;
+			if (problem) throw new GameActionError(problem, 409);
+			if (wait > 0) throw new GameActionError(`They're on their guard. Try again in ${wait} day${wait === 1 ? '' : 's'}.`, 409);
 		}
-		const mark = getMark(target.markId);
-		const tier = listed?.tier ?? 1;
-		const contract = listed
-			? (await this.openContracts(game.id)).find((c) => (listed.markId !== null ? c.markId === listed.markId : c.characterId === listed.characterId))
-			: undefined;
-		const [been] = listed ? await db.select().from(hackTargets).where(and(eq(hackTargets.gameId, game.id), eq(hackTargets.key, listed.key))).limit(1) : [];
+		const mark = found ? getMark(found.markId) : PRACTICE_MARK;
+		const tier = found?.view.tier ?? 1;
+		const [been] = found ? await db.select().from(hackTargets).where(and(eq(hackTargets.gameId, game.id), eq(hackTargets.key, found.key))).limit(1) : [];
 		const taken = been?.takenWeek === weekOf(game.day) ? been.taken : 0;
 		const state = startHack(
 			{
-				name: listed?.name ?? PRACTICE_MARK.name,
+				name: found?.target ?? PRACTICE_MARK.name,
+				alias: found && !found.view.named ? found.view.name : null,
+				slip: found?.slip ?? null,
+				openingId: found?.openingId ?? null,
 				tier,
-				balance: listed ? Math.max(0, accountBalance(game.id, listed.key, tier, game.day, mark !== null) - taken) : 1000,
+				balance: found ? Math.max(0, accountBalance(game.id, found.key, tier, game.day, found.markId !== null) - taken) : 1000,
 				files: mark?.files ?? null,
 				rooms: mark?.rooms,
-				key: `${game.id}:${listed?.key}`,
-				...(await this.whoTheyAre(game, userId, listed)),
-				job: contract?.file ?? null,
+				key: `${game.id}:${found?.key}`,
+				...(await this.whoTheyAre(game, userId, found)),
+				job: found?.contract?.file ?? null,
 				practice
 			},
 			practice ? { ...rig, heat: 0 } : rig,
@@ -458,9 +330,9 @@ class HackService {
 		const startedAt = Date.now();
 		await db.insert(hackSessions).values({
 			gameId: game.id,
-			characterId: listed?.characterId ?? null,
+			characterId: found?.characterId ?? null,
 			markId: mark?.id ?? null,
-			contractId: contract?.id ?? null,
+			contractId: found?.contract?.id ?? null,
 			startedAt,
 			state: JSON.stringify(state)
 		});
@@ -468,19 +340,19 @@ class HackService {
 	}
 
 	/** What a hack is put together from besides the target itself: what you've had before, and whether they know you. */
-	private async whoTheyAre(game: Game, userId: number, listed: TargetView | null | undefined): Promise<{ seen?: string[]; you?: string | null; first?: string }> {
-		if (!listed) return {};
+	private async whoTheyAre(game: Game, userId: number, found: Found | null | undefined): Promise<{ seen?: string[]; you?: string | null }> {
+		if (!found) return {};
 		const rows = await db
 			.select({ fileId: hackFiles.fileId, characterId: hackFiles.characterId, markId: hackFiles.markId })
 			.from(hackFiles)
 			.where(eq(hackFiles.gameId, game.id))
 			.orderBy(desc(hackFiles.id));
-		const theirs = (r: (typeof rows)[number]) => (listed.markId !== null ? r.markId === listed.markId : r.characterId === listed.characterId);
+		const theirs = (r: (typeof rows)[number]) => (found.markId !== null ? r.markId === found.markId : r.characterId === found.characterId);
 		// A mark's own papers are numbered, so another mark's say nothing
 		const seen = rows.filter((r, i) => theirs(r) || (i < LATELY && !r.fileId?.startsWith('mark:'))).flatMap((r) => (r.fileId ? [r.fileId] : []));
-		if (listed.characterId === null) return { seen };
-		const you = (await contactService.get(game.id, listed.characterId)) ? (await personaService.getActiveUserInfo(userId)).name.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '') || 'you' : null;
-		return { seen, you, ...(listed.name === handsetName(game.id, listed.characterId) ? { first: 'The owner' } : {}) };
+		if (found.characterId === null) return { seen };
+		const you = (await contactService.get(game.id, found.characterId)) ? (await personaService.getActiveUserInfo(userId)).name.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '') || 'you' : null;
+		return { seen, you };
 	}
 
 	/**
@@ -543,10 +415,12 @@ class HackService {
 
 		const { row, state } = session;
 		const traced = traceAt(state, Date.now() - row.startedAt) >= 100;
-		const opened = state.nodes.filter((n) => n.open).length;
+		// The machine you started on wasn't your doing
+		const opened = state.nodes.filter((n) => n.open && n.id !== state.entry).length;
+		const { loot } = state;
 		const debrief: Debrief = {
 			end: 'clean',
-			name: state.name,
+			name: state.alias ?? state.name,
 			money: 0,
 			files: [],
 			leech: false,
@@ -560,8 +434,10 @@ class HackService {
 			outcome: null
 		};
 		if (state.practice) return { game, passedOut: null, debrief: { ...debrief, end: 'practice' } };
-		// Backed out before getting anywhere: nothing happened
-		if (opened === 0 && !traced) return { game, passedOut: null, debrief: { ...debrief, end: 'nothing' } };
+		// Backed out before getting anywhere: nothing happened, and the front door is still open
+		const empty = loot.money === 0 && loot.files.length === 0 && !loot.leech && !loot.objective;
+		if (state.entry !== null || opened > 0 || traced) await hackOpeningService.close(game, state.openingId);
+		if (opened === 0 && empty && !traced) return { game, passedOut: null, debrief: { ...debrief, end: 'nothing' } };
 
 		const { tier } = state;
 		const xp = opened * XP_PER_NODE + (traced ? 0 : HACK_XP[tier]);
@@ -570,7 +446,7 @@ class HackService {
 		debrief.xp = xp;
 		debrief.levelUp = gained.levelUp;
 		// The name you'd see in the feed: a stranger's is on everything they own
-		const name = await this.nameOf(row, state.name);
+		const name = state.alias ?? (await this.nameOf(row, state.name));
 		debrief.name = name;
 
 		if (traced) {
@@ -598,7 +474,6 @@ class HackService {
 		}
 
 		// Out clean
-		const { loot } = state;
 		let heat = HACK_HEAT[tier];
 		let wallet = hacker.wallet + loot.money;
 		let rep = hacker.rep + tier;
@@ -633,7 +508,7 @@ class HackService {
 		}
 
 		const [contact] = row.characterId !== null ? await db.select().from(contacts).where(and(eq(contacts.gameId, game.id), eq(contacts.characterId, row.characterId))).limit(1) : [];
-		debrief.noticed = chance() < noticeChance(loot.share, state.wiped, state.rig.tools);
+		debrief.noticed = chance() < noticeChance(loot.share, state.wiped, state.rig.tools, state.slip);
 		debrief.knowsYou = debrief.noticed && !!contact && chance() < suspectChance(state.rig.level);
 		if (debrief.noticed) heat += NOTICED_HEAT;
 		debrief.heat = heat;
@@ -1002,9 +877,12 @@ class HackService {
 				heat = addHeat(heat, HACK_HEAT[tier] + TRACED_HEAT);
 				await db.update(hackers).set({ traced: hacker.traced + 1 }).where(eq(hackers.gameId, game.id));
 				await this.rememberTarget(game, session.row, { days: COOLDOWN_DAYS.noticed, money: 0 });
-				await lifeService.log(game, 'hack', `You left a line open to ${await this.nameOf(session.row, session.state.name)}, and they traced it.`, 'bad');
+				await hackOpeningService.close(game, session.state.openingId);
+				await lifeService.log(game, 'hack', `You left a line open to ${session.state.alias ?? (await this.nameOf(session.row, session.state.name))}, and they traced it.`, 'bad');
 			}
 		}
+
+		await hackOpeningService.settleBait(game, hacker, skillLevel(game.skills, 'hacking'));
 
 		if (hacker.fedDay < game.day) {
 			// Moved first, compare-and-set, so two catch-ups at once can't both feed

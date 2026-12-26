@@ -12,7 +12,7 @@
  *   take time like a shift, pay by the skill they use, and a better computer
  *   pays more and opens the heavier ones.
  * - **Hacking** (Blackout, `hacking.ts`): a better computer breaks into better
- *   guarded targets, copies faster and gives you longer before the trace closes.
+ *   guarded targets, finds more of them at a time, copies faster and gives you longer before the trace closes.
  */
 import type { SkillId } from './skills';
 

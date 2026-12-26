@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import type { Game } from '$lib/server/db/schema';
-	import type { Debrief, HackAppView, TargetView } from '$lib/server/services/hackService';
+	import type { OpeningView } from '$lib/server/services/hackOpeningService';
+	import type { Debrief, HackAppView } from '$lib/server/services/hackService';
 	import { durationLabel } from '$lib/game/clock';
 	import { COMPUTERS, getComputer } from '$lib/game/computer';
 	import {
@@ -19,6 +20,7 @@
 		type Tier
 	} from '$lib/game/hacking';
 	import { PRACTICE_MARK } from '$lib/game/hackMarks';
+	import { getSlip, scannerSlots } from '$lib/game/hackOpenings';
 	import { formatMoney } from '$lib/game/money';
 	import { LISTINGS, UNDERTOW_NAME, veil } from '$lib/game/undertow';
 	import { getCityActions } from '$lib/components/game/cityContext';
@@ -28,22 +30,22 @@
 	import { connect as dial, good, hackSound, tick, toggleHackMute } from './hacking/sounds.svelte';
 
 	/**
-	 * Blackout: hacking from the home computer. Pick a handle, pick a target,
-	 * get in and out before the trace closes, and read what you took. Its data
+	 * Blackout: hacking from the home computer. Pick a handle, take
+	 * one of the ways in the scanner has found, get in and out before the trace closes, and read what you took. Its data
 	 * comes with the app (`/api/phone-app/blackout`), like the bigger phone apps.
 	 */
 	let { game, data, reload, openMarket }: { game: Game; data: HackAppView; reload: () => void; openMarket: () => void } = $props();
 
 	const city = getCityActions();
 
-	type Tab = 'targets' | 'vault' | 'leeches' | 'rig';
+	type Tab = 'scanner' | 'vault' | 'leeches' | 'rig';
 	const TABS: { id: Tab; label: string }[] = [
-		{ id: 'targets', label: 'Targets' },
+		{ id: 'scanner', label: 'Scanner' },
 		{ id: 'vault', label: 'Vault' },
 		{ id: 'leeches', label: 'Leeches' },
 		{ id: 'rig', label: 'Rig' }
 	];
-	let tab = $state<Tab>('targets');
+	let tab = $state<Tab>('scanner');
 	/** The hack you're in; one left running when the app was closed is picked up again. */
 	// svelte-ignore state_referenced_locally
 	let session = $state<HackView | null>(data.session);
@@ -53,12 +55,21 @@
 	let rig = $derived(you ? { power: computer.power, level: you.level, tools: you.tools, heat: game.heat } : null);
 	const traceSeconds = (tier: Tier, power = computer.power) => (rig ? Math.round(traceMs({ ...rig, power }, tier) / 1000) : 0);
 
-	const GROUPS: { id: TargetView['group']; label: string; note: string }[] = [
-		{ id: 'job', label: 'Paid jobs', note: `Taken on ${UNDERTOW_NAME}` },
-		{ id: 'known', label: 'People you know', note: "They'd be hurt, if they found out" },
-		{ id: 'nearby', label: 'In range', note: 'Phones of strangers, different ones every day' },
-		{ id: 'mark', label: 'Marks', note: 'Businesses with bad passwords, different ones every day' }
-	];
+	/** The scanner's own finds, and how many slots are still looking. Jobs and bait come on top. */
+	let jobs = $derived(data.openings.filter((o) => o.group === 'job'));
+	let finds = $derived(data.openings.filter((o) => o.group !== 'job'));
+	let slots = $derived(scannerSlots(computer.power));
+	let empty = $derived(Math.max(0, slots - finds.filter((o) => o.group === 'open').length));
+
+	/** How long it's open, roughly: to the hour once there are some left. */
+	const leftLabel = (minutes: number) => (minutes < 60 ? durationLabel(minutes) : minutes < 48 * 60 ? durationLabel(Math.floor(minutes / 60) * 60) : days(Math.floor(minutes / (24 * 60))));
+
+	let baitSearch = $state('');
+	let baitable = $derived(data.bait.people.filter((p) => p.name.toLowerCase().includes(baitSearch.trim().toLowerCase())));
+	async function sendBait(characterId: number) {
+		const result = await city.act('hack-bait', `/api/games/${game.id}/computer/hack/bait`, { characterId });
+		if (result) baitSearch = '';
+	}
 
 	// While a file is being decrypted, look again now and then
 	const poll = setInterval(() => {
@@ -88,7 +99,7 @@
 
 	// ---- In and out
 
-	async function start(target: { characterId: number } | { markId: string }) {
+	async function start(target: { opening: string } | { practice: true }) {
 		dial();
 		const result = await city.act('hack-start', `/api/games/${game.id}/computer/hack/start`, target);
 		if (result) {
@@ -99,8 +110,11 @@
 
 	async function end(last: HackView) {
 		const url = `/api/games/${game.id}/computer/hack/finish`;
-		// Practice, and backing out at the door, take no time
-		const free = last.practice || last.nodes.every((n) => !n.open);
+		// Practice, and backing out where you came in, take no time
+		const given = Object.keys(getSlip(last.slip)?.entry ?? {}).length > 0 ? 1 : 0;
+		const { loot } = last;
+		const nothing = loot.money === 0 && loot.files.length === 0 && !loot.leech && !loot.objective;
+		const free = last.practice || (nothing && last.nodes.filter((n) => n.open).length <= given);
 		const result = free ? await city.act('hack-finish', url) : await city.passTime('hack-finish', 'Covering your tracks…', 'At your computer', url);
 		session = null;
 		if (!result) return;
@@ -124,33 +138,58 @@
 	const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 </script>
 
-{#snippet card(t: TargetView)}
-	{@const shut = t.problem !== null || t.wait > 0}
-	<article class="hack-panel p-3 flex gap-3 {shut ? 'opacity-60' : ''}">
-		{#if t.image}
-			<img src={t.image} alt="" class="hack-photo w-14 h-[4.5rem] rounded object-cover object-top flex-shrink-0" />
-		{:else}
-			<span class="w-14 h-[4.5rem] rounded border border-[var(--hack-line)] flex items-center justify-center text-2xl hack-dim flex-shrink-0" aria-hidden="true">{t.markId ? '$' : '?'}</span>
-		{/if}
-		<div class="min-w-0 flex-1 flex flex-col">
-			<div class="flex items-start justify-between gap-2">
-				<h4 class="font-bold text-sm hack-green break-words">{t.name}</h4>
-				<span class="text-[0.65rem] whitespace-nowrap {t.tier === 1 ? 'hack-green' : t.tier === 2 ? 'hack-amber' : 'hack-red'}" title="Security: {TIER_LABEL[t.tier]}">{'▮'.repeat(t.tier)}{'▯'.repeat(3 - t.tier)} {TIER_LABEL[t.tier]}</span>
-			</div>
-			<p class="text-xs hack-dim mt-0.5 line-clamp-2">{t.about}</p>
-			{#if t.job}
-				<p class="text-xs hack-amber mt-1">{t.job.client} pays {veil(t.job.reward)}, {t.job.dueDay === game.day ? 'today only' : `by day ${t.job.dueDay}`}</p>
+{#snippet practice()}
+	<section class="hack-panel p-4 flex flex-wrap items-center gap-4">
+		<div class="flex-1 min-w-60">
+			<h3 class="font-bold hack-cyan">{PRACTICE_MARK.name}</h3>
+			<p class="text-xs hack-dim mt-0.5">{PRACTICE_MARK.about} All eight kinds of lock are in it, and everything that can hit you back.</p>
+		</div>
+		<button type="button" class={you?.hacks === 0 ? 'hack-btn' : 'hack-btn-alt'} disabled={city.busy() !== null} onclick={() => start({ practice: true })}>Practise</button>
+	</section>
+{/snippet}
+
+{#snippet guard(tier: Tier)}
+	<span class="text-xs whitespace-nowrap {tier === 1 ? 'hack-green' : tier === 2 ? 'hack-amber' : 'hack-red'}" title="Security: {TIER_LABEL[tier]}">{'▮'.repeat(tier)}{'▯'.repeat(3 - tier)} {TIER_LABEL[tier]}</span>
+{/snippet}
+
+{#snippet card(o: OpeningView)}
+	{@const shut = o.problem !== null || o.wait > 0}
+	<article class="hack-panel p-4 flex flex-col gap-3 {shut ? 'opacity-60' : ''}">
+		<div class="flex items-center gap-3">
+			{#if o.image}
+				<img src={o.image} alt="" class="hack-photo w-12 h-14 rounded object-cover object-top flex-shrink-0" />
+			{:else}
+				<span class="w-12 h-14 rounded border border-[var(--hack-line)] flex items-center justify-center text-2xl hack-dim flex-shrink-0" aria-hidden="true">{o.kind === 'mark' ? '$' : '?'}</span>
 			{/if}
-			<div class="mt-auto pt-2 flex items-center justify-between gap-2">
-				<span class="text-[0.7rem] {t.knowsYou ? 'hack-red' : 'hack-dim'}">{t.knowsYou ? 'Knows what you did' : t.leech ? 'Leech running' : ''}</span>
-				{#if t.problem}
-					<span class="text-xs hack-dim text-right">{t.problem}</span>
-				{:else if t.wait > 0}
-					<span class="text-xs hack-dim text-right">On their guard for {days(t.wait)}</span>
-				{:else}
-					<button type="button" class="hack-btn-alt" disabled={city.busy() !== null} onclick={() => start(t.markId !== null ? { markId: t.markId } : { characterId: t.characterId! })}>Break in</button>
-				{/if}
+			<div class="min-w-0 flex-1">
+				<h4 class="font-bold text-lg leading-tight break-words {o.named ? 'hack-green' : 'hack-dim'}">{o.name}</h4>
+				<div class="flex flex-wrap items-center gap-x-3 mt-0.5">
+					{@render guard(o.tier)}
+					{#if o.group === 'bait'}<span class="text-xs hack-cyan">Took your bait</span>{/if}
+					{#if o.knowsYou}<span class="text-xs hack-red">Knows what you did</span>{:else if o.leech}<span class="text-xs hack-dim">Leech running</span>{/if}
+				</div>
 			</div>
+		</div>
+		<div>
+			<p class="font-bold">{o.slip}</p>
+			<p class="text-sm hack-dim mt-0.5">{o.start}</p>
+			{#if o.job}
+				<p class="text-sm hack-amber mt-1">{o.job.client} pays {veil(o.job.reward)}</p>
+			{/if}
+		</div>
+		<div class="mt-auto flex items-center justify-between gap-3">
+			{#if o.left !== null}
+				<span class="text-sm tabular-nums {o.left < 120 ? 'hack-red' : 'hack-dim'}">{leftLabel(o.left)} left</span>
+			{:else if o.job}
+				<span class="text-sm {o.job.dueDay === game.day ? 'hack-red' : 'hack-dim'}">{o.job.dueDay === game.day ? 'Today only' : `Until day ${o.job.dueDay}`}</span>
+			{/if}
+			{#if o.problem}
+				<span class="text-sm hack-dim text-right">{o.problem}</span>
+			{:else if o.wait > 0}
+				<span class="text-sm hack-dim text-right">On their guard for {days(o.wait)}</span>
+			{:else}
+				<button type="button" class="hack-btn" disabled={city.busy() !== null} onclick={() => start({ opening: o.id })}>Break in</button>
+			{/if}
 		</div>
 	</article>
 {/snippet}
@@ -206,7 +245,7 @@
 					<Vault gameId={game.id} files={data.files} autoDelete={you.autoDeleteSold} />
 				{:else}
 					<div class="h-full overflow-y-auto p-5 space-y-6">
-						{#if tab === 'targets'}
+						{#if tab === 'scanner'}
 							{#if debrief}
 								<section class="hack-panel p-4 border-l-4 {debrief.end === 'traced' || debrief.end === 'raided' ? '!border-l-[var(--hack-red)]' : '!border-l-[var(--hack-green)]'}" role="status">
 									<div class="flex items-start justify-between gap-4">
@@ -220,7 +259,7 @@
 										{#if debrief.end === 'practice'}
 											<p class="hack-dim">Nothing was real. The next one is: a trace takes about {traceSeconds(1)} seconds on your rig, and mistakes shorten it.</p>
 										{:else if debrief.end === 'nothing'}
-											<p class="hack-dim">You never opened a thing. Nobody will know you were at the door.</p>
+											<p class="hack-dim">You took nothing, and nobody will know you were there.</p>
 										{:else if debrief.end === 'traced'}
 											<p>You pulled the plug. Everything you'd copied is gone, and the police have a little more to go on.</p>
 										{:else if debrief.end === 'raided'}
@@ -248,12 +287,57 @@
 								</section>
 							{/if}
 
-							<section class="hack-panel p-4 flex flex-wrap items-center gap-4">
-								<div class="flex-1 min-w-60">
-									<h3 class="font-bold hack-cyan">{PRACTICE_MARK.name}</h3>
-									<p class="text-xs hack-dim mt-0.5">{PRACTICE_MARK.about} All eight kinds of lock are in it, and everything that can hit you back.</p>
+							{#if you.hacks === 0}{@render practice()}{/if}
+
+							{#if jobs.length > 0}
+								<section>
+									<h3 class="hack-heading mb-2">Paid jobs</h3>
+									<div class="grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 gap-3">
+										{#each jobs as o (o.id)}{@render card(o)}{/each}
+									</div>
+								</section>
+							{/if}
+
+							<section>
+								<h3 class="hack-heading mb-2">Open right now <span class="normal-case tracking-normal">· each works once, and closes by itself</span></h3>
+								<div class="grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 gap-3">
+									{#each finds as o (o.id)}{@render card(o)}{/each}
+									{#each Array.from({ length: empty }, (_, i) => i) as i (i)}
+										<div class="rounded border border-dashed border-[var(--hack-line)] min-h-40 flex items-center justify-center hack-dim text-sm"><span class="hack-pulse">Scanning…</span></div>
+									{/each}
 								</div>
-								<button type="button" class={you.hacks === 0 ? 'hack-btn' : 'hack-btn-alt'} disabled={city.busy() !== null} onclick={() => start({ markId: PRACTICE_MARK.id })}>Practise</button>
+								{#if computer.power < COMPUTERS.at(-1)!.power}
+									<p class="text-xs hack-dim mt-2">Your {computer.name.toLowerCase()} finds {slots} at a time. A better one finds more.</p>
+								{/if}
+							</section>
+
+							<section class="hack-panel p-4">
+								<h3 class="font-bold hack-cyan">Bait somebody</h3>
+								{#if data.bait.waiting}
+									<p class="mt-1">Waiting for <span class="hack-green font-bold">{data.bait.waiting}</span> to click. It can take a few days.</p>
+								{:else}
+									<p class="text-sm hack-dim mt-0.5">Send one person you know a link. If they click it, you get a way in. It takes a few days, and it might not work.</p>
+									{#if data.bait.people.length === 0}
+										<p class="text-sm hack-dim mt-3">You don't know anybody yet.</p>
+									{:else}
+										<input class="hack-input w-full mt-3" bind:value={baitSearch} autocomplete="off" spellcheck="false" placeholder="Search by name" aria-label="Search people you know" />
+										<ul class="mt-2 max-h-60 overflow-y-auto divide-y divide-[var(--hack-line)]">
+											{#each baitable as p (p.characterId)}
+												<li class="flex items-center gap-3 py-2 pr-2 {p.problem ? 'opacity-60' : ''}">
+													<span class="min-w-0 flex-1"><span class="font-bold">{p.name}</span> <span class="text-xs hack-dim">{p.about}</span></span>
+													{@render guard(p.tier)}
+													{#if p.problem}
+														<span class="text-xs hack-dim text-right">{p.problem}</span>
+													{:else}
+														<button type="button" class="hack-btn-alt" disabled={city.busy() !== null} onclick={() => sendBait(p.characterId)}>Send</button>
+													{/if}
+												</li>
+											{:else}
+												<li class="py-2 text-sm hack-dim">Nobody by that name.</li>
+											{/each}
+										</ul>
+									{/if}
+								{/if}
 							</section>
 
 							<p class="text-xs hack-dim">
@@ -261,17 +345,7 @@
 								what you took is yours. A hack takes {durationLabel(HACK_MINUTES[1])} to {durationLabel(HACK_MINUTES[3])} of your day.
 							</p>
 
-							{#each GROUPS as group (group.id)}
-								{@const list = data.targets.filter((t) => t.group === group.id)}
-								{#if list.length > 0}
-									<section>
-										<h3 class="hack-heading mb-2">{group.label} <span class="normal-case tracking-normal">· {group.note}</span></h3>
-										<div class="grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 gap-3">
-											{#each list as t (t.key)}{@render card(t)}{/each}
-										</div>
-									</section>
-								{/if}
-							{/each}
+							{#if you.hacks > 0}{@render practice()}{/if}
 						{:else if tab === 'leeches'}
 							<p class="text-sm hack-dim">
 								Left on a bank account, a leech feeds you every day until somebody finds it. Your {computer.name.toLowerCase()} runs {you.slots} at
@@ -304,7 +378,7 @@
 											<p class="font-bold {mine ? 'hack-green' : ''}">{c.name}</p>
 											<p class="text-xs hack-dim">{mine ? 'Yours' : formatMoney(c.price)}</p>
 											<dl class="mt-3 text-xs space-y-1.5">
-												{#each [['Breaks into', c.power === 1 ? 'Soft' : c.power === 2 ? 'up to Hardened' : 'everything'], ['Trace takes', `${traceSeconds(1, c.power)}s`], ['Copies and decrypts', `${r.speed}× speed`], ['Breach buffer', `${r.buffer} codes`], ['Leeches at once', String(r.slots)]] as [what, much] (what)}
+												{#each [['Breaks into', c.power === 1 ? 'Soft' : c.power === 2 ? 'up to Hardened' : 'everything'], ['Openings at once', String(scannerSlots(c.power))], ['Trace takes', `${traceSeconds(1, c.power)}s`], ['Copies and decrypts', `${r.speed}× speed`], ['Breach buffer', `${r.buffer} codes`], ['Leeches at once', String(r.slots)]] as [what, much] (what)}
 													<div class="flex justify-between gap-2"><dt class="hack-dim">{what}</dt><dd class="tabular-nums {mine ? 'hack-green' : ''}">{much}</dd></div>
 												{/each}
 											</dl>
