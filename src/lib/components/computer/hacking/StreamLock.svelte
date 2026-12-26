@@ -1,31 +1,42 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { STREAM_NEED, type StreamLock } from '$lib/game/hackLocks';
+	import { caught, type StreamLock } from '$lib/game/hackLocks';
 	import { catchIt, thud, tick } from './sounds.svelte';
 
 	/**
-	 * A data stream: a wall of codes sliding along, one square at a time. Find
-	 * the wanted four in a row and catch them, with the mouse or the arrow keys
+	 * A data stream: a wall of codes moving up, a line at a time. Find the wanted
+	 * four side by side and catch any of them, with the mouse or the arrow keys
 	 * and Enter, before the time is up.
 	 */
 	let { lock, onCatch }: { lock: StreamLock; onCatch: (at: number | null) => void } = $props();
 
 	let size = $derived(lock.codes.length);
-	/** How far the wall has slid. */
+	/** How many lines the wall has moved, and when it last did. */
 	let slid = $state(0);
+	let slidAt = 0;
 	// svelte-ignore state_referenced_locally
 	let left = $state(lock.ms);
-	/** The square you're on, where it is on the screen: the codes slide under it. */
+	/** The square you're on, where it is on the screen: the codes move under it. */
 	let cursor = $state(0);
 	let result = $state<'in' | 'out' | null>(null);
 
-	/** Which code is in a square now. */
-	const codeAt = (square: number) => (square + slid) % size;
-	const held = (square: number) => (square - cursor + size) % size < STREAM_NEED;
+	/** Clicking this soon after it moved still counts for what was there before. */
+	const GRACE_MS = 400;
+
+	/** Which code is in a square, now or when it had moved `lines`. */
+	const codeAt = (square: number, lines = slid) => (square + lines * lock.cols) % size;
+	/** The code you're on, or once you've caught them, all four. */
+	const held = (square: number) => (result === 'in' ? caught(lock, codeAt(square)) : square === cursor);
+
+	function take() {
+		const now = codeAt(cursor);
+		const before = codeAt(cursor, slid + size / lock.cols - 1);
+		send(!caught(lock, now) && slid > 0 && performance.now() - slidAt < GRACE_MS && caught(lock, before) ? before : now);
+	}
 
 	function send(at: number | null) {
 		if (result) return;
-		const hit = at !== null && lock.need.every((code, i) => lock.codes[(at + i) % size] === code);
+		const hit = at !== null && caught(lock, at);
 		result = hit ? 'in' : 'out';
 		if (hit) catchIt(lock.done * 2);
 		else thud();
@@ -35,7 +46,7 @@
 	const MOVES: Record<string, () => number> = { ArrowLeft: () => -1, ArrowRight: () => 1, ArrowUp: () => -lock.cols, ArrowDown: () => lock.cols };
 	function onKey(event: KeyboardEvent) {
 		const typing = event.target instanceof HTMLInputElement && event.target.value !== '';
-		if (event.key === 'Enter' && !typing && !(event.target instanceof HTMLButtonElement)) send(codeAt(cursor));
+		if (event.key === 'Enter' && !typing && !(event.target instanceof HTMLButtonElement)) take();
 		else if (event.key in MOVES) {
 			tick();
 			cursor = (cursor + MOVES[event.key]() + size) % size;
@@ -49,7 +60,11 @@
 		const timer = setInterval(() => {
 			if (result) return;
 			const gone = performance.now() - from;
-			slid = Math.floor(gone / lock.slideMs) % size;
+			const lines = Math.floor(gone / lock.slideMs);
+			if (lines !== slid) {
+				slid = lines;
+				slidAt = performance.now();
+			}
 			left = Math.max(0, lock.ms - gone);
 			if (left === 0) send(null);
 		}, 50);
@@ -80,9 +95,9 @@
 				onpointerenter={() => (cursor = square)}
 				onpointerdown={() => {
 					cursor = square;
-					send(codeAt(square));
+					take();
 				}}
-				class="h-9 @4xl:h-11 text-base @4xl:text-lg font-bold cursor-pointer {held(square)
+				class="h-9 @4xl:h-12 text-lg @4xl:text-xl font-bold cursor-pointer {held(square)
 					? result === 'in'
 						? 'bg-[var(--hack-green)] text-[var(--hack-ink)]'
 						: result === 'out'
@@ -92,5 +107,5 @@
 			>
 		{/each}
 	</div>
-	<p class="text-sm hack-dim text-center">Find the four codes in a row and click the first one. A row carries on at the start of the next.</p>
+	<p class="text-sm hack-dim text-center">Find the four codes side by side and click any of them.</p>
 </div>
