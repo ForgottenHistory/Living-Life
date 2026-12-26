@@ -21,7 +21,6 @@ import { lifeService, registerCatchUp } from './lifeService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
 import { rivalService } from './rivalService';
-import { twistTalkLines } from './twistTalk';
 import { pairKey, tieService } from './tieService';
 import { fightTalkLines } from './fightTalk';
 import { officeStaffIds } from './officeCast';
@@ -452,8 +451,6 @@ class PeopleService {
 		}
 		// Friction with your rival (underworld)
 		lines.push(...(await rivalService.lines(game, character, userName)));
-		// What they've heard about you lately (plot twists): people in your phone only
-		if (contact) lines.push(...(await twistTalkLines(game, char, userName)));
 		// Their friends and rivals among the other characters
 		lines.push(...(await tieService.lines(game, character)));
 		// Your latest fight, and where you stand at the fight club: what shows, and what contacts have heard

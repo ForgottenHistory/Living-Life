@@ -100,7 +100,7 @@
 			<div class="grid grid-cols-3 gap-0.5 rounded-xl overflow-hidden">
 				{#each photos as post (post.id)}
 					<button type="button" class="relative aspect-square bg-[var(--bg-tertiary)] group" onclick={() => lens.openPost(post.id)} aria-label="{post.name}'s photo at {post.place}">
-						<img src={post.photo} alt="" class="w-full h-full object-cover group-hover:opacity-80 transition" loading="lazy" />
+						<img src={post.photo} alt="" class="w-full h-full object-cover {post.portrait ? 'object-top' : ''} group-hover:opacity-80 transition" loading="lazy" />
 					</button>
 				{/each}
 			</div>

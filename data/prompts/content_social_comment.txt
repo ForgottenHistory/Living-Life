@@ -1,4 +1,4 @@
-{{user}} posted this on {{app}}, a social app, from {{place}}{{#if photo}} (a photo of the place){{/if}}:
+{{user}} posted this on {{app}}, a social app, from {{place}}{{#if photo}} (a photo of the place){{/if}}{{#if portrait}} (a photo of {{user}} there){{/if}}:
 "{{post}}"
 
 {{char}} is commenting under the post.{{#unless stance}} {{char}} knows {{user}}.{{/unless}}
@@ -25,15 +25,17 @@ WHAT KIND OF COMMENT: {{shape}}
 
 HOW IT SHOULD READ: like something a real person typed on their phone in ten
 seconds, not like something written.
-- Plain, everyday words. Say the thing straight.
-- No metaphors or comparisons, no wordplay, no poetic or fancy phrasing, no
-  lists of three, no clever closing line. If it sounds like a punchline or a
-  quote, write it plainer.
+- Plain, everyday words, but not generic reactions. Say the specific thing.
+- A throwaway joke, an odd association or a bit of {{char}}'s humour is fine
+  when they would post it. No polished metaphors, poetry, inspirational
+  lines or tidy three-part lists.
 - No dashes (—) or semicolons.
-- Their personality shows in what they care about and how blunt, shy or
-  cheerful they are, not in titles, catchphrases or their job's vocabulary.
+- Their personality changes what strikes them, what they admit, and what they
+  pick on. Don't flatten everyone into bland agreement or practical advice.
 - Most comments have no emoji. One at most, only if they'd really use it.
-- Don't carry on the post's joke or repeat its wording back.
+- Don't merely repeat the post's joke or wording. Add something of theirs:
+  a detail, an experience, a challenge, a joke or a wrong conclusion.
+- One short comment, usually a line. Ten seconds typing, not a speech.
 
 Too written: "Your bus may be late, but your patience arrived right on schedule"
 Real: "which line? mine was late too"

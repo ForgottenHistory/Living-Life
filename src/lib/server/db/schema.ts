@@ -18,6 +18,7 @@ export const users = sqliteTable('users', {
 	approachStartsChat: integer('approach_starts_chat', { mode: 'boolean' }).notNull().default(false), // Someone coming over to you opens the chat at once, with no Engage/Ignore
 	sceneStageChat: integer('scene_stage_chat', { mode: 'boolean' }).notNull().default(true), // Encounter chats show the place's art behind the conversation (off = the plain chat)
 	hackImages: integer('hack_images', { mode: 'boolean' }).notNull().default(false), // Hacks can turn up a photo of a character with Image Tags, made with Stable Diffusion
+	lensImages: integer('lens_images', { mode: 'boolean' }).notNull().default(false), // Photo posts on Lens by a character with Image Tags show them, made with Stable Diffusion
 	sparkLikesMuted: integer('spark_likes_muted', { mode: 'boolean' }).notNull().default(false), // No Lately line when someone likes you on Spark (Likes You still fills up)
 	worldSidebarEnabled: integer('world_sidebar_enabled', { mode: 'boolean' }).notNull().default(false), // Encounter chats show the World panel (mood, thoughts, position, clothes)
 	autoWorldStateEnabled: integer('auto_world_state_enabled', { mode: 'boolean' }).notNull().default(false), // Refresh the World panel by itself every few messages
@@ -1122,7 +1123,7 @@ export const twists = sqliteTable('twists', {
 	answerBy: integer('answer_by'),
 	// Money that changed hands as the open step began, for its text
 	amount: real('amount').notNull().default(0),
-	// What people hear about it ({user} left to fill), and since which day
+	// No longer used: what people heard about it, back when contacts did
 	talk: text('talk'),
 	talkDay: integer('talk_day')
 });
@@ -1297,6 +1298,8 @@ export const socialPosts = sqliteTable('social_posts', {
 	followersTarget: integer('followers_target').notNull().default(0),
 	// Comes with a photo: the place's art at that hour (postPhoto in lens.ts)
 	photo: integer('photo', { mode: 'boolean' }).notNull().default(false),
+	// A photo of the character instead (Lens Photos): where it is, null for the place's art
+	image: text('image'),
 	// A character's post the Content LLM is still writing (hidden until then;
 	// a templated line shows if it can't)
 	pending: integer('pending', { mode: 'boolean' }).notNull().default(false)

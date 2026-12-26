@@ -6,7 +6,7 @@
  * pure; `twistService` starts them, settles them and applies the effects.
  *
  * Texts may use `{who}` (the contact it's about, in stories with `who`),
- * `{user}` (you by name: only in `talk` and `tell`, which characters read) and
+ * `{user}` (you by name: only in `tell`, which `{who}` reads) and
  * `{amount}` (the money that just changed hands). Story, step and choice ids
  * are stored: renaming a label is free, changing an id strands a running story.
  */
@@ -23,8 +23,6 @@ import { skillLevel, type SkillId } from './skills';
 export const FIRST_TWIST_DAYS: readonly [number, number] = [0.5, 1.5];
 /** Days from one story starting to the next. Follow-ups come on top. */
 export const TWIST_GAP_DAYS: readonly [number, number] = [2, 4];
-/** For how many days the people in your phone still talk about it. */
-export const TWIST_TALK_DAYS = 7;
 /** Experience for trying something that takes a skill, whether it works or not. */
 export const TWIST_SKILL_XP = 15;
 /** The odds of a try never go below or above these. */
@@ -56,8 +54,6 @@ export interface TwistOutcome {
 	effects?: TwistEffects;
 	/** It isn't over: this step comes `days` later, with `chance` (always, if left out). */
 	next?: { step: string; days: readonly [number, number]; chance?: number };
-	/** What the people in your phone hear about it, for their scenarios. */
-	talk?: string;
 	/** `{who}` texts you about it: what happened, as the prompt is told it. */
 	tell?: string;
 }
@@ -138,8 +134,7 @@ export const TWISTS: readonly TwistStory[] = [
 							text: 'The desk sergeant counts it twice, looks at you, and counts it again. Word of an honest person gets around.',
 							tone: 'good',
 							effects: { standing: 5 },
-							next: { step: 'reward', days: [3, 5] },
-							talk: '{user} found a bag with thousands in cash and handed it in to the police.'
+							next: { step: 'reward', days: [3, 5] }
 						}
 					},
 					{
@@ -174,8 +169,7 @@ export const TWISTS: readonly TwistStory[] = [
 						fail: {
 							text: "He doesn't laugh. Two others you hadn't noticed walk you round a corner, take what you have on you, up to the last note of it, and leave you sitting against a wall.",
 							tone: 'bad',
-							effects: { money: -4800, fatigue: 25, notoriety: 3 },
-							talk: '{user} was roughed up in the street by people nobody wants to name.'
+							effects: { money: -4800, fatigue: 25, notoriety: 3 }
 						}
 					},
 					{
@@ -196,8 +190,7 @@ export const TWISTS: readonly TwistStory[] = [
 						fail: {
 							text: 'You make it about forty metres. They take what you have on you and one of your shoes.',
 							tone: 'bad',
-							effects: { money: -4800, fatigue: 25 },
-							talk: '{user} was chased down and robbed in the street.'
+							effects: { money: -4800, fatigue: 25 }
 						}
 					}
 				],
@@ -221,8 +214,7 @@ export const TWISTS: readonly TwistStory[] = [
 						outcome: {
 							text: 'Blue lights fill the stairwell. It turns out the good coat has been wanted for years. You leave out the part about the bag.',
 							tone: 'good',
-							effects: { standing: 4 },
-							talk: 'the police arrested a gang boss right outside {user}\'s door.'
+							effects: { standing: 4 }
 						},
 						fail: {
 							text: "They're gone when the police arrive, and an officer starts asking where you got the money. It costs you a long night and a lawyer.",
@@ -252,8 +244,7 @@ export const TWISTS: readonly TwistStory[] = [
 						outcome: {
 							text: 'You sign the reward straight over to the shelter. By the evening the whole neighbourhood knows.',
 							tone: 'good',
-							effects: { standing: 7 },
-							talk: '{user} gave a police reward away to the homeless shelter.'
+							effects: { standing: 7 }
 						}
 					}
 				],
@@ -279,8 +270,7 @@ export const TWISTS: readonly TwistStory[] = [
 						minutes: 60,
 						outcome: {
 							text: 'An officer photographs the yoghurt pot with real sorrow. "We\'ll be in touch."',
-							next: { step: 'suspect', days: [2, 3] },
-							talk: "{user}'s place was broken into."
+							next: { step: 'suspect', days: [2, 3] }
 						}
 					},
 					{
@@ -289,13 +279,13 @@ export const TWISTS: readonly TwistStory[] = [
 						minutes: 90,
 						odds: { base: 0.25, skill: 'logic', perLevel: 0.07 },
 						outcome: { text: "The mud is park mud, the boots have a split heel, and the kid behind the bandstand has yoghurt on his sleeve.", next: { step: 'kid', days: [0, 0] } },
-						fail: { text: 'The trail ends at a duck. The duck has nothing to say.', tone: 'bad', talk: "{user}'s place was broken into, and {user} tried to solve it alone." }
+						fail: { text: 'The trail ends at a duck. The duck has nothing to say.', tone: 'bad' }
 					},
 					{
 						id: 'locks',
 						label: 'Just fit better locks',
 						cost: 120,
-						outcome: { text: "New locks, new chain, new yoghurt. It's only money.", talk: "{user}'s place was broken into." }
+						outcome: { text: "New locks, new chain, new yoghurt. It's only money." }
 					}
 				],
 				timeout: { text: 'You tidied up after the break-in and told nobody.' }
@@ -326,8 +316,7 @@ export const TWISTS: readonly TwistStory[] = [
 							text: 'He eats like someone filling a suitcase. By dessert he is telling you how easy your lock was.',
 							tone: 'good',
 							effects: { hunger: -40, standing: 3 },
-							next: { step: 'thanks', days: [4, 7] },
-							talk: '{user} was burgled, found the thief, and bought him dinner.'
+							next: { step: 'thanks', days: [4, 7] }
 						}
 					},
 					{ id: 'scare', label: 'Frighten him properly', outcome: { text: "You say a few things you got from films. He'll never steal again, or never from you. He tells everyone about it.", effects: { notoriety: 6, money: 220 } } }
@@ -362,8 +351,8 @@ export const TWISTS: readonly TwistStory[] = [
 						id: 'fight',
 						label: 'Stand your ground',
 						odds: { base: 0.3, skill: 'fitness', perLevel: 0.05 },
-						outcome: { text: 'You spread your arms and hiss back. A long silence. The goose lowers its head. People clap.', tone: 'good', effects: { standing: 1 }, next: { step: 'follow', days: [1, 3] }, talk: '{user} faced down a goose in public and won.' },
-						fail: { text: 'You lose. You lose badly. There is a video.', tone: 'bad', effects: { fatigue: 12, followers: 40 }, next: { step: 'revenge', days: [1, 3] }, talk: '{user} was beaten up by a goose, and there is a video.' }
+						outcome: { text: 'You spread your arms and hiss back. A long silence. The goose lowers its head. People clap.', tone: 'good', effects: { standing: 1 }, next: { step: 'follow', days: [1, 3] } },
+						fail: { text: 'You lose. You lose badly. There is a video.', tone: 'bad', effects: { fatigue: 12, followers: 40 }, next: { step: 'revenge', days: [1, 3] } }
 					},
 					{ id: 'around', label: 'Go the long way round', minutes: 20, outcome: { text: 'You take the long way. Behind you, something with flat feet starts walking.', next: { step: 'revenge', days: [1, 3] } } }
 				],
@@ -381,7 +370,7 @@ export const TWISTS: readonly TwistStory[] = [
 						id: 'reason',
 						label: 'Reason with it',
 						odds: { base: 0.15, skill: 'charisma', perLevel: 0.08 },
-						outcome: { text: 'You kneel down and talk it through, person to goose. It drops the money at your feet. A child asks if you are a wizard.', tone: 'good', effects: { money: 20 }, next: { step: 'follow', days: [1, 3] }, talk: '{user} was seen kneeling in the street, negotiating with a goose.' },
+						outcome: { text: 'You kneel down and talk it through, person to goose. It drops the money at your feet. A child asks if you are a wizard.', tone: 'good', effects: { money: 20 }, next: { step: 'follow', days: [1, 3] } },
 						fail: { text: 'It hears you out, then bites you on the knee.', tone: 'bad', effects: { fatigue: 8 } }
 					},
 					{ id: 'give-up', label: 'Let it have the money', outcome: { text: "You let it go. It's a goose with twenty dollars now. That's somebody else's problem." } }
@@ -397,9 +386,9 @@ export const TWISTS: readonly TwistStory[] = [
 					{
 						id: 'pose',
 						label: 'Put it on Lens',
-						outcome: { text: 'You, the goose, matching expressions. It goes everywhere. You are the goose person now.', tone: 'good', effects: { followers: 350 }, next: { step: 'mugger', days: [2, 5] }, talk: '{user} goes around with a goose that follows them everywhere, and is famous for it.' }
+						outcome: { text: 'You, the goose, matching expressions. It goes everywhere. You are the goose person now.', tone: 'good', effects: { followers: 350 }, next: { step: 'mugger', days: [2, 5] } }
 					},
-					{ id: 'accept', label: 'Just walk with it', minutes: 30, outcome: { text: 'You walk a while together, not saying much. It turns out to be exactly what you needed.', tone: 'good', effects: { fatigue: -20 }, next: { step: 'mugger', days: [2, 5] }, talk: 'a goose has started following {user} around, and {user} seems fine with it.' } },
+					{ id: 'accept', label: 'Just walk with it', minutes: 30, outcome: { text: 'You walk a while together, not saying much. It turns out to be exactly what you needed.', tone: 'good', effects: { fatigue: -20 }, next: { step: 'mugger', days: [2, 5] } } },
 					{ id: 'park', label: 'Take it back to the pond', minutes: 40, outcome: { text: 'It floats out to the middle and looks back once. You are not crying, it is windy.', effects: { standing: 1 } } }
 				],
 				timeout: { text: 'The goose got bored of you and left.' }
@@ -411,7 +400,7 @@ export const TWISTS: readonly TwistStory[] = [
 				night: true,
 				hours: 2,
 				choices: [
-					{ id: 'nod', label: 'Nod to the goose', outcome: { text: 'You will never speak of what you saw. He left his own wallet behind: {amount}. The goose is wiping its feet.', tone: 'good', effects: { money: 260, notoriety: 4 }, talk: 'a mugger went for {user}, and {user}\'s goose put him in hospital.' } },
+					{ id: 'nod', label: 'Nod to the goose', outcome: { text: 'You will never speak of what you saw. He left his own wallet behind: {amount}. The goose is wiping its feet.', tone: 'good', effects: { money: 260, notoriety: 4 } } },
 					{ id: 'warn', label: 'Warn him about the goose', outcome: { text: '"The what?" he says, and turns round. He is a fast runner. Later he sends a card.', tone: 'good', effects: { standing: 3 } } }
 				],
 				timeout: { text: "You stood there. The goose didn't. It's handled." }
@@ -427,7 +416,7 @@ export const TWISTS: readonly TwistStory[] = [
 				text: "A lawyer on the phone, very sorry for your loss. Great-Aunt Odile has died. You have never heard of a Great-Aunt Odile. She has left you everything: one parrot, and a note that says \"He knows.\"",
 				hours: 24,
 				choices: [
-					{ id: 'accept', label: 'Take the parrot', minutes: 45, outcome: { text: 'His name is Admiral. He looks you over and says, "You\'ll do." Then he says seven numbers.', next: { step: 'numbers', days: [1, 2] }, talk: '{user} inherited a talking parrot called Admiral from an aunt nobody had heard of.' } },
+					{ id: 'accept', label: 'Take the parrot', minutes: 45, outcome: { text: 'His name is Admiral. He looks you over and says, "You\'ll do." Then he says seven numbers.', next: { step: 'numbers', days: [1, 2] } } },
 					{ id: 'sell', label: 'Have him sold', outcome: { text: 'A collector pays {amount} on the spot, no questions. He seemed in a hurry.', tone: 'neutral', effects: { money: 300 }, next: { step: 'missed', days: [3, 5] } } },
 					{ id: 'refuse', label: 'Turn it all down', outcome: { text: '"A pity," says the lawyer. In the background, something screams a phone number.' } }
 				],
@@ -446,7 +435,7 @@ export const TWISTS: readonly TwistStory[] = [
 						outcome: { text: 'You are very calm and mention the lawyer a lot. He writes you a cheque for {amount} to make you go away.', tone: 'good', effects: { money: 1500 } },
 						fail: { text: 'He shows you the receipt you signed. Admiral says, "Shame."', tone: 'bad' }
 					},
-					{ id: 'laugh', label: 'Laugh about it', outcome: { text: "It's a good story, and you tell it well.", talk: '{user} sold a parrot for next to nothing, and it led the buyer to a fortune.', effects: { standing: 1 } } }
+					{ id: 'laugh', label: 'Laugh about it', outcome: { text: "It's a good story, and you tell it well.", effects: { standing: 1 } } }
 				],
 				timeout: { text: 'You read about the parrot, folded the paper, and got on with your day.' }
 			},
@@ -461,7 +450,7 @@ export const TWISTS: readonly TwistStory[] = [
 						label: 'Work out the combination',
 						minutes: 90,
 						odds: { base: 0.3, skill: 'logic', perLevel: 0.07 },
-						outcome: { text: "Click. Inside: a fur coat, a flare gun, forty years of love letters, and {amount} in a biscuit tin.", tone: 'good', effects: { money: 3200 }, next: { step: 'gerald', days: [2, 4] }, talk: "{user}'s parrot gave them the combination to a dead aunt's secret locker." },
+						outcome: { text: "Click. Inside: a fur coat, a flare gun, forty years of love letters, and {amount} in a biscuit tin.", tone: 'good', effects: { money: 3200 }, next: { step: 'gerald', days: [2, 4] } },
 						fail: { text: 'You try for an hour and a half, until a guard asks you to leave. Admiral has not stopped laughing.', tone: 'bad', next: { step: 'gerald', days: [2, 4] } }
 					},
 					{ id: 'bolt', label: 'Hire someone with bolt cutters', cost: 400, minutes: 30, outcome: { text: 'It takes them nine seconds. Inside: a fur coat, a flare gun, forty years of love letters, and {amount} in a biscuit tin.', tone: 'good', effects: { money: 3200, heat: 5 }, next: { step: 'gerald', days: [2, 4] } } },
@@ -475,9 +464,9 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'home',
 				hours: 12,
 				choices: [
-					{ id: 'give', label: 'Give him the letters, and the bird', outcome: { text: 'He reads the first one standing on your doormat. Before he goes he presses something into your hand: her ring. "She\'d have liked you." It\'s worth {amount}, and you think about keeping it.', tone: 'good', effects: { money: 1200, standing: 4 }, talk: "{user} gave an old man the love letters his sweetheart had kept hidden for fifty years." } },
+					{ id: 'give', label: 'Give him the letters, and the bird', outcome: { text: 'He reads the first one standing on your doormat. Before he goes he presses something into your hand: her ring. "She\'d have liked you." It\'s worth {amount}, and you think about keeping it.', tone: 'good', effects: { money: 1200, standing: 4 } } },
 					{ id: 'tea', label: 'Ask him in and hear the story', minutes: 120, outcome: { text: 'It has a stolen boat in it, and a bishop. When he leaves, Admiral says, very quietly, "Bye, Gerald."', tone: 'good', effects: { fatigue: -15, standing: 3 } } },
-					{ id: 'charge', label: 'Name a price', outcome: { text: 'He pays {amount} for his own love letters, in small notes. Admiral stops talking to you.', effects: { money: 500, standing: -5 }, talk: '{user} made an old man pay for his own love letters.' } }
+					{ id: 'charge', label: 'Name a price', outcome: { text: 'He pays {amount} for his own love letters, in small notes. Admiral stops talking to you.', effects: { money: 500, standing: -5 } } }
 				],
 				timeout: { text: 'Gerald stood outside for a long time. Then he went home.', tone: 'bad' }
 			}
@@ -499,7 +488,7 @@ export const TWISTS: readonly TwistStory[] = [
 						label: "Explain that it wasn't you",
 						odds: { base: 0.3, skill: 'charisma', perLevel: 0.07 },
 						outcome: { text: 'You talk, they squint. "Your nose is different," they decide. "His was meaner."', tone: 'good', next: { step: 'mirror', days: [2, 3] } },
-						fail: { text: '"That\'s what you said last night." People are looking.', tone: 'bad', effects: { standing: -3 }, next: { step: 'mirror', days: [2, 3] }, talk: '{user} got drunk, ran out on a big tab and left through a window. {user} says it was somebody else.' }
+						fail: { text: '"That\'s what you said last night." People are looking.', tone: 'bad', effects: { standing: -3 }, next: { step: 'mirror', days: [2, 3] } }
 					},
 					{ id: 'sing', label: 'Finish the song', minutes: 30, odds: { base: 0.3, skill: 'creativity', perLevel: 0.07 }, outcome: { text: "You don't know which song, so you pick one. By the end the whole room is singing, and the tab is forgotten.", tone: 'good', effects: { standing: 4 }, next: { step: 'mirror', days: [2, 3] } }, fail: { text: 'It was not that song. They add ten dollars for the singing.', tone: 'bad', effects: { money: -190 }, next: { step: 'mirror', days: [2, 3] } } }
 				],
@@ -516,7 +505,7 @@ export const TWISTS: readonly TwistStory[] = [
 						id: 'chase',
 						label: 'Chase them',
 						odds: { base: 0.3, skill: 'fitness', perLevel: 0.06 },
-						outcome: { text: "You bring yourself down outside a bakery. They hand over {amount} for your trouble and swear to grow a beard.", tone: 'good', effects: { money: 400, fatigue: 10 }, talk: '{user} was seen in the street tackling someone who looked exactly like them.' },
+						outcome: { text: "You bring yourself down outside a bakery. They hand over {amount} for your trouble and swear to grow a beard.", tone: 'good', effects: { money: 400, fatigue: 10 } },
 						fail: { text: 'They know every move you make before you make it. You are outrun by yourself.', tone: 'bad', effects: { fatigue: 15 }, next: { step: 'alibi', days: [2, 4] } }
 					},
 					{ id: 'report', label: 'Report them for being you', minutes: 60, outcome: { text: 'The officer looks at the sketch, then at you, for a long time. "Funny," the officer says. "We\'ve been looking for that face."', tone: 'bad', effects: { heat: 12 } } }
@@ -534,7 +523,7 @@ export const TWISTS: readonly TwistStory[] = [
 						minutes: 180,
 						odds: { base: 0.3, skill: 'charisma', perLevel: 0.07 },
 						outcome: { text: 'You nod, you frown at the right moments, you take a pulse. Uncle writes a cheque before the cheese. Your half is {amount}.', tone: 'good', effects: { money: 1400, hunger: -60 } },
-						fail: { text: 'Then somebody at the next table starts choking and everyone looks at the doctor. (They were fine. Your reputation was not.)', tone: 'bad', effects: { standing: -5, hunger: -30 }, talk: '{user} was caught pretending to be a doctor at a fancy dinner.' }
+						fail: { text: 'Then somebody at the next table starts choking and everyone looks at the doctor. (They were fine. Your reputation was not.)', tone: 'bad', effects: { standing: -5, hunger: -30 } }
 					},
 					{ id: 'uncle', label: 'Tell the uncle everything', minutes: 60, outcome: { text: 'He is quiet for a while. "The honest one," he says, and gives you {amount} and the wine.', tone: 'good', effects: { money: 600, standing: 2 } } },
 					{ id: 'ignore', label: 'Leave yourself hanging', outcome: { text: 'You stay in. Somewhere across town, you are very annoyed with you.' } }
@@ -553,7 +542,7 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'out',
 				hours: 6,
 				choices: [
-					{ id: 'go', label: "It's free dinner", minutes: 120, outcome: { text: 'The lentils are incredible. Everyone hugs for slightly too long. They give you a jumper, and it fits.', effects: { hunger: -80 }, next: { step: 'tithe', days: [2, 3] }, talk: '{user} went to dinner with The Bright Morning, those people in yellow jumpers.' } },
+					{ id: 'go', label: "It's free dinner", minutes: 120, outcome: { text: 'The lentils are incredible. Everyone hugs for slightly too long. They give you a jumper, and it fits.', effects: { hunger: -80 }, next: { step: 'tithe', days: [2, 3] } } },
 					{ id: 'no', label: 'No thank you', outcome: { text: '"You will," they say, very kindly.' } }
 				],
 				timeout: { text: 'You kept walking. The yellow jumpers smiled after you.' }
@@ -564,12 +553,12 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'home',
 				hours: 12,
 				choices: [
-					{ id: 'pay', label: 'Reach Second Light', cost: 500, outcome: { text: "There's a ceremony with a gong. You are now a Second Light. You have a slightly longer jumper, and a meeting about the parking.", next: { step: 'vote', days: [2, 4] }, talk: '{user} has joined The Bright Morning, wears the yellow jumper, and has given them money.' } },
+					{ id: 'pay', label: 'Reach Second Light', cost: 500, outcome: { text: "There's a ceremony with a gong. You are now a Second Light. You have a slightly longer jumper, and a meeting about the parking.", next: { step: 'vote', days: [2, 4] } } },
 					{
 						id: 'preach',
 						label: 'Preach back at them',
 						odds: { base: 0.15, skill: 'charisma', perLevel: 0.09 },
-						outcome: { text: 'You improvise something about soup being the first sunrise. The humming stops. Somebody weeps. "They\'re Fourth Light," a voice whispers.', tone: 'good', next: { step: 'vote', days: [2, 4] }, talk: '{user} gave a sermon about soup, and The Bright Morning now treat them as a prophet.' },
+						outcome: { text: 'You improvise something about soup being the first sunrise. The humming stops. Somebody weeps. "They\'re Fourth Light," a voice whispers.', tone: 'good', next: { step: 'vote', days: [2, 4] } },
 						fail: { text: 'You lose the thread halfway. They hug you for eleven minutes.', tone: 'bad', effects: { fatigue: 10 } }
 					},
 					{ id: 'quit', label: 'Give the jumper back', outcome: { text: 'They take it with two hands, like a folded flag. You miss the lentils already.' } }
@@ -582,9 +571,9 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'out',
 				hours: 12,
 				choices: [
-					{ id: 'lead', label: 'Put on the hat', minutes: 120, outcome: { text: 'Your first act is a donation drive. {amount} by the evening. Your second act is to ask who does the books. Nobody does. Oh no.', effects: { money: 2600, notoriety: 8, standing: -6, heat: 15 }, tone: 'good', next: { step: 'books', days: [3, 5] }, talk: '{user} is the new leader of The Bright Morning, the yellow jumper cult. There is a hat.' } },
-					{ id: 'cafe', label: 'Turn it into a soup kitchen', minutes: 180, outcome: { text: "Forty people who'd do anything for you, and incredible lentils. By nightfall there's a queue round the block, and it's the nicest place in the city.", tone: 'good', effects: { standing: 10, hunger: -60 }, talk: '{user} turned a cult into a soup kitchen.' } },
-					{ id: 'free', label: 'Tell them all to go home', outcome: { text: 'There is a long pause. "We can just... go home?" says a man who has been a Third Light for nine years.', tone: 'good', effects: { standing: 4 }, talk: '{user} broke up The Bright Morning by telling everyone they could go home.' } }
+					{ id: 'lead', label: 'Put on the hat', minutes: 120, outcome: { text: 'Your first act is a donation drive. {amount} by the evening. Your second act is to ask who does the books. Nobody does. Oh no.', effects: { money: 2600, notoriety: 8, standing: -6, heat: 15 }, tone: 'good', next: { step: 'books', days: [3, 5] } } },
+					{ id: 'cafe', label: 'Turn it into a soup kitchen', minutes: 180, outcome: { text: "Forty people who'd do anything for you, and incredible lentils. By nightfall there's a queue round the block, and it's the nicest place in the city.", tone: 'good', effects: { standing: 10, hunger: -60 } } },
+					{ id: 'free', label: 'Tell them all to go home', outcome: { text: 'There is a long pause. "We can just... go home?" says a man who has been a Third Light for nine years.', tone: 'good', effects: { standing: 4 } } }
 				],
 				timeout: { text: 'You didn\'t show up. A man called Keith put on the hat.' }
 			},
@@ -600,7 +589,7 @@ export const TWISTS: readonly TwistStory[] = [
 						label: 'Show her some very creative books',
 						odds: { base: 0.15, skill: 'logic', perLevel: 0.08 },
 						outcome: { text: 'She reads your spreadsheet for an hour. At the end she asks if you are looking for work.', tone: 'good', effects: { notoriety: 3 } },
-						fail: { text: 'She finds the tab called "real numbers".', tone: 'bad', effects: { money: -3000, heat: 20, standing: -4 }, talk: 'the tax office came down hard on {user} over the money from The Bright Morning.' }
+						fail: { text: 'She finds the tab called "real numbers".', tone: 'bad', effects: { money: -3000, heat: 20, standing: -4 } }
 					}
 				],
 				timeout: { text: "You avoided the tax office. The tax office doesn't mind. It adds interest.", tone: 'bad', effects: { money: -2500, heat: 10 } }
@@ -627,9 +616,9 @@ export const TWISTS: readonly TwistStory[] = [
 						outcome: { text: 'The stamp, the smudge, the smell of cat. It is the man from downstairs, the one who always holds the door.', tone: 'good', next: { step: 'neighbour', days: [0, 1] } },
 						fail: { text: 'You accuse a stationery shop. It goes badly.', tone: 'bad', effects: { standing: -2 }, next: { step: 'more', days: [2, 3] } }
 					},
-					{ id: 'publish', label: 'Post them yourself', outcome: { text: 'You put them all on Lens with captions. It takes the wind out of it completely, and the lighting is good.', effects: { followers: 200, notoriety: 6, standing: -3 }, tone: 'good', talk: '{user} was being blackmailed with photos of their nights out, and posted them all themselves.' } }
+					{ id: 'publish', label: 'Post them yourself', outcome: { text: 'You put them all on Lens with captions. It takes the wind out of it completely, and the lighting is good.', effects: { followers: 200, notoriety: 6, standing: -3 }, tone: 'good' } }
 				],
-				timeout: { text: 'You ignored the envelope. The photos are up all over town.', tone: 'bad', effects: { standing: -7, notoriety: 5 }, talk: 'embarrassing photos of {user} in shady places late at night went up all over town.' }
+				timeout: { text: 'You ignored the envelope. The photos are up all over town.', tone: 'bad', effects: { standing: -7, notoriety: 5 } }
 			},
 			more: {
 				title: 'Green ink, again',
@@ -646,7 +635,7 @@ export const TWISTS: readonly TwistStory[] = [
 						outcome: { text: 'Two hours behind a hedge, and then: slippers. It is the man from downstairs, the one who always holds the door.', tone: 'good', next: { step: 'neighbour', days: [0, 1] } },
 						fail: { text: 'You fall asleep behind the hedge. When you wake up there is a blanket over you. Green.', effects: { fatigue: -10 }, tone: 'neutral' }
 					},
-					{ id: 'refuse', label: 'Write "no" and post it back', outcome: { text: 'The photos go up all over town. Under one of them, in green: "sorry".', tone: 'bad', effects: { standing: -6, notoriety: 5 }, talk: 'embarrassing photos of {user} in shady places late at night went up all over town.' } }
+					{ id: 'refuse', label: 'Write "no" and post it back', outcome: { text: 'The photos go up all over town. Under one of them, in green: "sorry".', tone: 'bad', effects: { standing: -6, notoriety: 5 } } }
 				],
 				timeout: { text: 'You never answered the green ink. The photos are up all over town.', tone: 'bad', effects: { standing: -6, notoriety: 5 } }
 			},
@@ -656,7 +645,7 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'home',
 				hours: 12,
 				choices: [
-					{ id: 'help', label: 'Pay for the cat', cost: 300, outcome: { text: 'He burns the photos in the sink and cries a bit. From now on there is soup outside your door whenever you look tired.', tone: 'good', effects: { standing: 4, hunger: -40 }, talk: '{user} found out who was blackmailing them, and paid for the blackmailer\'s sick cat.' } },
+					{ id: 'help', label: 'Pay for the cat', cost: 300, outcome: { text: 'He burns the photos in the sink and cries a bit. From now on there is soup outside your door whenever you look tired.', tone: 'good', effects: { standing: 4, hunger: -40 } } },
 					{ id: 'back', label: 'Make him pay for it', outcome: { text: 'There is {amount} in a teapot. You take it, and the photos too.', effects: { money: 450 } } },
 					{ id: 'hire', label: 'Admire the camera work, and use it', outcome: { text: 'It really is good work. You sell his next set to somebody else, about somebody else. {amount}, and you both feel awful.', effects: { money: 1100, notoriety: 7, heat: 8 } } }
 				],
@@ -788,7 +777,7 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'out',
 				hours: 6,
 				choices: [
-					{ id: 'door', label: 'Work his door for a night', minutes: 240, outcome: { text: 'Four hours of looking calm in a dark coat. {amount} in your hand, and nobody in the queue will ever forget your face.', tone: 'good', effects: { money: 380, notoriety: 4 }, talk: '{user} has been working security on a nightclub door.' } },
+					{ id: 'door', label: 'Work his door for a night', minutes: 240, outcome: { text: 'Four hours of looking calm in a dark coat. {amount} in your hand, and nobody in the queue will ever forget your face.', tone: 'good', effects: { money: 380, notoriety: 4 } } },
 					{ id: 'coffee', label: 'Just drink the coffee', minutes: 20, outcome: { text: 'He is into birdwatching. You talk about herons for twenty minutes. It is the best coffee of your week.', tone: 'good', effects: { fatigue: -15 } } },
 					{ id: 'no', label: 'Leave, slowly', outcome: { text: 'He watches you go. "Offer stands," he says.' } }
 				],
@@ -841,12 +830,12 @@ export const TWISTS: readonly TwistStory[] = [
 						label: 'Take them through the handwriting',
 						minutes: 90,
 						odds: { base: 0.35, skill: 'logic', perLevel: 0.07 },
-						outcome: { text: 'You line up the sevens. Nobody else on earth writes sevens like that. Your boss asks to sit down.', tone: 'good', effects: { performance: 25, standing: 3 }, talk: "{user}'s boss tried to frame them for stealing from work, and {user} proved it." },
-						fail: { text: 'Under the lights, your sevens look a lot like those sevens. You pay it back to make it go away.', tone: 'bad', effects: { money: -1200, performance: -30, standing: -5, heat: 10 }, talk: '{user} was accused of stealing from work. {user} says it was the boss.' }
+						outcome: { text: 'You line up the sevens. Nobody else on earth writes sevens like that. Your boss asks to sit down.', tone: 'good', effects: { performance: 25, standing: 3 } },
+						fail: { text: 'Under the lights, your sevens look a lot like those sevens. You pay it back to make it go away.', tone: 'bad', effects: { money: -1200, performance: -30, standing: -5, heat: 10 } }
 					},
 					{ id: 'pay', label: 'Pay it back quietly', cost: 1000, outcome: { text: 'It goes away. So does some of what you thought about people.', effects: { performance: -10 } } }
 				],
-				timeout: { text: 'You kept your head down, and they took that for an answer.', tone: 'bad', effects: { performance: -35, standing: -5 }, talk: '{user} was accused of stealing from work and never denied it.' }
+				timeout: { text: 'You kept your head down, and they took that for an answer.', tone: 'bad', effects: { performance: -35, standing: -5 } }
 			}
 		}
 	},
@@ -862,7 +851,7 @@ export const TWISTS: readonly TwistStory[] = [
 				hours: 2,
 				choices: [
 					{ id: 'small', label: 'Put on $200', cost: 200, odds: { base: 0.45 }, outcome: { text: 'Custard Thunder wins by so much that the others look parked. {amount} back.', tone: 'good', effects: { money: 900 }, next: { step: 'stable', days: [2, 4] } }, fail: { text: 'Custard Thunder stops halfway to eat a hat.', tone: 'bad', next: { step: 'sorry', days: [2, 4] } } },
-					{ id: 'big', label: 'Put on $1,000', cost: 1000, odds: { base: 0.45 }, outcome: { text: 'Custard Thunder wins by so much that the others look parked. {amount} back. Your hands are shaking.', tone: 'good', effects: { money: 4500, notoriety: 2 }, next: { step: 'stable', days: [2, 4] }, talk: '{user} put a thousand dollars on a horse called Custard Thunder, and it won.' }, fail: { text: 'Custard Thunder stops halfway to eat a hat. Your thousand dollars is now a hat.', tone: 'bad', next: { step: 'sorry', days: [2, 4] }, talk: '{user} lost a thousand dollars on a horse called Custard Thunder.' } },
+					{ id: 'big', label: 'Put on $1,000', cost: 1000, odds: { base: 0.45 }, outcome: { text: 'Custard Thunder wins by so much that the others look parked. {amount} back. Your hands are shaking.', tone: 'good', effects: { money: 4500, notoriety: 2 }, next: { step: 'stable', days: [2, 4] } }, fail: { text: 'Custard Thunder stops halfway to eat a hat. Your thousand dollars is now a hat.', tone: 'bad', next: { step: 'sorry', days: [2, 4] } } },
 					{ id: 'no', label: 'Ask for your elbow back', outcome: { text: '"Your loss," he says. You do not check the results. (You check the results.)' } }
 				],
 				timeout: { text: 'The tiny man let go of your elbow and went to find a better one.' }
@@ -889,8 +878,8 @@ export const TWISTS: readonly TwistStory[] = [
 				where: 'out',
 				hours: 4,
 				choices: [
-					{ id: 'hide', label: 'Have a horse for one night', minutes: 60, outcome: { text: 'You will need a new rug. In the morning there is {amount} under the feed bucket, and a very small thank you note.', tone: 'good', effects: { money: 700, notoriety: 2 }, talk: '{user} kept a racehorse at home overnight, for reasons that are not clear.' } },
-					{ id: 'ride', label: 'Ride it down the high street', minutes: 30, odds: { base: 0.35, skill: 'fitness', perLevel: 0.06 }, outcome: { text: 'You are magnificent. Phones come out. A woman throws you a flower.', tone: 'good', effects: { followers: 300, standing: 3 }, talk: '{user} rode a racehorse down the high street.' }, fail: { text: 'Custard Thunder sees a hat.', tone: 'bad', effects: { fatigue: 25, followers: 120 }, talk: '{user} was thrown by a racehorse in the middle of the high street.' } },
+					{ id: 'hide', label: 'Have a horse for one night', minutes: 60, outcome: { text: 'You will need a new rug. In the morning there is {amount} under the feed bucket, and a very small thank you note.', tone: 'good', effects: { money: 700, notoriety: 2 } } },
+					{ id: 'ride', label: 'Ride it down the high street', minutes: 30, odds: { base: 0.35, skill: 'fitness', perLevel: 0.06 }, outcome: { text: 'You are magnificent. Phones come out. A woman throws you a flower.', tone: 'good', effects: { followers: 300, standing: 3 } }, fail: { text: 'Custard Thunder sees a hat.', tone: 'bad', effects: { fatigue: 25, followers: 120 } } },
 					{ id: 'no', label: 'No horses', outcome: { text: '"Understood," says the tiny man, and leads him away. Custard Thunder looks back at your head, as if it had a hat on it.' } }
 				],
 				timeout: { text: 'You left the tiny man standing there with his horse.' }

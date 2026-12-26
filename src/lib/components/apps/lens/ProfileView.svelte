@@ -153,7 +153,7 @@
 			{#each posts as post (post.id)}
 				<button type="button" class="relative aspect-square bg-[var(--bg-tertiary)] overflow-hidden group" onclick={() => lens.openPost(post.id)} aria-label="Open the post">
 					{#if post.photo}
-						<img src={post.photo} alt="" class="w-full h-full object-cover group-hover:opacity-80 transition" loading="lazy" />
+						<img src={post.photo} alt="" class="w-full h-full object-cover {post.portrait ? 'object-top' : ''} group-hover:opacity-80 transition" loading="lazy" />
 					{:else}
 						<span class="absolute inset-0 p-2 text-[0.7rem] leading-tight text-left text-[var(--text-secondary)] line-clamp-6 group-hover:text-[var(--text-primary)]">
 							{captionParts(post.content).map((p) => p.text).join('')}

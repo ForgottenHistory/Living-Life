@@ -32,6 +32,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		approachStartsChat: user.approachStartsChat,
 		sceneStageChat: user.sceneStageChat,
 		hackImages: user.hackImages,
+		lensImages: user.lensImages,
 		worldSidebarEnabled: user.worldSidebarEnabled,
 		autoWorldStateEnabled: user.autoWorldStateEnabled,
 		autoWorldStateMinMessages: user.autoWorldStateMinMessages,
@@ -55,7 +56,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	}
 
 	const body = await request.json();
-	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, hackImages, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } = body;
+	const { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, hackImages, lensImages, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } = body;
 
 	// Validate chatLayout
 	if (chatLayout && !['bubbles', 'discord'].includes(chatLayout)) {
@@ -88,6 +89,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 		approachStartsChat?: boolean;
 		sceneStageChat?: boolean;
 		hackImages?: boolean;
+		lensImages?: boolean;
 		worldSidebarEnabled?: boolean;
 		autoWorldStateEnabled?: boolean;
 		autoWorldStateMinMessages?: number;
@@ -111,6 +113,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	if (typeof approachStartsChat === 'boolean') updateData.approachStartsChat = approachStartsChat;
 	if (typeof sceneStageChat === 'boolean') updateData.sceneStageChat = sceneStageChat;
 	if (typeof hackImages === 'boolean') updateData.hackImages = hackImages;
+	if (typeof lensImages === 'boolean') updateData.lensImages = lensImages;
 	if (typeof worldSidebarEnabled === 'boolean') updateData.worldSidebarEnabled = worldSidebarEnabled;
 	if (typeof autoWorldStateEnabled === 'boolean') updateData.autoWorldStateEnabled = autoWorldStateEnabled;
 	if (typeof autoWorldStateMinMessages === 'number') updateData.autoWorldStateMinMessages = autoWorldStateMinMessages;
@@ -179,5 +182,5 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 
 	await db.update(users).set(updateData).where(eq(users.id, parseInt(userId)));
 
-	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, hackImages, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare });
+	return json({ success: true, chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, hackImages, lensImages, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare });
 };

@@ -17,9 +17,12 @@ WHEN: {{when}}. The post is not about where they are, the weather or a queue.
 The post is a photo {{char}} just took here, of the place around them. Write
 its caption.
 {{/if}}
-{{#unless photo}}
+{{#if portrait}}
+The post is a photo of {{char}}, taken here just now. Write its caption.
+{{/if}}
+{{#if text_only}}
 The post is text only, no photo, like a tweet.
-{{/unless}}
+{{/if}}
 
 WHAT KIND OF POST: {{kind}}
 {{#if wild}}
