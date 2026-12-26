@@ -30,6 +30,7 @@
 	import BusinessCard from './BusinessCard.svelte';
 	import CareerPanel from './CareerPanel.svelte';
 	import FightClubCard from './FightClubCard.svelte';
+	import OfficeCard from './OfficeCard.svelte';
 	import DeliveryPanel from './DeliveryPanel.svelte';
 	import GoalsPanel from './GoalsPanel.svelte';
 	import HolidaysPanel from './HolidaysPanel.svelte';
@@ -1063,6 +1064,9 @@
 							{:else if app === 'career'}
 								{#if myJob}
 									<CareerPanel {game} part="mine" />
+									{#if data.office}
+										<OfficeCard view={data.office} day={game.day} />
+									{/if}
 								{:else}
 									<p class={EMPTY}>You're unemployed. Jobs are found by asking at the places that have them.</p>
 								{/if}

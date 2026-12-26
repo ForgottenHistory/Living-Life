@@ -131,6 +131,8 @@ class SceneService {
 					(game.encounterActivity === 'arrived'
 						? `${character.name} got there first and has been waiting; ${userName} has just arrived.`
 						: `${userName} got there first; ${character.name} has just arrived.`)
+				: situation?.arranged
+				? `${userName} and ${character.name} are at ${place.name}, in the city of ${game.cityName}. ${fillSituation(situation.line, { user: userName, char: character.name })}`
 				: situation
 				? `${userName} and ${character.name} are both at ${place.name}, in the city of ${game.cityName}, and neither came looking for the other. ` +
 					fillSituation(situation.line, { user: userName, char: character.name }) +

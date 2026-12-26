@@ -11,6 +11,7 @@ import { propertyService } from './services/propertyService';
 import { dropshipService } from './services/dropshipService';
 import { underworldService } from './services/underworldService';
 import { fightService } from './services/fightService';
+import { officeService } from './services/officeService';
 import { datingService } from './services/datingService';
 import { socialService } from './services/socialService';
 import { tieService } from './services/tieService';
@@ -84,6 +85,8 @@ export async function phoneView(game: Game, user: Viewer) {
 		underworld: await underworldService.view(game, user.id),
 		// Your place on the fight club's ladder
 		fightClub: await fightService.view(game),
+		// The office: your project, and what you know about the people there
+		office: await officeService.view(game, user.id),
 		// Email: what's unread, and the jobs you've said yes to
 		mail: { unread: await mailService.unread(game), jobs: await mailService.jobs(game) },
 		phoneApps: {

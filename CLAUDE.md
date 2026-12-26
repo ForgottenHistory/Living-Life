@@ -147,6 +147,18 @@ Read the code for details; these are the entry points and the non-obvious bits.
   ladders; `jobFor(game)` is the job you hold. Paid by the minute, one go per
   shift, missed shifts cost performance (3 in a row = fired), promotion at
   shift end. Shifts stay inside one day. Side hustles in `hustles.ts`.
+- **The office, played** (`office.ts`, `officePapers.ts`, `officeEvents.ts`,
+  `officeService.ts`, `OfficeDesk.svelte`): an `office-clerk` shift an hour at
+  a time, instead of one Work click ("Coast through" still is). The in-tray
+  (expense claims against the day's rules, marked again on the server),
+  projects over several days pitched to three people, events, drawers, gossip.
+  The day lives in `office_life.today` and each hour goes through `spendTime`;
+  the `worked_shifts` row is written at the start and filled in at the end. The
+  catch-up `office` settles a day you walked out on and projects past due. What
+  people like in a meeting is computed (`tasteOf`) and **only sent once
+  learned**. The tip from upstairs is read off the real SPIR price. What you did
+  reaches scenarios (`officeTalk.ts`). A new event, project, rule or find is
+  only data; ids and flags are stored. Balance: `scripts/sim_office.ts`.
 - **Housing** (`homes.ts`, `housingService.ts`): weekly rent each Monday,
   eviction after 2 missed. Only your own home is a destination.
 - **Property** (`properties.ts`, `propertyService.ts`): places you buy at

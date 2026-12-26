@@ -75,6 +75,14 @@
 	/* A like on Lens: the one heart that's red, as on every social app */
 	--like: #f43f5e;
 
+	/* Paper on your desk at the office (OfficeTray.svelte): an expense claim, and the stamps */
+	--paper: #f2eee5;
+	--paper-ink: #1c1917;
+	--paper-ink-dim: #57534e;
+	--paper-line: #d3ccbe;
+	--stamp-approve: #15803d;
+	--stamp-refuse: #b91c1c;
+
 	/* The casino app: the one place that's loud on purpose (the user asked for
 	   "flashy colors, tons of bullshit everywhere"). Only .casino-* use these. */
 	--casino-bg-from: #2a0838;

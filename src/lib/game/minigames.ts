@@ -62,7 +62,7 @@ export const MINIGAME_XP_BONUS = 0.5;
 
 const INGREDIENTS = ['Noodles', 'Broth', 'Egg', 'Pork', 'Scallion', 'Nori', 'Chili oil', 'Corn'] as const;
 
-/** By career id (`CAREERS` in jobs.ts). */
+/** By career id (`CAREERS` in jobs.ts). None for the office: its shifts are played for real (office.ts). */
 const CAREER_GAMES: Record<string, MiniGame> = {
 	barista: {
 		kind: 'orders',
@@ -91,12 +91,6 @@ const CAREER_GAMES: Record<string, MiniGame> = {
 		howTo: 'Memorise who is on each list, then wave them in in the same order.',
 		items: ['Ava', 'Bastian', 'Chloe', 'Dmitri', 'Esme', 'Felix', 'Gia', 'Hugo'],
 		unit: 'list'
-	},
-	'office-clerk': {
-		kind: 'figures',
-		title: 'The invoice pile',
-		howTo: 'Add up each invoice before the clock runs out.',
-		theme: 'sums'
 	},
 	realtor: {
 		kind: 'figures',

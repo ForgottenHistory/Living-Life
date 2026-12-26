@@ -27,6 +27,8 @@ export interface Situation {
 	 * what puts them side by side, never that either is interested in the other.
 	 */
 	line: string;
+	/** Never by chance: only something you do brings it about. */
+	arranged?: boolean;
 }
 
 export const SITUATIONS: readonly Situation[] = [
@@ -92,6 +94,14 @@ export const SITUATIONS: readonly Situation[] = [
 		label: 'The printer jammed',
 		title: '{name} is waiting at the jammed printer too.',
 		line: 'The shared printer has jammed with both of their jobs in it, and {user} and {char} are standing at it, neither sure how to open the thing.'
+	},
+	{
+		id: 'office-lunch',
+		locationId: 'office',
+		arranged: true,
+		label: 'Lunch break',
+		title: '{name} is having lunch with you.',
+		line: '{user} and {char} are on their lunch break together in the office canteen, trays in front of them, with half an hour before anyone expects them back at their desks.'
 	},
 	// The Low Light (bar)
 	{
@@ -268,7 +278,7 @@ export function getSituation(id: string): Situation | null {
 /** The situations that could happen at a place at this hour. */
 export function situationsAt(locationId: string, hour: number): Situation[] {
 	const phase = phaseAt(hour).id;
-	return SITUATIONS.filter((s) => s.locationId === locationId && (!s.phases || s.phases.includes(phase)));
+	return SITUATIONS.filter((s) => !s.arranged && s.locationId === locationId && (!s.phases || s.phases.includes(phase)));
 }
 
 /** The situation's id from a stored approach (`situation:<id>`), else null. */

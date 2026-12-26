@@ -7,6 +7,8 @@ import './lifeService';
 
 import './careerService';
 
+import './officeService';
+
 import './trainingService';
 
 import './deliveryService';

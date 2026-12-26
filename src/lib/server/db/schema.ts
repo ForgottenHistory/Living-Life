@@ -1686,6 +1686,41 @@ export const fights = sqliteTable('fights', {
 export type FightRow = typeof fights.$inferSelect;
 
 /**
+ * Your life at the office ($lib/game/office.ts), one row per life from the
+ * first day you play there: how the floor feels about you, what you've learned
+ * of people's tastes in meetings (JSON Known), what you know about them (JSON
+ * find ids: `finds` held, `usedFinds` spent), the flags of the small stories
+ * and the last events and projects (JSON ids), the project you're on (JSON
+ * Project), projects landed and lost, when you last had a tip from upstairs,
+ * and the latest thing people talk about. `today` is the shift you're in the
+ * middle of (JSON OfficeDay), null when you're not at your desk; `step` goes
+ * up with every change, so a second click on the same moment is refused.
+ */
+export const officeLife = sqliteTable('office_life', {
+	gameId: integer('game_id')
+		.primaryKey()
+		.references(() => games.id, { onDelete: 'cascade' }),
+	team: real('team').notNull(),
+	known: text('known').notNull().default('{}'),
+	finds: text('finds').notNull().default('[]'),
+	usedFinds: text('used_finds').notNull().default('[]'),
+	flags: text('flags').notNull().default('[]'),
+	recentEvents: text('recent_events').notNull().default('[]'),
+	recentProjects: text('recent_projects').notNull().default('[]'),
+	project: text('project'),
+	landed: integer('landed').notNull().default(0),
+	lost: integer('lost').notNull().default(0),
+	tipDay: integer('tip_day'),
+	tip: text('tip'),
+	lastTalk: text('last_talk'),
+	lastDay: integer('last_day'),
+	today: text('today'),
+	step: integer('step').notNull().default(0)
+});
+
+export type OfficeLife = typeof officeLife.$inferSelect;
+
+/**
  * You as a hacker ($lib/game/hacking.ts, undertow.ts), one row per life from
  * the first time you open Blackout: your handle, the VEIL in your wallet,
  * the software you own (JSON ids) and the one-use kind (JSON id → how many),

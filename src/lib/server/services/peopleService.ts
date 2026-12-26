@@ -21,6 +21,7 @@ import { rivalService } from './rivalService';
 import { twistTalkLines } from './twistTalk';
 import { tieService } from './tieService';
 import { fightTalkLines } from './fightTalk';
+import { officeTalkLines } from './officeTalk';
 import { lensTalkLines } from './lensTalk';
 import { hackTalkLines } from './hackTalk';
 import { personaService } from './personaService';
@@ -429,6 +430,8 @@ class PeopleService {
 		lines.push(...(await tieService.lines(game, character)));
 		// Your latest fight, and where you stand at the fight club: what shows, and what contacts have heard
 		lines.push(...(await fightTalkLines(game, char, userName, contact !== null)));
+		// What you've been up to at the office: coworkers saw it, contacts heard
+		lines.push(...(await officeTalkLines(game, char, userName, { isContact: contact !== null, isCoworker: staff.some((c) => c.leftDay === null) })));
 		// Your posts on Lens they've seen, and what they said under them
 		lines.push(...(await lensTalkLines(game, character, userName, { isContact: contact !== null, met })));
 		// What you've read on their devices, and whether they know somebody was in there

@@ -15,6 +15,8 @@
 	import { getHome, sleepPlaceId } from '$lib/game/homes';
 	import { roommateShare } from '$lib/game/homeLife';
 
+	import OfficeDesk from '$lib/components/game/OfficeDesk.svelte';
+	import { OFFICE_CAREER } from '$lib/game/office';
 	import CareerPanel from '$lib/components/game/CareerPanel.svelte';
 	import { jobFor } from '$lib/game/jobs';
 
@@ -43,6 +45,7 @@
 	import FavoursPanel from '$lib/components/game/FavoursPanel.svelte';
 
 	import { PHASE_TEXT } from '$lib/components/game/tones';
+	import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '$lib/components/game/buttons';
 	import {
 		addHours,
 		durationLabel,
@@ -443,6 +446,14 @@
 	// Picking when to clock out, before a shift
 	let shiftEndOpen = $state(false);
 
+	// The office is played from your desk (OfficeDesk), over the whole page
+	let atDesk = $state(false);
+	let officeDay = $derived(data.office?.day ?? null);
+
+	async function sitDown() {
+		if (officeDay || (await act('office', `/api/games/${game.id}/office/start`))) atDesk = true;
+	}
+
 	async function work(endHour: number) {
 		shiftEndOpen = false;
 		if (busy || miniGame) return;
@@ -777,7 +788,23 @@
 											</div>
 
 											<div class="flex items-center gap-2 flex-shrink-0">
-												{#if mine}
+												{#if mine && job.id === OFFICE_CAREER && onShift && (officeDay || (!tooHungryToWork && !data.workedToday))}
+													<button onclick={sitDown} disabled={busy !== null} class={PRIMARY_BUTTON}>
+														{busy === 'office' ? 'Clocking in…' : officeDay ? 'Back to your desk' : 'Start the day'}
+													</button>
+													{#if !officeDay}
+														<button onclick={() => (shiftEndOpen = true)} disabled={busy !== null} class={SECONDARY_BUTTON} title="Work the shift without playing it">
+															Coast through
+														</button>
+														<button
+														onclick={quit}
+														disabled={busy !== null}
+														class="px-4 py-2 text-sm text-[var(--text-muted)] border border-transparent rounded-xl hover:border-[var(--error)] hover:text-[var(--error)] disabled:opacity-50 transition"
+													>
+														Quit
+													</button>
+													{/if}
+												{:else if mine}
 													<button
 														onclick={() => (shiftEndOpen = true)}
 														disabled={busy !== null || !onShift || tooHungryToWork || data.workedToday}
@@ -886,6 +913,17 @@
 
 	{#if myJob}
 		<ShiftEndModal bind:show={shiftEndOpen} job={myJob} hour={game.hour} minute={game.minute} onStart={work} />
+	{/if}
+
+	{#if atDesk && data.office}
+		<OfficeDesk
+			{game}
+			office={data.office}
+			onClose={(text) => {
+				atDesk = false;
+				notice = text;
+			}}
+		/>
 	{/if}
 
 	{#if miniGame}

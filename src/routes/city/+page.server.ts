@@ -15,6 +15,7 @@ import { propertyService } from '$lib/server/services/propertyService';
 import { undertowService } from '$lib/server/services/undertowService';
 import { underworldService } from '$lib/server/services/underworldService';
 import { fightService } from '$lib/server/services/fightService';
+import { officeService } from '$lib/server/services/officeService';
 
 
 import { homeLifeService } from '$lib/server/services/homeLifeService';
@@ -96,6 +97,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// The fight club's ladder, and the fight you're in
 	const fightClub = await fightService.view(game);
 
+	// Your desk at the office, and the day you're in the middle of
+	const office = await officeService.view(game, user.id);
+
 	// Today's shift already worked (clocked out early or done)
 	const workedToday = await employmentService.workedToday(game);
 
@@ -127,6 +131,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		underworld,
 		parcels,
 		fightClub,
+		office,
 		homeLife,
 		favours,
 		// Work agreed to by email, done from Do here at its place

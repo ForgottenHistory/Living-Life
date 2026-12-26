@@ -27,6 +27,7 @@ import {
 	WORN_OUT_FATIGUE,
 	WORN_OUT_HUNGER,
 	absMinutes,
+	clampRank,
 	getCareer,
 	getJob,
 	isDuringShift,
@@ -36,7 +37,8 @@ import {
 	nextShift,
 	payFor,
 	promotionNeeds,
-	shiftMinutes
+	shiftMinutes,
+	type Career
 } from '$lib/game/jobs';
 import {
 	BUSK_LUCK,
@@ -62,7 +64,7 @@ export interface HustleResult extends ActionResult {
 }
 
 /** Add `xp` to several skills in turn: the skills column to set. */
-async function gainSkills(game: Game, xp: Partial<Record<SkillId, number>>, scale = 1): Promise<string> {
+export async function gainSkills(game: Game, xp: Partial<Record<SkillId, number>>, scale = 1): Promise<string> {
 	let current = game;
 	for (const [id, amount] of Object.entries(xp) as [SkillId, number][]) {
 		const gained = Math.round(amount * scale);
@@ -260,32 +262,13 @@ class EmploymentService {
 			change += bonus;
 			reasons.push(`+${bonus} for a sharp shift`);
 		}
-		let performance = Math.max(0, Math.min(PERFORMANCE_MAX, game.jobPerformance + change));
-		let rankShifts = game.rankShifts + 1;
-
-		// The career's skills, by the hour worked
-		const skills = await gainSkills(game, career.skillXp, minutes / MINUTES_PER_HOUR);
-
-		// Promotion at the end of the shift, once the next rank's needs are all met
-		let rank = job.rank;
-		let promotedTo: string | null = null;
-		const needs = promotionNeeds({ jobId: game.jobId, jobRank: rank, jobPerformance: performance, rankShifts, skills });
-		if (needs.length > 0 && needs.every((n) => n.met)) {
-			rank += 1;
-			promotedTo = jobAtRank(career, rank).title;
-			performance = PERFORMANCE_AFTER_PROMOTION;
-			rankShifts = 0;
-		}
+		const end = await this.shiftEnd(game, career, { minutes, change, reasons });
 
 		const [updated] = await db
 			.update(games)
 			.set({
 				money: Math.round((game.money + earned) * 100) / 100,
-				jobRank: rank,
-				jobPerformance: performance,
-				jobMisses: 0,
-				rankShifts,
-				skills,
+				...end.set,
 				// The end of a shift may find someone at your workplace (not if you passed out).
 				...(spent.passedOut === null ? await encounterService.roll(userId, game.id, job.locationId, `worked:${job.id}`, spent.set) : NO_ENCOUNTER),
 				...spent.set,
@@ -306,17 +289,7 @@ class EmploymentService {
 			performanceChange: change,
 			createdAt: new Date()
 		});
-		if (promotedTo) {
-			const promoted = jobAtRank(career, rank);
-			await lifeService.log(
-				updated,
-				'career',
-				`Promoted to ${promotedTo} at ${getLocation(job.locationId).name}! ${formatMoney(promoted.hourlyPay)} an hour from now on.`,
-				'good'
-			);
-		}
-		const performanceNote = `Performance ${Math.round(game.jobPerformance)} → ${Math.round(Math.max(0, Math.min(PERFORMANCE_MAX, game.jobPerformance + change)))}${reasons.length > 0 ? ` (${reasons.join(', ')})` : ''}.`;
-		const careerNote = promotedTo ? `${performanceNote} You've been promoted to ${promotedTo}!` : performanceNote;
+		await this.announcePromotion(updated, end.promotedTo);
 
 		// Any encounter that just ended can now be remembered (in the background)
 		memoryService.summariseEnded(gameId, userId);
@@ -328,9 +301,57 @@ class EmploymentService {
 			passedOut: spent.passedOut,
 			minutes,
 			earned,
-			careerNote,
-			promotedTo
+			careerNote: end.note,
+			promotedTo: end.promotedTo
 		};
+	}
+
+	/**
+	 * What the end of a shift comes to for your career: performance, the skills
+	 * by the hour worked, and the promotion once the next rank's needs are all
+	 * met. `shifts` is how many it counts as (a project landed at the office
+	 * counts extra). Returns the columns to set and a line for the notice.
+	 */
+	async shiftEnd(
+		game: Game,
+		career: Career,
+		shift: { minutes: number; change: number; reasons: string[]; shifts?: number }
+	): Promise<{ set: Partial<Game>; promotedTo: string | null; note: string }> {
+		const after = Math.max(0, Math.min(PERFORMANCE_MAX, game.jobPerformance + shift.change));
+		let performance = after;
+		let rankShifts = game.rankShifts + (shift.shifts ?? 1);
+		// The career's skills, by the hour worked
+		const skills = await gainSkills(game, career.skillXp, shift.minutes / MINUTES_PER_HOUR);
+
+		// Promotion at the end of the shift, once the next rank's needs are all met
+		let rank = clampRank(career, game.jobRank);
+		let promotedTo: string | null = null;
+		const needs = promotionNeeds({ jobId: career.id, jobRank: rank, jobPerformance: performance, rankShifts, skills });
+		if (needs.length > 0 && needs.every((n) => n.met)) {
+			rank += 1;
+			promotedTo = jobAtRank(career, rank).title;
+			performance = PERFORMANCE_AFTER_PROMOTION;
+			rankShifts = 0;
+		}
+		const why = shift.reasons.length > 0 ? ` (${shift.reasons.join(', ')})` : '';
+		const note = `Performance ${Math.round(game.jobPerformance)} → ${Math.round(after)}${why}.`;
+		return {
+			set: { jobRank: rank, jobPerformance: performance, jobMisses: 0, rankShifts, skills },
+			promotedTo,
+			note: promotedTo ? `${note} You've been promoted to ${promotedTo}!` : note
+		};
+	}
+
+	/** The feed's line for a promotion, if there was one. */
+	async announcePromotion(game: Game, promotedTo: string | null): Promise<void> {
+		const job = jobFor(game);
+		if (!promotedTo || !job) return;
+		await lifeService.log(
+			game,
+			'career',
+			`Promoted to ${promotedTo} at ${getLocation(job.locationId).name}! ${formatMoney(job.hourlyPay)} an hour from now on.`,
+			'good'
+		);
 	}
 
 	/**
