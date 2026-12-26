@@ -1073,10 +1073,10 @@
 							{:else if app === 'skills'}
 								<SkillsPanel skills={game.skills} day={game.day} hour={game.hour} enrollments={data.enrollments} />
 							{:else if app === 'people'}
-								{#if data.peopleView.coworkers.length === 0 && !data.peopleView.here}
-									<p class={EMPTY}>Nobody yet. Coworkers and regulars show here.</p>
+								{#if data.peopleView.everyone.length === 0}
+									<p class={EMPTY}>Nobody yet. Everyone you meet shows here, with what you find out about them.</p>
 								{/if}
-								<PeoplePanel view={data.peopleView} />
+								<PeoplePanel view={data.peopleView} memories={data.memories} day={game.day} />
 							{:else if app === 'business'}
 								{#if data.business.owned.length === 0}
 									<p class={EMPTY}>You don't own a business. Keystone Realty lists the ones for sale.</p>

@@ -24,6 +24,9 @@ export interface Tie {
 	level: TieLevel;
 }
 
+/** Two characters, whichever way round. */
+export const pairKey = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
+
 /**
  * The read side of what goes on between characters ($lib/game/drama.ts), for
  * Lens, the phone, the city page and the scenarios. Only db, schema and pure
@@ -60,6 +63,12 @@ class TieService {
 			}
 		}
 		return byCharacter;
+	}
+
+	/** The last thing that happened between each two characters in a life, by `pairKey`. */
+	async latest(gameId: number): Promise<Map<string, string>> {
+		const rows = await db.select().from(characterDrama).where(eq(characterDrama.gameId, gameId)).orderBy(asc(characterDrama.id));
+		return new Map((await this.items(rows)).map((i) => [pairKey(i.characterId, i.otherId), i.text]));
 	}
 
 	private async names(ids: number[]): Promise<Map<number, string>> {

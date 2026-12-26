@@ -1,7 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { PageData } from '../../../../routes/apps/social/$types';
 import { timeLabel, weekdayLabel } from '$lib/game/clock';
-import type { DramaTone } from '$lib/game/drama';
 
 /** What Lens gets: the /apps/social page's load, or /api/phone-app/lens. */
 export type LensData = Omit<PageData, 'user'>;
@@ -73,14 +72,6 @@ export function captionParts(text: string): { text: string; tag: boolean }[] {
 		.filter((part) => part !== '')
 		.map((part) => ({ text: part, tag: /^#[A-Za-z0-9_]+$/.test(part) }));
 }
-
-/** A post or story about two characters: what it is, and its colour. */
-export const DRAMA_LABEL: Record<DramaTone, string> = { beef: 'Beef with', love: 'With', truce: 'Made up with' };
-export const DRAMA_TEXT: Record<DramaTone, string> = {
-	beef: 'text-[var(--error)]',
-	love: 'text-[var(--success)]',
-	truce: 'text-[var(--warning)]'
-};
 
 /** Shared look, as the money app's. */
 export const CARD = 'rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]';

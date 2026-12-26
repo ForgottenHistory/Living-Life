@@ -53,7 +53,7 @@ export async function phoneView(game: Game, user: Viewer) {
 		.map((c) => ({ characterId: c.characterId, name: c.name, meetup: c.meetup! }))
 		.sort((a, b) => a.meetup.day - b.meetup.day || a.meetup.hour - b.meetup.hour);
 
-	// Coworkers and this place's regular (peopleService)
+	// Everyone you know, and this place's regular (peopleService)
 	const { peopleService } = await import('./services/peopleService');
 
 	return {

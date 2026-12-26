@@ -47,17 +47,15 @@ export interface TieLevel {
 	/** From this score up. */
 	from: number;
 	label: string;
-	/** "Mara and Kai …" as word gets around that it's come to this. */
-	news: string;
 }
 
 /** Lowest first. */
 export const TIE_LEVELS: readonly TieLevel[] = [
-	{ id: 'enemies', from: -TIE_MAX, label: 'Sworn enemies', news: "can't be in the same room anymore" },
-	{ id: 'rivals', from: -59, label: 'Rivals', news: 'are rivals now' },
-	{ id: 'none', from: -24, label: 'Acquaintances', news: 'are neither friends nor enemies these days' },
-	{ id: 'friends', from: 25, label: 'Friends', news: 'are friends now' },
-	{ id: 'best', from: 60, label: 'Best friends', news: 'are inseparable these days' }
+	{ id: 'enemies', from: -TIE_MAX, label: 'Sworn enemies' },
+	{ id: 'rivals', from: -59, label: 'Rivals' },
+	{ id: 'none', from: -24, label: 'Acquaintances' },
+	{ id: 'friends', from: 25, label: 'Friends' },
+	{ id: 'best', from: 60, label: 'Best friends' }
 ];
 
 export function tieLevel(score: number): TieLevel {

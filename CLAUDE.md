@@ -177,6 +177,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
   LLM fails) and are answered on a card in their thread
   (`/api/phone/[id]/favour`), after which they text back; outcomes get a
   text too (`text_favour_after.txt`). Helping someone move is in Do here.
+  The phone's People app (`everyone`, `PeoplePanel.svelte`) lists everyone
+  you've met or work with and what you've found out: rivalry, friends and
+  rivals, secrets read, memories. **Rivals and drama never go in Activity**
+  (`QUIET_KINDS` in `lifeService.ts`).
 - **City life** (`events.ts`, `news.ts`, `transport.ts`, `wardrobe.ts`,
   `cityLifeService.ts`).
 - **Money** (`stocks.ts`, `finance.ts`, `lottery.ts`, `casino.ts`,
@@ -222,7 +226,7 @@ Read the code for details; these are the entry points and the non-obvious bits.
   characters every half day or so, people you know more often. Each pair has a
   score (`character_ties`) that makes them friends or rivals. Incidents are
   authored data (ids are stored); most become a Lens post with the other one
-  answering. Shown in Lens (The tea, profiles), the News app, as talk
+  answering. Shown in Lens (The tea), the People and News apps, as talk
   overheard at public places, and in scenarios. `tieService` is the read side.
 - **Arcade** (`arcade.ts`, `arcadeService.ts`, `ArcadeApp.svelte`,
   `components/computer/arcade/`): five canvas games on the computer, scored in

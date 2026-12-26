@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { games, lifeEvents } from '../db/schema';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, notInArray } from 'drizzle-orm';
 import type { Game, LifeEvent } from '../db/schema';
 import { formatMoney } from '$lib/game/money';
 import { EVICTION_AFTER, RENT_PERIOD_DAYS, ROUGH_SLEEP_LOCATION_ID, getHome } from '$lib/game/homes';
@@ -16,6 +16,9 @@ import { levelFor, parseSkills, skillLabel, type SkillId } from '$lib/game/skill
  * may be called any number of times. Returns the columns to set, or nothing.
  */
 export type CatchUpHandler = (game: Game, userId: number) => Promise<Partial<Game> | void> | Partial<Game> | void;
+
+/** Kinds of line the feed doesn't show: they're in the phone's People app instead (peopleService.everyone). */
+const QUIET_KINDS = ['rival', 'drama'];
 
 const handlers: { name: string; run: CatchUpHandler }[] = [];
 
@@ -54,12 +57,12 @@ class LifeService {
 		});
 	}
 
-	/** The latest lines of the feed, newest first. */
+	/** The latest lines of the feed, newest first (without QUIET_KINDS). */
 	async recent(gameId: number, limit = 12): Promise<LifeEvent[]> {
 		return db
 			.select()
 			.from(lifeEvents)
-			.where(eq(lifeEvents.gameId, gameId))
+			.where(and(eq(lifeEvents.gameId, gameId), notInArray(lifeEvents.kind, QUIET_KINDS)))
 			.orderBy(desc(lifeEvents.id))
 			.limit(limit);
 	}

@@ -8,7 +8,7 @@ import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { personaService } from './personaService';
 import { peopleService } from './peopleService';
-import { tieService, type Tie } from './tieService';
+import { tieService } from './tieService';
 import { hackGrudgeLine, knowsYouHacked } from './hackTalk';
 import { contactService } from './contactService';
 import { textService } from './textService';
@@ -88,8 +88,7 @@ import {
 	RIVAL_COMMENT_CHANCE,
 	isFriendly,
 	isHostile,
-	type DramaItem,
-	type DramaTone
+	type DramaItem
 } from '$lib/game/drama';
 
 /** A comment as the feed shows it. */
@@ -126,8 +125,6 @@ export interface FeedPost {
 	followersGained: number;
 	/** In your home feed (yours, your contacts', people you follow); the rest show on profiles, Explore and tags. */
 	inFeed: boolean;
-	/** Who else it's about, when it's about something between them (drama.ts). */
-	about: { characterId: number; name: string; tone: DramaTone } | null;
 	comments: FeedComment[];
 }
 
@@ -146,8 +143,6 @@ export interface LensAccount {
 	closeness: string | null;
 	youFollow: boolean;
 	followsYou: boolean;
-	/** Their friends and rivals among the other characters, closest (or worst) first. */
-	ties: Tie[];
 }
 
 /** You, as your profile shows you. */
@@ -411,20 +406,16 @@ class SocialService {
 			.slice(0, SUGGESTED_ACCOUNTS)
 			.map((c) => c.id);
 
-		// Friends, rivals and what's been going on between them
-		const ties = await tieService.all(game.id);
+		// What's been going on between characters
 		const shownPosts = new Set(postIds);
 		const drama = (await tieService.talk(game)).map((d) => ({ ...d, postId: d.postId !== null && shownPosts.has(d.postId) ? d.postId : null }));
-		const aboutPost = await tieService.byPost(postIds);
 
 		// Every account the app might show: feed people, posters, followers, commenters, likers, suggestions
 		const accountIds = new Set<number>([...inFeed, ...follows.map((f) => f.characterId), ...suggested]);
 		for (const p of visible) if (p.characterId !== null) accountIds.add(p.characterId);
 		for (const c of commentRows) if (c.characterId !== null) accountIds.add(c.characterId);
 		for (const l of likeRows) accountIds.add(l.characterId);
-		for (const d of [...drama, ...aboutPost.values()]) accountIds.add(d.characterId).add(d.otherId);
-		// Their friends and rivals too, so those open from a profile
-		for (const id of [...accountIds]) for (const t of ties.get(id) ?? []) accountIds.add(t.characterId);
+		for (const d of drama) accountIds.add(d.characterId).add(d.otherId);
 		const people = accountIds.size
 			? await db
 					.select({
@@ -458,8 +449,7 @@ class SocialService {
 				isContact,
 				closeness: isContact ? relationshipLevel(contactIds.get(p.id) ?? 0).label : null,
 				youFollow,
-				followsYou: isContact || (!!follow && followsYouBy(follow, now)),
-				ties: ties.get(p.id) ?? []
+				followsYou: isContact || (!!follow && followsYouBy(follow, now))
 			};
 		});
 
@@ -470,7 +460,6 @@ class SocialService {
 		};
 		const posts: FeedPost[] = visible.map((post) => {
 			const named = likeRows.filter((l) => l.postId === post.id);
-			const about = aboutPost.get(post.id);
 			return {
 				id: post.id,
 				characterId: post.characterId,
@@ -487,7 +476,6 @@ class SocialService {
 				likedBy: named.map((l) => ({ characterId: l.characterId, name: nameOf(l.characterId) })),
 				followersGained: post.followersGained,
 				inFeed: feedOf(post),
-				about: about ? { characterId: about.otherId, name: about.otherName, tone: about.tone } : null,
 				comments: commentRows
 					.filter((c) => c.postId === post.id)
 					.map((c) => ({

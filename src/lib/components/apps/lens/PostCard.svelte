@@ -4,7 +4,7 @@
 	import { CAPTION_MAX } from '$lib/game/apps';
 	import { PHASE_TEXT } from '$lib/components/game/tones';
 	import { phaseAt, timeLabel } from '$lib/game/clock';
-	import { DRAMA_LABEL, DRAMA_TEXT, ICON_BUTTON, INPUT, agoLabel, captionParts, countLabel, getLens, whenLabel, type LensData, type LensPost } from './shared';
+	import { ICON_BUTTON, INPUT, agoLabel, captionParts, countLabel, getLens, whenLabel, type LensData, type LensPost } from './shared';
 
 	/**
 	 * One post: who and where, the photo (double click to like) or the text
@@ -86,7 +86,6 @@
 			</p>
 			<p class="text-xs text-[var(--text-muted)] truncate" title={whenLabel(post.day, post.hour, post.minute, game.day)}>
 				{#if !post.inFeed}<span class="text-[var(--text-secondary)]">Suggested</span>&nbsp;·&#32;{/if}<span class={PHASE_TEXT[phaseAt(post.hour).id]}>{agoLabel(post.day, post.hour, post.minute, game)}</span> · {post.place}
-				{#if post.about}·&#32;<button type="button" class="{DRAMA_TEXT[post.about.tone]} hover:underline underline-offset-2" onclick={() => lens.openProfile(post.about!.characterId)}>{DRAMA_LABEL[post.about.tone]} {post.about.name}</button>{/if}
 			</p>
 		</div>
 		{#if !post.inFeed && account}

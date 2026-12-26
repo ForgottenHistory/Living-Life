@@ -2,7 +2,7 @@ import { db } from '../db';
 import { characterDrama, characterTies, characters, contacts, coworkers, dramaState, socialFollows } from '../db/schema';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { CharacterTie, Game } from '../db/schema';
-import { lifeService, registerCatchUp } from './lifeService';
+import { registerCatchUp } from './lifeService';
 import { socialService } from './socialService';
 import { tieService } from './tieService';
 import { postingPlaces } from '$lib/game/apps';
@@ -18,7 +18,6 @@ import {
 	DRAMA_TALK_DAYS,
 	clampTie,
 	pickIncident,
-	tieLevel,
 	wakingHours
 } from '$lib/game/drama';
 
@@ -69,7 +68,7 @@ class DramaService {
 		const places = postingPlaces(at.hour);
 		const cast = await this.cast(game, userId, at.day);
 		if (!cast || places.length === 0) return;
-		const { characterId, otherId, known } = cast;
+		const { characterId, otherId } = cast;
 		const before = cast.tie?.score ?? 0;
 
 		const had = await db
@@ -95,12 +94,6 @@ class DramaService {
 			})
 			.returning();
 		const [item] = await tieService.items([row]);
-
-		// People you know becoming friends or falling out reaches you
-		const level = tieLevel(score);
-		if (level.id !== tieLevel(before).id && (known.has(characterId) || known.has(otherId))) {
-			await lifeService.log(game, 'drama', `Word is ${item.name} and ${item.otherName} ${level.news}. ${item.text}`, 'neutral', at);
-		}
 		if (Math.random() < DRAMA_POST_CHANCE) await socialService.postDrama(game, userId, item);
 	}
 
@@ -114,7 +107,7 @@ class DramaService {
 		game: Game,
 		userId: number,
 		day: number
-	): Promise<{ characterId: number; otherId: number; tie: CharacterTie | null; known: Set<number> } | null> {
+	): Promise<{ characterId: number; otherId: number; tie: CharacterTie | null } | null> {
 		const people = (await db.select({ id: characters.id }).from(characters).where(eq(characters.userId, userId)))
 			.map((c) => c.id)
 			// Someone who's with you right now isn't across town arguing
@@ -149,7 +142,7 @@ class DramaService {
 		if (rested.length > 0 && Math.random() < DRAMA_CONTINUE_CHANCE) {
 			const tie = pickWeighted(rested, (t) => weight(t.firstId) * weight(t.secondId));
 			const [characterId, otherId] = Math.random() < 0.5 ? [tie.firstId, tie.secondId] : [tie.secondId, tie.firstId];
-			return { characterId, otherId, tie, known };
+			return { characterId, otherId, tie };
 		}
 		const partners = (id: number) => people.filter((other) => other !== id && !resting(id, other));
 		const free = people.filter((id) => partners(id).length > 0);
@@ -157,7 +150,7 @@ class DramaService {
 		const characterId = pickWeighted(free, weight);
 		const otherId = pickWeighted(partners(characterId), weight);
 		const tie = ties.find((t) => t.firstId === Math.min(characterId, otherId) && t.secondId === Math.max(characterId, otherId)) ?? null;
-		return { characterId, otherId, tie, known };
+		return { characterId, otherId, tie };
 	}
 }
 

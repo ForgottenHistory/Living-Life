@@ -6,20 +6,23 @@ import {
 	coworkers,
 	favours,
 	games,
+	hackFiles,
+	lifeEvents,
 	messages,
 	peopleState,
 	placeVisits,
-	regulars
+	regulars,
+	users
 } from '../db/schema';
 import type { Character, Favour, Game } from '../db/schema';
-import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { memoryService } from './memoryService';
 import { contactService } from './contactService';
 import { rivalService } from './rivalService';
 import { twistTalkLines } from './twistTalk';
-import { tieService } from './tieService';
+import { pairKey, tieService } from './tieService';
 import { fightTalkLines } from './fightTalk';
 import { officeTalkLines } from './officeTalk';
 import { lensTalkLines } from './lensTalk';
@@ -28,7 +31,10 @@ import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
 import { MINUTES_PER_HOUR, hourLabel, weekdayLabel } from '$lib/game/clock';
-import { getJob } from '$lib/game/jobs';
+import { isAppMatch, isLensContact, metLabel } from '$lib/game/apps';
+import { isWrongNumberContact } from '$lib/game/unknownNumbers';
+import type { TieLevel } from '$lib/game/drama';
+import { getCareer, getJob } from '$lib/game/jobs';
 import { spendTime } from '$lib/game/needs';
 import { formatMoney } from '$lib/game/money';
 import { MEETUP_WAIT_HOURS, meetupOf } from '$lib/game/meetups';
@@ -90,10 +96,31 @@ export interface FavourView {
 	amount: number | null;
 }
 
-/** The city page's "People around here" panel. */
+/** Someone in the People app: everything you've found out about them. */
+export interface PersonView {
+	/** Null for a coworker you've yet to meet (Anonymous strangers), as are the name and image. */
+	characterId: number | null;
+	name: string | null;
+	image: string | null;
+	/** "Met at Corner Café", "Matched on Spark"; null for a coworker you've never talked to. */
+	met: string | null;
+	/** The last time you ran into each other. */
+	lastSeen: { day: number; place: string } | null;
+	/** Points, for people in your phone. */
+	relationship: number | null;
+	work: { place: string; former: boolean }[];
+	regularAt: { place: string; hours: string }[];
+	/** They're your rival (underworld), and the last they did about it. */
+	rival: { kind: 'promotion' | 'standing'; place: string | null; how: string | null; latest: string | null } | null;
+	/** Their friends and rivals among the other characters, and the last thing between them. */
+	ties: { name: string; level: TieLevel; latest: string | null }[];
+	/** Secrets of theirs you've read on their devices (Blackout). */
+	secrets: string[];
+}
+
+/** The People app: everyone you know, and the place you're at. */
 export interface PeopleView {
-	coworkers: { name: string | null; current: boolean }[];
-	jobPlace: string | null;
+	everyone: PersonView[];
 	here: {
 		visits: number;
 		youAreRegular: boolean;
@@ -808,21 +835,106 @@ class PeopleService {
 
 	// ── City page ──
 
-	/** Your coworkers and this place's regular, for the city page (names hidden for strangers). */
-	async cityView(game: Game, userId: number, isStranger: (characterId: number) => Promise<boolean>): Promise<PeopleView> {
-		const job = getJob(game.jobId);
-		const staff = job
+	/**
+	 * Everyone you've met in this life (or have in your phone, or work with),
+	 * closest first, then whoever you saw last, with what you've found out.
+	 */
+	private async everyone(game: Game, userId: number): Promise<PersonView[]> {
+		const [user] = await db.select({ anonymous: users.anonymousStrangers }).from(users).where(eq(users.id, userId)).limit(1);
+		const talks = await db
+			.select({
+				characterId: conversations.characterId,
+				isText: conversations.isTextThread,
+				locationId: conversations.encounterLocationId,
+				day: conversations.encounterDay
+			})
+			.from(conversations)
+			.where(eq(conversations.gameId, game.id))
+			.orderBy(asc(conversations.id));
+		const phone = new Map((await db.select().from(contacts).where(eq(contacts.gameId, game.id))).map((c) => [c.characterId, c]));
+		const staff = await db.select().from(coworkers).where(eq(coworkers.gameId, game.id)).orderBy(asc(coworkers.id));
+		const regularRows = await db.select().from(regulars).where(eq(regulars.gameId, game.id));
+		const rival = await rivalService.get(game.id);
+		const [lastJab] = rival
 			? await db
-					.select({ characterId: coworkers.characterId, name: characters.name, leftDay: coworkers.leftDay })
-					.from(coworkers)
-					.innerJoin(characters, eq(characters.id, coworkers.characterId))
-					.where(and(eq(coworkers.gameId, game.id), eq(coworkers.jobId, job.id), isNull(coworkers.leftDay)))
+					.select({ text: lifeEvents.text })
+					.from(lifeEvents)
+					.where(and(eq(lifeEvents.gameId, game.id), eq(lifeEvents.kind, 'rival')))
+					.orderBy(desc(lifeEvents.id))
+					.limit(1)
 			: [];
-		const view: PeopleView = {
-			coworkers: await Promise.all(staff.map(async (s) => ({ name: (await isStranger(s.characterId)) ? null : s.name, current: true }))),
-			jobPlace: job ? getLocation(job.locationId).name : null,
-			here: null
-		};
+		const secrets = await db
+			.select({ characterId: hackFiles.characterId, secret: hackFiles.secret })
+			.from(hackFiles)
+			.where(
+				and(
+					eq(hackFiles.gameId, game.id),
+					eq(hackFiles.kind, 'secret'),
+					eq(hackFiles.pending, false),
+					lte(hackFiles.readyAt, absoluteMinutes(game))
+				)
+			)
+			.orderBy(asc(hackFiles.id));
+		const ties = await tieService.all(game.id);
+		const latest = await tieService.latest(game.id);
+
+		const met = new Set([...talks.map((t) => t.characterId), ...phone.keys()]);
+		const ids = new Set([...met, ...staff.filter((s) => s.leftDay === null).map((s) => s.characterId)]);
+		if (ids.size === 0) return [];
+		const rows = await db
+			.select({ id: characters.id, name: characters.name, thumbnail: characters.thumbnailData, image: characters.imageData })
+			.from(characters)
+			.where(inArray(characters.id, [...ids]));
+
+		return rows
+			.map((c): PersonView => {
+				const stranger = !!user?.anonymous && !met.has(c.id);
+				const contact = phone.get(c.id);
+				const encounters = talks.filter((t) => t.characterId === c.id && !t.isText && t.locationId !== null);
+				const last = encounters.findLast((e) => e.day !== null);
+				const rivalCareer = rival ? getCareer(rival.jobId) : null;
+				// Met through an app or a wrong number, that's how; else the first time you ran into them
+				const viaPhone = contact && (isAppMatch(contact.locationId) || isLensContact(contact.locationId) || isWrongNumberContact(contact.locationId));
+				const metAt = viaPhone ? contact.locationId : (encounters[0]?.locationId ?? contact?.locationId);
+				return {
+					characterId: stranger ? null : c.id,
+					name: stranger ? null : c.name,
+					image: stranger ? null : c.thumbnail || c.image,
+					met: metAt ? metLabel(metAt) : null,
+					lastSeen: last ? { day: last.day!, place: getLocation(last.locationId!).name } : null,
+					relationship: contact?.relationship ?? null,
+					work: staff
+						.filter((s) => s.characterId === c.id)
+						.map((s) => ({ place: getLocation(s.locationId).name, former: s.leftDay !== null })),
+					regularAt: stranger
+						? []
+						: regularRows
+								.filter((r) => r.characterId === c.id)
+								.map((r) => ({ place: getLocation(r.locationId).name, hours: regularHoursLabel(r) })),
+					rival:
+						rival?.characterId === c.id
+							? {
+									kind: rival.kind,
+									place: rivalCareer ? getLocation(rivalCareer.locationId).name : null,
+									how: rival.resolvedDay !== null ? (rival.resolvedHow ?? 'came out on top') : null,
+									latest: lastJab?.text ?? null
+								}
+							: null,
+					ties: stranger
+						? []
+						: (ties.get(c.id) ?? []).map((t) => ({ name: t.name, level: t.level, latest: latest.get(pairKey(c.id, t.characterId)) ?? null })),
+					secrets: secrets.filter((f) => f.characterId === c.id && f.secret).map((f) => f.secret)
+				};
+			})
+			.sort(
+				(a, b) =>
+					Number(b.relationship !== null) - Number(a.relationship !== null) || (b.relationship ?? 0) - (a.relationship ?? 0) || (b.lastSeen?.day ?? 0) - (a.lastSeen?.day ?? 0) || (a.name ?? '~').localeCompare(b.name ?? '~')
+			);
+	}
+
+	/** Everyone you know, and this place's regular (names hidden for strangers). */
+	async cityView(game: Game, userId: number, isStranger: (characterId: number) => Promise<boolean>): Promise<PeopleView> {
+		const view: PeopleView = { everyone: await this.everyone(game, userId), here: null };
 		const place = getLocation(game.locationId);
 		if (place.isPublic) {
 			const regular = await this.regularAt(game.id, userId, place.id);
