@@ -25,10 +25,20 @@ WHAT TO WRITE: {{ask}}
 The file gives away ONE secret: something {{char}} has told nobody, or only
 the one person in the file.
 - What it's like: {{like}}
-- What it's about: {{subject}}.
-- Make it {{char}}'s own: work out how somebody like the person above would end
-  up there, with their job, their habits and the people around them. If the
-  subject can't fit them, take the closest thing of the same weight that does.
+- What it's about, whichever ONE of these comes most naturally to {{char}}:
+{{subject}}
+- WHO {{char}} IS comes first, before the mood and the subject. Everything
+  written there is true, in private too: their nature, what they want, how they
+  treat people, what they are good at. It is not a front, unless it says so.
+- So the secret is more of {{char}}, never the opposite. It grows out of
+  something written there, taken further, gone wrong, or seen up close: what
+  they did because they are like that. Wrong: the proud one secretly grovels,
+  the cruel one is secretly sweet, the flirt is secretly shy, the expert
+  secretly can't do it. Somebody who knows {{char}} well should think "of course
+  they did", not "that can't be them".
+- The mood is how it lands on the reader, not a new personality. {{char}} acts,
+  thinks and writes in it as they always do. If none of the subjects fit them,
+  take another of the same weight that does.
 - Keep to that mood, whatever the secrets already found are like. A small secret
   stays small: no crime, no cruelty, nobody hurt. A dark one isn't softened.
 - Not pills or poison in somebody's food or drink: that's everybody's first idea.
@@ -59,6 +69,7 @@ the one person in the file.
 - Everyone in it is an adult. Nothing sexually explicit.
 
 Output exactly this, and nothing else:
+FROM: <what in WHO {{char}} IS the secret grows out of, a few words>
 SECRET: <the secret in one plain sentence about {{char}}, third person, under 25 words>
 FILE:
 <the file>

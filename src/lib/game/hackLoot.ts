@@ -390,14 +390,16 @@ export interface SecretKind {
 	weight: number;
 	/** How it should land. */
 	like: string;
-	/** What it's about: one of these. */
+	/** What it's about: a private file's writer picks from a few of these, a paper gets one. */
 	about: readonly string[];
 }
 
 /**
  * What sort of secret a private file holds, dealt per file: left to itself the
  * writer always picks the same sort. About half are small and human, so that
- * the dark ones still come as a shock.
+ * the dark ones still come as a shock. A subject must never ask for the opposite
+ * of who somebody is (a secret front, a hidden other side): the writer takes it
+ * literally, and the file stops being about them.
  */
 export const SECRET_KINDS: readonly SecretKind[] = [
 	{
@@ -406,11 +408,11 @@ export const SECRET_KINDS: readonly SecretKind[] = [
 		about: [
 			'a petty feud or revenge they are quietly carrying on',
 			'a small lie that got out of hand and now has to be kept up',
-			'something they claim to be good at or to love, and can\'t do or can\'t stand',
+			'a small thing they once said they could do, and now have to keep faking',
 			'a silly habit or ritual they would deny',
 			'a competition nobody else knows they are in',
 			'something of somebody else\'s that they broke, lost or ate, and how they covered it up',
-			'a guilty pleasure that doesn\'t go with how people see them',
+			'a guilty pleasure, and the trouble they go to for it',
 			'an absurd plan they are serious about'
 		]
 	},
@@ -434,7 +436,7 @@ export const SECRET_KINDS: readonly SecretKind[] = [
 			'a crush or fixation on somebody who would be appalled to know, and the pathetic thing they did about it',
 			'a problem with their body or their hygiene that they go to absurd lengths to hide',
 			'begging: how low they went to get somebody or something back, and the answer they got',
-			'a fake version of themselves they keep up for others, and how sad the real one is next to it',
+			'something about their life that they exaggerate to everyone, and what it is really like',
 			'something they do when they are alone that nobody could explain if they were walked in on',
 			'the time they lost control of themselves in front of others, and what they claimed had happened',
 			'what they secretly pay for, and how much, to feel wanted or important',

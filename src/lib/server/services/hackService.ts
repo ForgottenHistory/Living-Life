@@ -105,6 +105,9 @@ export const markKey = (markId: string) => `m:${markId}`;
 /** How many of the files you took last count as seen, whoever they were from. */
 const LATELY = 8;
 
+/** Subjects the writer of a private file gets to pick from. */
+const SUBJECT_CHOICES = 3;
+
 /** Files the Content LLM is on right now, so a page load doesn't ask twice. */
 const writing = new Set<number>();
 
@@ -766,11 +769,13 @@ class HackService {
 		return db.insert(hackFiles).values(values).returning();
 	}
 
-	/** What the next file is like (by weight) and about. */
-	private dealKind(kinds: readonly SecretKind[]): { like: string; subject: string } {
+	/** What the next file is like (by weight) and about: one subject, or a list of `choices` for the writer to pick from. */
+	private dealKind(kinds: readonly SecretKind[], choices = 1): { like: string; subject: string } {
 		const all = kinds.flatMap((kind) => Array<SecretKind>(kind.weight).fill(kind));
 		const { like, about } = all[randomInt(0, all.length)];
-		return { like, subject: about[randomInt(0, about.length)] };
+		const left = [...about];
+		const dealt = Array.from({ length: Math.min(choices, left.length) }, () => left.splice(randomInt(0, left.length), 1)[0]);
+		return { like, subject: choices === 1 ? dealt[0] : dealt.map((subject) => `  - ${subject}`).join('\n') };
 	}
 
 	/**
@@ -815,7 +820,8 @@ class HackService {
 					known: known.map((k) => `- ${k.secret}`).join('\n'),
 					ask: personalFile(fileId).ask,
 					barely: barely ? 'yes' : '',
-					...this.dealKind(fileId === 'about_you' ? ABOUT_YOU_KINDS[barely ? 'barely' : 'known'] : SECRET_KINDS)
+					// A few subjects, so there's one that suits them
+					...this.dealKind(fileId === 'about_you' ? ABOUT_YOU_KINDS[barely ? 'barely' : 'known'] : SECRET_KINDS, SUBJECT_CHOICES)
 				};
 				// Twice: a card's own text has {{char}} and {{user}} in it too
 				const fill = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m));
