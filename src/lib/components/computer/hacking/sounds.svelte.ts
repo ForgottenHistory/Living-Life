@@ -68,3 +68,11 @@ export const traced = () => {
 };
 /** Out, line dead. */
 export const hangUp = () => tone(700, { type: 'triangle', dur: 0.35, gain: 0.1, to: 120 });
+/** An echo's pad: each has its own note, up a scale that always sounds right. */
+export const pad = (i: number) => tone(220 * 2 ** ([0, 3, 5, 7, 10][i % 5] / 12 + Math.floor(i / 5)), { type: 'triangle', dur: 0.26, gain: 0.13 });
+/** Something caught, stopped or squashed. */
+export const catchIt = (step = 0) => tone(620 + step * 70, { type: 'square', dur: 0.06, gain: 0.05, to: 900 + step * 90 });
+/** Something hit you. */
+export const thud = () => tone(120, { type: 'square', dur: 0.16, gain: 0.12, to: 45 });
+/** They're in your computer. */
+export const intruder = () => [0, 0.2, 0.4, 0.6].forEach((at, i) => tone(i % 2 ? 330 : 494, { type: 'sawtooth', at, dur: 0.19, gain: 0.09 }));

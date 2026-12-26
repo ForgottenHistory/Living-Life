@@ -250,7 +250,7 @@
 							<section class="hack-panel p-4 flex flex-wrap items-center gap-4">
 								<div class="flex-1 min-w-60">
 									<h3 class="font-bold hack-cyan">{PRACTICE_MARK.name}</h3>
-									<p class="text-xs hack-dim mt-0.5">{PRACTICE_MARK.about} Good for learning the three kinds of lock.</p>
+									<p class="text-xs hack-dim mt-0.5">{PRACTICE_MARK.about} All eight kinds of lock are in it, and everything that can hit you back.</p>
 								</div>
 								<button type="button" class={you.hacks === 0 ? 'hack-btn' : 'hack-btn-alt'} disabled={city.busy() !== null} onclick={() => start({ markId: PRACTICE_MARK.id })}>Practise</button>
 							</section>

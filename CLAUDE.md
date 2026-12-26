@@ -224,14 +224,19 @@ Read the code for details; these are the entry points and the non-obvious bits.
 - **Hacking and the dark market** (`hacking.ts`, `hackMarks.ts`, `undertow.ts`,
   `hackService.ts`, `undertowService.ts`, `HackApp.svelte`,
   `UndertowApp.svelte`): two computer-only apps. A hack is a network of locked
-  machines (three kinds of lock) against a trace that runs in **real time on
+  machines (eight kinds of lock: three in `hacking.ts`, the rest in
+  `hackLocks.ts`; dealt by turns from `LOCK_FAMILIES`, so software for one kind
+  stays worth it) against a trace that runs in **real time on
   the server's clock**; the pure reducer `hackStep` moves the state in
   `hack_sessions`, and `hackView` is all the client gets (**never send the
   password or closed machines' contents**). Each hack is dealt anew by
   `startHack` from the data in `hackLoot.ts` (private files, bulk data, papers,
   moments, surprises such as a machine off the map), passing over what you had
   lately; a mark's papers beyond its authored ones are written by
-  `content_hack_paper.txt`. A new one is only data. What you took is only yours if you
+  `content_hack_paper.txt`. A new one is only data. As you open a machine somebody may hit back (`hackAttacks.ts`,
+  `HitBack.svelte`): a few seconds' game over the whole app, played in the
+  browser, never during a lock or with a watchdog. The practice box has every
+  lock and attack. What you took is only yours if you
   disconnect before 100%; the in-game time is spent then. The computer's `power`
   sets the targets, trace, copy speed and leech slots (`RIG`). Stolen files are
   decrypted one at a time in game time (`hack_files.readyAt`). Stolen private

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { signalMatched, waveOff, waveY, type SignalLock, type Wave } from '$lib/game/hacking';
+	import { hackColors } from './draw';
 
 	/**
 	 * An encrypted signal: bring your wave over theirs with three dials, then
@@ -23,9 +24,7 @@
 	onMount(() => {
 		const g = canvas?.getContext('2d');
 		if (!canvas || !g) return;
-		const css = getComputedStyle(document.documentElement);
-		const colour = (name: string) => css.getPropertyValue(`--hack-${name}`).trim();
-		const [green, cyan, line] = [colour('green'), colour('cyan'), colour('line')];
+		const { green, cyan, line } = hackColors(['green', 'cyan', 'line']);
 		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		let frame = 0;
 		const draw = (now: number) => {
