@@ -233,6 +233,7 @@ class HackService {
 				rank: hackerRank(hacker.rep).label,
 				hacks: hacker.hacks,
 				traced: hacker.traced,
+				autoDeleteSold: hacker.autoDeleteSold,
 				level: rig.level,
 				slots: rigOf(rig.power).slots
 			},
@@ -910,6 +911,7 @@ class HackService {
 			await settle('sold');
 			const price = salePrice(game.id, game.day, file.kind, file.value);
 			await pay(price);
+			if (hacker.autoDeleteSold && !file.saved) await db.delete(hackFiles).where(eq(hackFiles.id, file.id));
 			return { outcome: `${demand(game.id, game.day, file.kind).buyer} paid ${veil(price)}.` };
 		}
 		if (file.kind !== 'secret' || file.characterId === null) throw new GameActionError("There's nobody to use that on", 400);
@@ -956,6 +958,14 @@ class HackService {
 		const at = await this.atRig(gameId, userId);
 		if (!at) return null;
 		await db.delete(hackFiles).where(and(eq(hackFiles.gameId, at.game.id), eq(hackFiles.state, 'sold'), eq(hackFiles.saved, false)));
+		return { ok: true };
+	}
+
+	/** Whether files are deleted as soon as they're sold (the ones sold before stay). No time passes. */
+	async setAutoDelete(gameId: number, userId: number, on: boolean): Promise<{ ok: true } | null> {
+		const at = await this.atRig(gameId, userId);
+		if (!at) return null;
+		await db.update(hackers).set({ autoDeleteSold: on }).where(eq(hackers.gameId, at.game.id));
 		return { ok: true };
 	}
 

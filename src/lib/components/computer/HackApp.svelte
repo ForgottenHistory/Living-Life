@@ -202,7 +202,7 @@
 
 			<div class="flex-1 min-h-0">
 				{#if tab === 'vault'}
-					<Vault gameId={game.id} files={data.files} />
+					<Vault gameId={game.id} files={data.files} autoDelete={you.autoDeleteSold} />
 				{:else}
 					<div class="h-full overflow-y-auto p-5 space-y-6">
 						{#if tab === 'targets'}

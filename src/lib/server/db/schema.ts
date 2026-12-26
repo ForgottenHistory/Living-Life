@@ -1742,7 +1742,9 @@ export const hackers = sqliteTable('hackers', {
 	traced: integer('traced').notNull().default(0),
 	fedDay: integer('fed_day').notNull(),
 	lastMark: text('last_mark'),
-	lastMarkDay: integer('last_mark_day')
+	lastMarkDay: integer('last_mark_day'),
+	// The Vault's checkbox: a file is deleted as soon as it's sold (unless it's saved)
+	autoDeleteSold: integer('auto_delete_sold', { mode: 'boolean' }).notNull().default(false)
 });
 
 export type Hacker = typeof hackers.$inferSelect;

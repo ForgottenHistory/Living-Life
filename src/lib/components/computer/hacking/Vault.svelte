@@ -7,7 +7,16 @@
 	import { bad, good, tick } from './sounds.svelte';
 
 	/** Everything you've stolen, to read, and what you can do with it. */
-	let { gameId, files }: { gameId: number; files: FileView[] } = $props();
+	let {
+		gameId,
+		files,
+		autoDelete
+	}: {
+		gameId: number;
+		files: FileView[];
+		/** Files are deleted as soon as they're sold. */
+		autoDelete: boolean;
+	} = $props();
 
 	const city = getCityActions();
 
@@ -47,12 +56,23 @@
 		good();
 	}
 
+	async function setAutoDelete(box: HTMLInputElement) {
+		const result = await city.act('files:auto', `/api/games/${gameId}/computer/hack/file/auto`, { on: box.checked });
+		if (result) return tick();
+		box.checked = autoDelete;
+		bad();
+	}
+
+	// What a sale made, when the file went with it
+	let gone = $derived(outcome && !files.some((f) => f.id === outcome!.id) ? outcome.text : null);
+
 	/** The shape of a file still being decrypted. */
 	const SCRAMBLE = '################ ###### ########\n#### ########## ##### ####\n############ ######## #########\n###### #### ##############';
 </script>
 
 {#if files.length === 0}
-	<div class="h-full flex items-center justify-center p-8">
+	<div class="h-full flex flex-col items-center justify-center gap-4 p-8">
+		{#if gone}<p class="text-sm hack-cyan" role="status">{gone}</p>{/if}
 		<p class="text-sm hack-dim text-center max-w-sm">Empty. What you copy off other people's machines ends up here: their messages, their notes, the things they search for at night.</p>
 	</div>
 {:else}
@@ -64,9 +84,15 @@
 					<button type="button" class="{showSaved ? 'hack-btn' : 'hack-btn-alt'} flex-1" aria-pressed={showSaved} onclick={() => ((showSaved = true), tick())}>Saved ({saved.length})</button>
 				</div>
 			{/if}
-			{#if sold > 0 && !showSaved}
-				<div class="flex-shrink-0 px-4 py-2 border-b border-[var(--hack-line)]">
-					<button type="button" class="hack-btn-alt hack-btn-danger w-full" disabled={city.busy() !== null} onclick={clearSold}>Delete sold files ({sold})</button>
+			{#if !showSaved}
+				<div class="flex-shrink-0 px-4 py-2 space-y-2 border-b border-[var(--hack-line)]">
+					<label class="flex items-center gap-2 text-xs hack-dim cursor-pointer" title="Saved files are kept">
+						<input type="checkbox" class="w-4 h-4 accent-[var(--hack-green)]" checked={autoDelete} disabled={city.busy() !== null} onchange={(e) => setAutoDelete(e.currentTarget)} />
+						Auto-delete sold files
+					</label>
+					{#if sold > 0}
+						<button type="button" class="hack-btn-alt hack-btn-danger w-full" disabled={city.busy() !== null} onclick={clearSold}>Delete sold files ({sold})</button>
+					{/if}
 				</div>
 			{/if}
 			<ul class="flex-1 min-h-0 overflow-y-auto">
@@ -104,6 +130,7 @@
 		</div>
 		{#if open}
 			<div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
+				{#if gone}<p class="text-sm hack-cyan" role="status">{gone}</p>{/if}
 				<div class="flex items-start gap-4">
 					{#if open.image}<img src={open.image} alt="" class="hack-photo w-16 h-16 rounded object-cover object-top" />{/if}
 					<div class="min-w-0">
