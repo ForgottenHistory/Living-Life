@@ -134,7 +134,7 @@ export const NOISE = {
 	tripped: 5,
 	missedGap: 4,
 	/** Grabbed the wrong codes from a stream, or none in time. */
-	lostStream: 5,
+	lostStream: 3,
 	/** They got into your computer, or you threw them out. */
 	attacked: 14,
 	repelled: -4,
@@ -771,7 +771,7 @@ export type HackStep =
 	| { do: 'echo'; pads: number[] }
 	| { do: 'tread'; square: number }
 	| { do: 'spin'; angle: number }
-	/** Where in the stream the codes start; null when time ran out. */
+	/** Any one of the codes in the stream; null when time ran out. */
 	| { do: 'catch'; at: number | null }
 	| { do: 'defend'; won: boolean }
 	| { do: 'eject' }

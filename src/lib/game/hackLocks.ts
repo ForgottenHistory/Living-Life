@@ -257,16 +257,16 @@ export function inGap(ring: SpinRing, angle: number): boolean {
 	return off <= ring.width / 2;
 }
 
-// ── Stream: find four codes in a row in a sliding wall of them ──
+// ── Stream: find four codes in a row in a wall that moves up a line at a time ──
 
 export interface StreamLock {
 	kind: 'stream';
 	cols: number;
-	/** The wall, row by row; the end carries on at the start. */
+	/** The wall, row by row; the bottom line comes after the top one. */
 	codes: string[];
-	/** The ones to find, standing in a row once. */
+	/** The ones to find, standing side by side on one line, once. */
 	need: string[];
-	/** How long you have, and how often it all slides on a square. */
+	/** How long you have, and how often it all moves up a line. */
 	ms: number;
 	slideMs: number;
 	/** Rounds done, and how many there are. */
@@ -274,43 +274,41 @@ export interface StreamLock {
 	of: number;
 }
 export const STREAM_NEED = 4;
-const STREAM_ROUNDS = 3;
-const STREAM_SIZE: Record<Tier, readonly [cols: number, rows: number]> = { 1: [10, 6], 2: [12, 7], 3: [12, 8] };
-const STREAM_MS: Record<Tier, number> = { 1: 24_000, 2: 22_000, 3: 20_000 };
-const STREAM_SLIDE: Record<Tier, number> = { 1: 1200, 2: 1000, 3: 850 };
-/** Each round has this much of the last one's time, and slides that much sooner. */
-const STREAM_FASTER = 0.9;
-/** Rows that begin like the right one and go wrong. */
-const STREAM_LOOKALIKES: Record<Tier, number> = { 1: 4, 2: 6, 3: 8 };
+const STREAM_ROUNDS: Record<Tier, number> = { 1: 2, 2: 3, 3: 3 };
+const STREAM_SIZE: Record<Tier, readonly [cols: number, rows: number]> = { 1: [8, 5], 2: [8, 6], 3: [9, 7] };
+const STREAM_MS: Record<Tier, number> = { 1: 40_000, 2: 36_000, 3: 32_000 };
+const STREAM_SLIDE: Record<Tier, number> = { 1: 4000, 2: 3200, 3: 2500 };
+/** Places that begin like the right one and go wrong, and how many codes in at the latest. */
+const STREAM_LOOKALIKES: Record<Tier, readonly [count: number, codes: number]> = { 1: [2, 2], 2: [3, 2], 3: [4, 3] };
 const HARMONIZER_STREAM = 1.3;
 const TAILWIND_SLIDE = 2;
 
-/** Where the wanted codes stand, however often. */
-const standing = (codes: readonly string[], need: readonly string[]) =>
-	codes.flatMap((_, at) => (need.every((code, i) => codes[(at + i) % codes.length] === code) ? [at] : []));
+/** Where the wanted codes stand on one line, however often. */
+const standing = (codes: readonly string[], need: readonly string[], cols: number) =>
+	codes.flatMap((_, at) => (at % cols <= cols - need.length && need.every((code, i) => codes[at + i] === code) ? [at] : []));
 
 export function makeStream(tier: Tier, rig: Rig, rng: Rng, done = 0): StreamLock {
 	const [cols, rows] = STREAM_SIZE[tier];
-	const size = cols * rows;
 	const code = () => between(16, 255, rng).toString(16).toUpperCase();
-	const pace = STREAM_FASTER ** done;
 	while (true) {
-		const codes = Array.from({ length: size }, code);
+		const codes = Array.from({ length: cols * rows }, code);
 		const need = Array.from({ length: STREAM_NEED }, code);
-		const put = (at: number, what: readonly string[]) => what.forEach((c, i) => { codes[(at + i) % size] = c; });
-		for (let i = 0; i < STREAM_LOOKALIKES[tier]; i++) put(between(0, size - 1, rng), need.slice(0, between(2, STREAM_NEED - 1, rng)));
-		put(between(0, size - 1, rng), need);
-		if (standing(codes, need).length !== 1) continue;
+		const put = (what: readonly string[]) => codes.splice(between(0, rows - 1, rng) * cols + between(0, cols - what.length, rng), what.length, ...what);
+		const [count, most] = STREAM_LOOKALIKES[tier];
+		for (let i = 0; i < count; i++) put(need.slice(0, between(2, most, rng)));
+		put(need);
+		if (standing(codes, need, cols).length !== 1) continue;
 		return {
 			kind: 'stream',
 			cols,
 			codes,
 			need,
-			ms: Math.round(STREAM_MS[tier] * pace * (rig.tools.includes('harmonizer') ? HARMONIZER_STREAM : 1)),
-			slideMs: Math.round(STREAM_SLIDE[tier] * pace * (rig.tools.includes('tailwind') ? TAILWIND_SLIDE : 1)),
+			ms: Math.round(STREAM_MS[tier] * (rig.tools.includes('harmonizer') ? HARMONIZER_STREAM : 1)),
+			slideMs: STREAM_SLIDE[tier] * (rig.tools.includes('tailwind') ? TAILWIND_SLIDE : 1),
 			done,
-			of: STREAM_ROUNDS
+			of: STREAM_ROUNDS[tier]
 		};
 	}
 }
-export const caught = (lock: StreamLock, at: number) => standing(lock.codes, lock.need).includes(at);
+/** Whether the code at `at` is one of the ones to find, where they stand together. */
+export const caught = (lock: StreamLock, at: number) => standing(lock.codes, lock.need, lock.cols).some((from) => at >= from && at < from + lock.need.length);
