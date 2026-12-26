@@ -28,8 +28,8 @@ function parseStep(body: Record<string, unknown>): HackStep | null {
 			return Number.isInteger(body.square) ? { do: 'tread', square: body.square as number } : null;
 		case 'spin':
 			return Number.isFinite(body.angle) ? { do: 'spin', angle: body.angle as number } : null;
-		case 'fly':
-			return isNumbers([body.hits]) ? { do: 'fly', hits: body.hits as number } : null;
+		case 'catch':
+			return body.at === null || isNumbers([body.at]) ? { do: 'catch', at: body.at as number | null } : null;
 		case 'defend':
 			return typeof body.won === 'boolean' ? { do: 'defend', won: body.won } : null;
 		case 'kill':
