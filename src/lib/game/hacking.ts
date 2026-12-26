@@ -75,8 +75,8 @@ export type Tier = 1 | 2 | 3;
 /** What the computer's power (1-3) gives you. */
 export const RIG: Record<number, { time: number; speed: number; buffer: number; slots: number }> = {
 	1: { time: 1, speed: 1, buffer: 5, slots: 1 },
-	2: { time: 1.25, speed: 1.6, buffer: 6, slots: 3 },
-	3: { time: 1.5, speed: 2.4, buffer: 7, slots: 6 }
+	2: { time: 1.15, speed: 1.6, buffer: 6, slots: 3 },
+	3: { time: 1.3, speed: 2.4, buffer: 7, slots: 6 }
 };
 export const rigOf = (power: number) => RIG[power] ?? RIG[1];
 
@@ -108,11 +108,13 @@ export interface Rig {
 // ── The trace ──
 
 /** Milliseconds until you're traced, before anything helps. */
-export const TRACE_MS = 220_000;
+export const TRACE_MS = 200_000;
+/** Better guarded targets find you sooner. */
+export const TRACE_TIER: Record<Tier, number> = { 1: 1, 2: 0.95, 3: 0.85 };
 /** Each Hacking level adds this share. */
-export const TRACE_PER_LEVEL = 0.03;
+export const TRACE_PER_LEVEL = 0.02;
 /** The VPN and the mesh add this share (the best one you own counts). */
-export const TRACE_TOOL: Partial<Record<ToolId, number>> = { vpn: 0.2, mesh: 0.45 };
+export const TRACE_TOOL: Partial<Record<ToolId, number>> = { vpn: 0.15, mesh: 0.3 };
 /** At full police heat they find you this much sooner. */
 export const TRACE_HEAT_CUT = 0.35;
 /** Practice gives you all the time you need. */
@@ -143,9 +145,9 @@ export const NOISE = {
 	cameras: -15
 } as const;
 
-export function traceMs(rig: Rig): number {
+export function traceMs(rig: Rig, tier: Tier): number {
 	const tool = Math.max(0, ...rig.tools.map((t) => TRACE_TOOL[t] ?? 0));
-	return Math.round(TRACE_MS * rigOf(rig.power).time * (1 + TRACE_PER_LEVEL * rig.level) * (1 + tool) * (1 - (TRACE_HEAT_CUT * rig.heat) / 100));
+	return Math.round(TRACE_MS * TRACE_TIER[tier] * rigOf(rig.power).time * (1 + TRACE_PER_LEVEL * rig.level) * (1 + tool) * (1 - (TRACE_HEAT_CUT * rig.heat) / 100));
 }
 
 /** A process that sniffs you out unless you type `kill <pid>` in time. */
@@ -712,7 +714,7 @@ export function startHack(target: HackTarget, rig: Rig, rng: Rng = Math.random):
 		objective: n.id === jobAt,
 		open: false
 	}));
-	const limitMs = practice ? PRACTICE_TRACE_MS : traceMs(rig);
+	const limitMs = practice ? PRACTICE_TRACE_MS : traceMs(rig, tier);
 	return {
 		name: target.name,
 		tier,

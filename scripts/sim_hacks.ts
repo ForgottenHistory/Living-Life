@@ -91,7 +91,7 @@ for (const tier of TIERS) {
 			if (s.at === 'laptop') { opened++; break; }
 		}
 	}
-	console.log(tier, `${((solvable / grids) * 100).toFixed(1)}%`.padStart(14), `${((opened / words) * 100).toFixed(0)}%`.padStart(16), ' '.repeat(12), [1, 2, 3].map((p) => Math.round(traceMs(rig(p, 0)) / 1000)).join(' / '), ' ', Math.round(traceMs(rig(3, 10, ['mesh'])) / 1000));
+	console.log(tier, `${((solvable / grids) * 100).toFixed(1)}%`.padStart(14), `${((opened / words) * 100).toFixed(0)}%`.padStart(16), ' '.repeat(12), [1, 2, 3].map((p) => Math.round(traceMs(rig(p, 0), tier) / 1000)).join(' / '), ' ', Math.round(traceMs(rig(3, 10, ['mesh']), tier) / 1000));
 }
 
 /** Some way to turn the pieces so the power gets across, or null: walk from piece to piece, entering from a side. */

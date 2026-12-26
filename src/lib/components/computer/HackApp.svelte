@@ -15,7 +15,8 @@
 		cleanHandle,
 		raidChance,
 		traceMs,
-		type HackView
+		type HackView,
+		type Tier
 	} from '$lib/game/hacking';
 	import { PRACTICE_MARK } from '$lib/game/hackMarks';
 	import { formatMoney } from '$lib/game/money';
@@ -50,7 +51,7 @@
 	let you = $derived(data.hacker);
 	let computer = $derived(getComputer(game.computerId)!);
 	let rig = $derived(you ? { power: computer.power, level: you.level, tools: you.tools, heat: game.heat } : null);
-	let traceSeconds = $derived(rig ? Math.round(traceMs(rig) / 1000) : 0);
+	const traceSeconds = (tier: Tier, power = computer.power) => (rig ? Math.round(traceMs({ ...rig, power }, tier) / 1000) : 0);
 
 	const GROUPS: { id: TargetView['group']; label: string; note: string }[] = [
 		{ id: 'job', label: 'Paid jobs', note: `Taken on ${UNDERTOW_NAME}` },
@@ -217,7 +218,7 @@
 									</div>
 									<div class="text-sm mt-2 space-y-1">
 										{#if debrief.end === 'practice'}
-											<p class="hack-dim">Nothing was real. The next one is: a trace takes about {traceSeconds} seconds on your rig, and mistakes shorten it.</p>
+											<p class="hack-dim">Nothing was real. The next one is: a trace takes about {traceSeconds(1)} seconds on your rig, and mistakes shorten it.</p>
 										{:else if debrief.end === 'nothing'}
 											<p class="hack-dim">You never opened a thing. Nobody will know you were at the door.</p>
 										{:else if debrief.end === 'traced'}
@@ -256,7 +257,7 @@
 							</section>
 
 							<p class="text-xs hack-dim">
-								They trace you in about <span class="hack-green tabular-nums">{traceSeconds}s</span>{game.heat > 0 ? ', less while the police are interested in you' : ''}. Get out before that and
+								They trace you in about <span class="hack-green tabular-nums">{traceSeconds(1)}s</span>{computer.power > 1 ? `, or ${traceSeconds(computer.power as Tier)}s at the best guarded you can take on` : ''}{game.heat > 0 ? ', less while the police are interested in you' : ''}. Get out before that and
 								what you took is yours. A hack takes {durationLabel(HACK_MINUTES[1])} to {durationLabel(HACK_MINUTES[3])} of your day.
 							</p>
 
@@ -303,7 +304,7 @@
 											<p class="font-bold {mine ? 'hack-green' : ''}">{c.name}</p>
 											<p class="text-xs hack-dim">{mine ? 'Yours' : formatMoney(c.price)}</p>
 											<dl class="mt-3 text-xs space-y-1.5">
-												{#each [['Breaks into', c.power === 1 ? 'Soft' : c.power === 2 ? 'up to Hardened' : 'everything'], ['Trace takes', `${Math.round(traceMs({ ...rig!, power: c.power }) / 1000)}s`], ['Copies and decrypts', `${r.speed}× speed`], ['Breach buffer', `${r.buffer} codes`], ['Leeches at once', String(r.slots)]] as [what, much] (what)}
+												{#each [['Breaks into', c.power === 1 ? 'Soft' : c.power === 2 ? 'up to Hardened' : 'everything'], ['Trace takes', `${traceSeconds(1, c.power)}s`], ['Copies and decrypts', `${r.speed}× speed`], ['Breach buffer', `${r.buffer} codes`], ['Leeches at once', String(r.slots)]] as [what, much] (what)}
 													<div class="flex justify-between gap-2"><dt class="hack-dim">{what}</dt><dd class="tabular-nums {mine ? 'hack-green' : ''}">{much}</dd></div>
 												{/each}
 											</dl>
