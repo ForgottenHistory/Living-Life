@@ -132,7 +132,8 @@ export async function callLlm({
 	// Add extended sampling parameters (Featherless and NanoGPT)
 	if (provider === 'featherless' || provider === 'nanogpt') {
 		requestBody.repetition_penalty = settings.repetitionPenalty ?? 1.0;
-		requestBody.top_k = settings.topK ?? -1;
+		// -1 is off: left out, as some models refuse the request over it
+		if (settings.topK && settings.topK > 0) requestBody.top_k = settings.topK;
 		requestBody.min_p = settings.minP ?? 0.0;
 	}
 
