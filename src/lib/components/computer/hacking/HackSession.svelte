@@ -148,7 +148,7 @@
 		if ((stock.leech ?? 0) <= 0) return say('leech: you have none', 'bad');
 		if (await run('attaching leech…', jobMs.leech(view.power), { do: 'leech' })) spend('leech');
 	}
-	async function use(id: 'smoke' | 'zeroday') {
+	async function use(id: 'smoke' | 'zeroday' | 'eject') {
 		if (sending || ended || (id === 'zeroday' && view.attack)) return;
 		if ((stock[id] ?? 0) <= 0) return say(`${id}: you have none`, 'bad');
 		if (await send({ do: id })) spend(id);
@@ -385,7 +385,7 @@
 	<div class="relative flex-1 min-h-0 flex flex-col @4xl:flex-row">
 		{#if view.attack && !ended}
 			{#key view.attack.at}
-				<HitBack attack={view.attack} tier={view.tier} {elapsed} onDone={(won) => send({ do: 'defend', won })} />
+				<HitBack attack={view.attack} tier={view.tier} {elapsed} ejects={stock.eject ?? 0} onEject={() => use('eject')} onDone={(won) => send({ do: 'defend', won })} />
 			{/key}
 		{/if}
 		<!-- The network, or the lock you're at -->

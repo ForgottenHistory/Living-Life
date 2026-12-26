@@ -493,7 +493,7 @@ class HackService {
 		const elapsed = Date.now() - session.row.startedAt;
 		if (traceAt(session.state, elapsed) >= 100) return { session: hackView(session.state, elapsed), lines: [], traced: true };
 
-		const supply: SupplyId | null = step.do === 'smoke' || step.do === 'zeroday' || step.do === 'leech' ? step.do : null;
+		const supply: SupplyId | null = step.do === 'smoke' || step.do === 'zeroday' || step.do === 'leech' || step.do === 'eject' ? step.do : null;
 		const supplies = JSON.parse(hacker.supplies) as Partial<Record<SupplyId, number>>;
 		const refuse = (text: string) => ({ session: hackView(session.state, elapsed), lines: [{ text, tone: 'bad' as const }], traced: false });
 		if (supply && (supplies[supply] ?? 0) <= 0) return refuse(`${supply}: you have none`);

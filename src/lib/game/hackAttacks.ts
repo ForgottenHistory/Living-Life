@@ -35,6 +35,8 @@ export const attackOver = (attack: Attack, elapsed: number) => elapsed >= attack
 
 /** How many hit back at most, and the chance of each. */
 const ATTACKS_PER: Record<Tier, readonly number[]> = { 1: [0.65], 2: [1, 0.35], 3: [1, 1] };
+/** How often the Doorman turns one away before it starts. */
+export const DOORMAN_STOPS = 0.5;
 /** The first machine is always quiet. */
 const FIRST_OPEN = 2;
 

@@ -9,7 +9,7 @@
 	import { intruder } from './sounds.svelte';
 
 	/** Somebody is in your computer: it takes over the screen until you've thrown them out or run out of time. */
-	let { attack, tier, elapsed, onDone }: { attack: Attack; tier: Tier; elapsed: number; onDone: (won: boolean) => void } = $props();
+	let { attack, tier, elapsed, ejects, onEject, onDone }: { attack: Attack; tier: Tier; elapsed: number; ejects: number; onEject: () => void; onDone: (won: boolean) => void } = $props();
 
 	const GAMES = { swarm: SwarmAttack, flood: FloodAttack, wires: WiresAttack, inject: InjectAttack };
 	let Game = $derived(GAMES[attack.kind]);
@@ -34,7 +34,12 @@
 			<p class="text-sm font-bold hack-amber">Somebody is in your computer</p>
 			<h3 class="hack-glitch hack-red text-4xl font-black tracking-widest" data-text={ATTACKS[attack.kind].name.toUpperCase()}>{ATTACKS[attack.kind].name.toUpperCase()}</h3>
 		</div>
-		<span class="text-4xl font-black tabular-nums hack-red">{Math.ceil(left / 1000)}</span>
+		<div class="flex items-center gap-5">
+			{#if ejects > 0}
+				<button type="button" class="hack-btn-alt hack-btn-danger" disabled={result !== null} onclick={onEject}>Eject ×{ejects}</button>
+			{/if}
+			<span class="text-4xl font-black tabular-nums hack-red">{Math.ceil(left / 1000)}</span>
+		</div>
 	</div>
 	<p class="px-5 pt-1 text-base">{ATTACKS[attack.kind].how}.</p>
 	<div class="relative flex-1 flex items-center justify-center p-5">

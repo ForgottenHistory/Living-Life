@@ -322,7 +322,7 @@
 										{/each}
 									</ul>
 								{/if}
-								<p class="text-sm hack-dim mt-3 tabular-nums">Smoke ×{you.supplies.smoke ?? 0} · Leech ×{you.supplies.leech ?? 0} · Zero-day ×{you.supplies.zeroday ?? 0}</p>
+								<p class="text-sm hack-dim mt-3 tabular-nums">Smoke ×{you.supplies.smoke ?? 0} · Leech ×{you.supplies.leech ?? 0} · Zero-day ×{you.supplies.zeroday ?? 0} · Eject Button ×{you.supplies.eject ?? 0}</p>
 							</section>
 							<section class="text-sm hack-dim space-y-1">
 								<h3 class="hack-heading mb-2">Getting caught</h3>

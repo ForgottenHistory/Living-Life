@@ -24,9 +24,8 @@
  */
 import { COMPUTERS } from './computer';
 import { weekOf } from './finance';
-import { ATTACKS, attackOver, planAttacks, type Attack, type AttackPlan } from './hackAttacks';
+import { ATTACKS, DOORMAN_STOPS, attackOver, planAttacks, type Attack, type AttackPlan } from './hackAttacks';
 import {
-	TUNNEL_SHIELDS,
 	canStep,
 	circuitSolved,
 	crossed,
@@ -93,9 +92,11 @@ export function tierProblem(tier: Tier, power: number, level: number): string | 
 }
 
 /** Software from Undertow that changes a hack once you own it (undertow.ts sells it). */
-export type ToolId = 'vpn' | 'mesh' | 'skeleton' | 'crib' | 'keylogger' | 'passkey' | 'injector' | 'harmonizer' | 'mole';
+export type ToolId =
+	| 'vpn' | 'mesh' | 'skeleton' | 'crib' | 'keylogger' | 'passkey' | 'injector' | 'harmonizer' | 'mole'
+	| 'surge' | 'pitch' | 'shoes' | 'molasses' | 'tailwind' | 'doorman' | 'backfire' | 'autopilot' | 'blackwall';
 /** One-use software. */
-export type SupplyId = 'smoke' | 'zeroday' | 'leech';
+export type SupplyId = 'smoke' | 'zeroday' | 'leech' | 'eject';
 
 export interface Rig {
 	power: number;
@@ -134,6 +135,8 @@ export const NOISE = {
 	/** They got into your computer, or you threw them out. */
 	attacked: 14,
 	repelled: -4,
+	/** Threw them out with Backfire. */
+	backfired: -12,
 	watchdog: 14,
 	smoke: -30,
 	/** Taking over a camera system blinds whoever is looking. */
@@ -177,6 +180,11 @@ export const LOCK_LABEL: Record<LockKind, string> = {
 	spin: 'Spin lock',
 	tunnel: 'Tunnel'
 };
+/** Software that opens some locks for you. */
+const OPENERS: readonly { tool: ToolId; locks: readonly LockKind[]; line: string }[] = [
+	{ tool: 'passkey', locks: ['password', 'echo'], line: 'asks a question. It gets the right answer.' },
+	{ tool: 'autopilot', locks: ['tunnel', 'spin'], line: 'never saw you steer. You did not.' }
+];
 /** Locks of a kind. A hack deals from each in turn, so what you know, solve and do with your hands all come up. */
 const LOCK_FAMILIES: readonly (readonly LockKind[])[] = [
 	['password', 'echo'],
@@ -757,6 +765,7 @@ export type HackStep =
 	| { do: 'spin'; angle: number }
 	| { do: 'fly'; hits: number }
 	| { do: 'defend'; won: boolean }
+	| { do: 'eject' }
 	| { do: 'zeroday' }
 	| { do: 'smoke' }
 	| { do: 'kill'; pid: number }
@@ -800,6 +809,12 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		const next = s.attacks.find((a) => a.open === open);
 		if (next) {
 			s.attacks = s.attacks.filter((a) => a !== next);
+			// Practice is there to meet them
+			const guard = s.practice ? null : s.rig.tools.includes('blackwall') ? 'Black Wall' : s.rig.tools.includes('doorman') && rng() < DOORMAN_STOPS ? 'Doorman' : null;
+			if (guard) {
+				say(`Somebody tried to get into your computer. The ${guard} said no.`, 'good');
+				return;
+			}
 			s.attack = { kind: next.kind, at: elapsed, ms: ATTACKS[next.kind].ms[s.tier] };
 			// One thing at a time: the watchdogs wait their turn
 			const over = elapsed + s.attack.ms + DOG_AFTER_MS;
@@ -813,6 +828,12 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		say(text, 'bad');
 		relock();
 	};
+	/** They're out of your computer. Only as far as it can go, as with smoke. */
+	const thrownOut = () => {
+		const gain = s.rig.tools.includes('backfire') ? NOISE.backfired : NOISE.repelled;
+		s.attack = null;
+		s.noise -= Math.min(-gain, traceAt(s, elapsed));
+	};
 	const relock = () => {
 		const node = s.nodes.find((n) => n.id === s.lock!.nodeId)!;
 		s.lock = { nodeId: node.id, lock: makeLock(node.lock, s.tier, s.rig, rng) };
@@ -823,7 +844,7 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		s.attack = null;
 		s.noise += NOISE.attacked;
 	}
-	if (s.attack && !['defend', 'kill', 'smoke'].includes(step.do)) return { error: 'they are in your computer: throw them out first' };
+	if (s.attack && !['defend', 'eject', 'kill', 'smoke'].includes(step.do)) return { error: 'they are in your computer: throw them out first' };
 
 	switch (step.do) {
 		case 'connect': {
@@ -838,8 +859,9 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			// Coming back to the lock you left finds it as it was
 			if (s.lock?.nodeId === node.id) return done();
 			s.lock = { nodeId: node.id, lock: makeLock(node.lock, s.tier, s.rig, rng) };
-			if ((node.lock === 'password' || node.lock === 'echo') && s.rig.tools.includes('passkey')) {
-				say(`${node.host} asks a question. It gets the right answer.`);
+			const opener = OPENERS.find((o) => s.rig.tools.includes(o.tool) && o.locks.includes(node.lock));
+			if (opener) {
+				say(`${node.host} ${opener.line}`);
 				openNode(node.id);
 				return done();
 			}
@@ -915,8 +937,9 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 			if (!canStep(tripwireView(lock), step.square)) return { error: 'too far to step' };
 			stepOn(lock, step.square);
 			if (lock.wires[step.square]) {
-				s.noise += NOISE.tripped;
-				say('Tripped a wire. They heard that.', 'bad');
+				const quiet = s.rig.tools.includes('shoes');
+				if (!quiet) s.noise += NOISE.tripped;
+				say(quiet ? 'Tripped a wire, in soft shoes. Nobody heard.' : 'Tripped a wire. They heard that.', quiet ? 'plain' : 'bad');
 			} else if (crossed(lock)) openNode(s.lock!.nodeId);
 			return done();
 		}
@@ -931,7 +954,7 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		}
 		case 'fly': {
 			if (s.lock?.lock.kind !== 'tunnel') return { error: 'no tunnel here' };
-			if (step.hits >= TUNNEL_SHIELDS) spoiled(NOISE.crashed, 'The packet fell apart in there.');
+			if (step.hits >= s.lock.lock.shields) spoiled(NOISE.crashed, 'The packet fell apart in there.');
 			else {
 				s.noise += step.hits * NOISE.bumped;
 				openNode(s.lock.nodeId);
@@ -940,17 +963,21 @@ export function hackStep(before: HackState, step: HackStep, elapsed: number, rng
 		}
 		case 'defend': {
 			if (!s.attack) return { error: 'nobody is in your computer' };
-			s.attack = null;
 			if (step.won) {
-				// Only as far as it can go, as with smoke
-				s.noise -= Math.min(-NOISE.repelled, traceAt(s, elapsed));
+				thrownOut();
 				say('Thrown out. That bought you a little time.', 'good');
 			} else {
+				s.attack = null;
 				s.noise += NOISE.attacked;
 				say('They got your address off your own computer.', 'bad');
 			}
 			return done();
 		}
+		case 'eject':
+			if (!s.attack) return { error: 'nobody is in your computer' };
+			thrownOut();
+			say('Ejected. They landed in somebody else\'s computer.', 'good');
+			return done('eject');
 		case 'zeroday': {
 			if (!s.lock) return { error: 'connect to something locked first' };
 			say('Zero-day running. The lock never knew.', 'good');

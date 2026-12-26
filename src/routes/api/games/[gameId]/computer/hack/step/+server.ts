@@ -39,6 +39,7 @@ function parseStep(body: Record<string, unknown>): HackStep | null {
 		case 'siphon':
 			return typeof body.share === 'number' ? { do: 'siphon', share: body.share } : null;
 		case 'back':
+		case 'eject':
 		case 'zeroday':
 		case 'smoke':
 		case 'wipe':

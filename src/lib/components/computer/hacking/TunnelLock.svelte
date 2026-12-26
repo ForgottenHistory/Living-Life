@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { frameLoop } from '$lib/components/computer/arcade/draw';
-	import { TUNNEL_SHIELDS, holeAt, type TunnelLock } from '$lib/game/hackLocks';
+	import { holeAt, type TunnelLock } from '$lib/game/hackLocks';
 	import { hackColors } from './draw';
 	import { catchIt, thud } from './sounds.svelte';
 
@@ -66,7 +66,7 @@
 					} else catchIt(passed % 6);
 					passed++;
 				}
-				if (hits >= TUNNEL_SHIELDS || passed >= lock.walls.length) {
+				if (hits >= lock.shields || passed >= lock.walls.length) {
 					over = true;
 					setTimeout(() => onFly(hits), 450);
 				}
@@ -126,7 +126,7 @@
 		aria-label="The tunnel: {passed} of {lock.walls.length} walls passed"
 	></canvas>
 	<div class="flex items-center justify-between text-sm">
-		<span class="flex items-center gap-2"><span class="hack-dim">Shields</span>{#each { length: TUNNEL_SHIELDS }, i (i)}<span class="w-7 h-3 rounded-sm {i < TUNNEL_SHIELDS - hits ? 'bg-[var(--hack-green)]' : 'bg-[var(--hack-line)]'}"></span>{/each}</span>
+		<span class="flex items-center gap-2"><span class="hack-dim">Shields</span>{#each { length: lock.shields }, i (i)}<span class="w-7 h-3 rounded-sm {i < lock.shields - hits ? 'bg-[var(--hack-green)]' : 'bg-[var(--hack-line)]'}"></span>{/each}</span>
 		<span class="tabular-nums font-bold hack-cyan">Wall {passed}/{lock.walls.length}</span>
 	</div>
 </div>

@@ -26,8 +26,8 @@ export interface CircuitLock {
 	/** The rows the power comes in at on the left, and has to leave from on the right. */
 	from: number;
 	to: number;
-	/** How long before the power comes on. */
-	ms: number;
+	/** How long before the power comes on; null when it waits for you. */
+	ms: number | null;
 }
 const CIRCUIT_SIZE: Record<Tier, readonly [cols: number, rows: number]> = { 1: [5, 4], 2: [6, 5], 3: [7, 5] };
 const CIRCUIT_MS: Record<Tier, number> = { 1: 45_000, 2: 60_000, 3: 70_000 };
@@ -66,7 +66,7 @@ export function makeCircuit(tier: Tier, rig: Rig, rng: Rng): CircuitLock {
 		tiles: tiles.map((t) => turned(t, between(0, 3, rng))),
 		from,
 		to: row,
-		ms: CIRCUIT_MS[tier] * (rig.tools.includes('injector') ? INJECTOR_TIME : 1)
+		ms: rig.tools.includes('surge') ? null : CIRCUIT_MS[tier] * (rig.tools.includes('injector') ? INJECTOR_TIME : 1)
 	};
 }
 
@@ -129,7 +129,8 @@ export function makeEcho(tier: Tier, rig: Rig, rng: Rng): EchoLock {
 	const size = ECHO_SIZE[tier];
 	// A keylogger has heard some of it before
 	const less = rig.tools.includes('keylogger') ? 1 : 0;
-	return { kind: 'echo', size, rounds: ECHO_ROUNDS[tier].map((n) => echoOf(n - less, size, rng)), round: 0 };
+	const rounds = ECHO_ROUNDS[tier].slice(0, rig.tools.includes('pitch') ? -1 : undefined);
+	return { kind: 'echo', size, rounds: rounds.map((n) => echoOf(n - less, size, rng)), round: 0 };
 }
 export const echoView = (lock: EchoLock): EchoView => ({ kind: 'echo', size: lock.size, show: lock.rounds[lock.round], round: lock.round, of: lock.rounds.length });
 
@@ -235,6 +236,8 @@ const SPIN_SPEED: Record<Tier, number> = { 1: 130, 2: 160, 3: 185 };
 /** Each ring is this much faster than the last. */
 const SPIN_FASTER = 1.12;
 const HARMONIZER_WIDTH = 16;
+/** Molasses slows the needles to this. */
+const MOLASSES_SPEED = 0.6;
 
 export function makeSpin(tier: Tier, rig: Rig, rng: Rng): SpinLock {
 	const way = rng() < 0.5 ? 1 : -1;
@@ -244,7 +247,7 @@ export function makeSpin(tier: Tier, rig: Rig, rng: Rng): SpinLock {
 		rings: Array.from({ length: SPIN_RINGS[tier] }, (_, i) => ({
 			gap: between(0, 359, rng),
 			width: SPIN_WIDTH[tier] + (rig.tools.includes('harmonizer') ? HARMONIZER_WIDTH : 0),
-			speed: Math.round(SPIN_SPEED[tier] * SPIN_FASTER ** i) * (i % 2 ? -way : way)
+			speed: Math.round(SPIN_SPEED[tier] * SPIN_FASTER ** i * (rig.tools.includes('molasses') ? MOLASSES_SPEED : 1)) * (i % 2 ? -way : way)
 		}))
 	};
 }
@@ -264,14 +267,17 @@ export interface TunnelLock {
 	height: number;
 	/** Seconds between walls. */
 	every: number;
+	/** Walls you can hit; the last one breaks it. */
+	shields: number;
 }
 const TUNNEL_WALLS: Record<Tier, number> = { 1: 8, 2: 10, 3: 12 };
 const TUNNEL_HOLE: Record<Tier, number> = { 1: 0.36, 2: 0.32, 3: 0.3 };
 const TUNNEL_EVERY: Record<Tier, number> = { 1: 1.15, 2: 1.05, 3: 1 };
 const TUNNEL_DRIFT: Record<Tier, number> = { 1: 0, 2: 0.06, 3: 0.1 };
 const HARMONIZER_HOLE = 0.08;
-/** Walls you can hit before the packet falls apart. */
-export const TUNNEL_SHIELDS = 3;
+/** Walls you can hit before the packet falls apart, and how many more with Tailwind. */
+const TUNNEL_SHIELDS = 3;
+const TAILWIND_SHIELDS = 2;
 
 export function makeTunnel(tier: Tier, rig: Rig, rng: Rng): TunnelLock {
 	const height = TUNNEL_HOLE[tier] + (rig.tools.includes('harmonizer') ? HARMONIZER_HOLE : 0);
@@ -280,6 +286,7 @@ export function makeTunnel(tier: Tier, rig: Rig, rng: Rng): TunnelLock {
 		kind: 'tunnel',
 		height,
 		every: TUNNEL_EVERY[tier],
+		shields: TUNNEL_SHIELDS + (rig.tools.includes('tailwind') ? TAILWIND_SHIELDS : 0),
 		walls: Array.from({ length: TUNNEL_WALLS[tier] }, () => ({ hole: edge + rng() * (1 - 2 * edge), drift: TUNNEL_DRIFT[tier] * (rng() < 0.5 ? -1 : 1) }))
 	};
 }

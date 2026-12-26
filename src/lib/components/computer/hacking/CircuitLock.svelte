@@ -13,7 +13,7 @@
 	// svelte-ignore state_referenced_locally
 	let turns = $state<number[]>(lock.tiles.map(() => 0));
 	// svelte-ignore state_referenced_locally
-	let left = $state(lock.ms);
+	let left = $state(lock.ms ?? Infinity);
 	let sent = $state(false);
 	let live = $derived(powered(lock, turns));
 
@@ -32,6 +32,7 @@
 	}
 
 	onMount(() => {
+		if (lock.ms === null) return;
 		const until = performance.now() + lock.ms;
 		const timer = setInterval(() => {
 			if (sent) return;
@@ -43,12 +44,12 @@
 </script>
 
 <div class="space-y-5 w-full max-w-xl">
-	<div class="flex items-center gap-3">
+	{#if lock.ms !== null}<div class="flex items-center gap-3">
 		<span class="text-sm font-bold {left < 10_000 ? 'hack-red' : 'hack-amber'} whitespace-nowrap tabular-nums">Power on in {Math.ceil(left / 1000)}s</span>
 		<div class="flex-1 h-2 rounded-full bg-[var(--hack-line)] overflow-hidden">
 			<div class="h-full {left < 10_000 ? 'bg-[var(--hack-red)]' : 'bg-[var(--hack-amber)]'}" style="width: {(left / lock.ms) * 100}%"></div>
 		</div>
-	</div>
+	</div>{/if}
 	<div class="flex justify-center">
 		{#each ['in', 'out'] as end (end)}
 			{#if end === 'out'}
@@ -78,5 +79,5 @@
 			</div>
 		{/each}
 	</div>
-	<p class="text-sm hack-dim text-center">Click pieces to turn them. Get the power from the left arrow to the right one before it comes on.</p>
+	<p class="text-sm hack-dim text-center">Click pieces to turn them. Get the power from the left arrow to the right one{lock.ms === null ? '' : ' before it comes on'}.</p>
 </div>

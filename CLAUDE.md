@@ -247,7 +247,8 @@ Read the code for details; these are the entry points and the non-obvious bits.
   lately; a mark's papers beyond its authored ones are written by
   `content_hack_paper.txt`. A new one is only data. As you open a machine somebody may hit back (`hackAttacks.ts`,
   `HitBack.svelte`): a few seconds' game over the whole app, played in the
-  browser, never during a lock or with a watchdog. The practice box has every
+  browser, never during a lock or with a watchdog. Each lock and the attacks have software
+  in Undertow (`ToolId`). The practice box has every
   lock and attack. What you took is only yours if you
   disconnect before 100%; the in-game time is spent then. The computer's `power`
   sets the targets, trace, copy speed and leech slots (`RIG`). Stolen files are
