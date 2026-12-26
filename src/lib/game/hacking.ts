@@ -59,6 +59,7 @@ import {
 	PAPERS,
 	PERSONAL_FILES,
 	PERSON_BULK,
+	PHOTO,
 	TIP,
 	personalFile,
 	type Bulk,
@@ -526,9 +527,10 @@ function weighted(weights: readonly [number, number][], rng: Rng): number {
 	let left = rng();
 	return (weights.find(([, w]) => (left -= w) < 0) ?? weights[0])[0];
 }
-/** How often there's a pile of data, a file about you, an authored paper when there's one you haven't had. */
+/** How often there's a pile of data, a file about you, a photo when they can have one, an authored paper when there's one you haven't had. */
 const BULK_CHANCE = 0.65;
 const ABOUT_YOU_CHANCE = 0.25;
+const PHOTO_CHANCE = 0.5;
 const AUTHORED_CHANCE = 0.6;
 
 /** Things you haven't had lately first, in a random order. */
@@ -554,6 +556,8 @@ function fillPerson(machines: readonly Machine[], target: HackTarget, seen: Read
 		return at !== null;
 	};
 	if (target.you && !seen.has('about_you') && rng() < ABOUT_YOU_CHANCE && put('about_you', `${target.you}.txt`, ABOUT_YOU.on)) left--;
+	// Each photo is another one, so having had one doesn't matter
+	if (target.photo && left > 0 && rng() < PHOTO_CHANCE && put('photo', pick(PHOTO.names, rng), PHOTO.on)) left--;
 	for (const id of fresh(Object.keys(PERSONAL_FILES), (f) => seen.has(f), rng)) {
 		if (left <= 0) break;
 		const file = personalFile(id);
@@ -679,6 +683,8 @@ export interface HackTarget {
 	seen?: readonly string[];
 	/** Your name, for someone who knows you: they may have a file on you. */
 	you?: string | null;
+	/** Whether a photo of them can turn up. */
+	photo?: boolean;
 	job: string | null;
 	practice?: boolean;
 }

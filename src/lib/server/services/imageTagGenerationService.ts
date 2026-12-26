@@ -228,10 +228,54 @@ class ImageTagGenerationService {
 			.replace(/\n{3,}/g, '\n\n')
 			.trim();
 
+		return this.photoTags(prompt, settings, 'text-photo', characterName);
+	}
+
+	/**
+	 * Tags for a photo stolen in a hack: one Image LLM call on
+	 * `image_hack_photo.txt`, from the text saved with it. Returns the chosen
+	 * tags, or '' when it chose none; a failed call throws.
+	 */
+	async generateHackPhotoTags({
+		userId,
+		characterName,
+		baseTags,
+		contextualTags,
+		file,
+		secret
+	}: {
+		userId: number;
+		characterName: string;
+		baseTags: string;
+		contextualTags: string;
+		file: string;
+		secret: string;
+	}): Promise<string> {
+		const [settings, template, tagLibrary] = await Promise.all([
+			imageLlmSettingsService.getUserSettings(userId),
+			readPrompt('image_hack_photo'),
+			this.loadTagLibrary(userId)
+		]);
+		const values: Record<string, string> = {
+			char: characterName,
+			tag_library: tagLibrary.trim(),
+			base_tags: baseTags,
+			contextual_tags: contextualTags,
+			file,
+			secret
+		};
+		const prompt = processConditionals(template, values)
+			.replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m))
+			.trim();
+		return this.photoTags(prompt, settings, 'hack-photo', characterName);
+	}
+
+	/** Ask the Image LLM for a photo's tags, and tidy them. */
+	private async photoTags(prompt: string, settings: Awaited<ReturnType<typeof imageLlmSettingsService.getUserSettings>>, tagType: string, characterName: string): Promise<string> {
 		const content = await this.callImageLLM({
 			messages: [{ role: 'user', content: prompt }],
 			settings,
-			tagType: 'text-photo'
+			tagType
 		});
 		// One line of tags; drop a "Tags:" label or stray line breaks
 		const tags = content

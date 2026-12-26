@@ -145,6 +145,11 @@
 						</div>
 						<p class="text-xs hack-amber" role="status">{open.readyAt ? `Decrypting. Done on ${weekdayLabel(open.readyAt.day)} at ${timeLabel(open.readyAt.hour, open.readyAt.minute)}. You can leave it running.` : 'Decrypting. Almost done.'}</p>
 					{:else}
+						{#if open.photo}
+							<img src={open.photo} alt="Stolen from {open.owner}" class="max-w-full max-h-[32rem] rounded border border-[var(--hack-line)]" />
+						{:else if open.photo === null}
+							<p class="text-xs hack-amber">The picture is corrupted. Only what was saved with it is left.</p>
+						{/if}
 						<div class="hack-panel p-4 text-sm leading-relaxed"><Decrypt text={open.body} /></div>
 					{/if}
 				{/key}

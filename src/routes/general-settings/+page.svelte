@@ -21,6 +21,7 @@
 	let anonymousStrangers = $state(false);
 	let approachStartsChat = $state(false);
 	let sceneStageChat = $state(true);
+	let hackImages = $state(false);
 	let worldSidebarEnabled = $state(false);
 	let autoWorldStateEnabled = $state(false);
 	let autoWorldStateMinMessages = $state(5);
@@ -52,6 +53,7 @@
 				anonymousStrangers = data.anonymousStrangers ?? false;
 				approachStartsChat = data.approachStartsChat ?? false;
 				sceneStageChat = data.sceneStageChat ?? true;
+				hackImages = data.hackImages ?? false;
 				worldSidebarEnabled = data.worldSidebarEnabled ?? false;
 				autoWorldStateEnabled = data.autoWorldStateEnabled ?? false;
 				autoWorldStateMinMessages = data.autoWorldStateMinMessages ?? 5;
@@ -72,13 +74,13 @@
 			const res = await fetch('/api/settings', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare })
+				body: JSON.stringify({ chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, hackImages, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare })
 			});
 
 			if (res.ok) {
 				message = { type: 'success', text: 'Settings saved successfully!' };
 				// Dispatch event so chat components can react
-				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } }));
+				window.dispatchEvent(new CustomEvent('settingsUpdated', { detail: { chatLayout, avatarStyle, textCleanupEnabled, autoWrapActions, sceneRecallPercent, anonymousStrangers, approachStartsChat, sceneStageChat, hackImages, worldSidebarEnabled, autoWorldStateEnabled, autoWorldStateMinMessages, autoWorldStateMaxMessages, textImageCooldown, textMoneyCooldown, textReactionCooldown, textThoughtFrequency, textMoodFrequency, textsPerDay, strangerTextShare } }));
 			} else {
 				const data = await res.json();
 				message = { type: 'error', text: data.error || 'Failed to save settings' };
@@ -696,6 +698,34 @@
 									</label>
 								</div>
 							</div>
+						</div>
+
+						<!-- Hacking Section -->
+						<div>
+							<h2 class="text-lg font-semibold text-[var(--text-primary)] mb-4">Hacking</h2>
+							<p class="text-sm text-[var(--text-muted)] mb-4">What you find on people's machines in Blackout</p>
+
+							<label class="flex items-center justify-between p-4 rounded-xl border border-[var(--border-primary)] hover:border-[var(--border-secondary)] transition cursor-pointer">
+								<div>
+									<p class="font-medium text-[var(--text-primary)]">Stolen Photos</p>
+									<p class="text-sm text-[var(--text-muted)] mt-1">
+										Some of the private files are photos, made with the Image LLM and Stable
+										Diffusion. Only characters with Image Tags (profile, Edit Image) have them
+									</p>
+								</div>
+								<button
+									type="button"
+									role="switch"
+									aria-checked={hackImages}
+									aria-label="Toggle stolen photos"
+									onclick={() => hackImages = !hackImages}
+									class="relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors {hackImages ? 'bg-[var(--accent-primary)]' : 'bg-[var(--bg-tertiary)]'}"
+								>
+									<span
+										class="inline-block h-4 w-4 transform rounded-full transition-transform {hackImages ? 'translate-x-6 bg-[var(--on-accent)]' : 'translate-x-1 bg-[var(--text-primary)]'}"
+									></span>
+								</button>
+							</label>
 						</div>
 
 						<!-- Save Button -->

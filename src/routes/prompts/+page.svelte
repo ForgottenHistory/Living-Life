@@ -561,6 +561,13 @@ Focus on:
 **ALWAYS include a composition tag** (close-up, upper body, cowboy shot, full body, portrait)
 
 Output ONLY comma-separated tags, no explanations.`
+			},
+			hack_photo: {
+				title: 'Hacked Photo',
+				description: 'Chooses the tags for a photo stolen in Blackout (Stolen Photos in General Settings), from the text saved with it: {{file}} and {{secret}}',
+				get default() {
+					return data.hackDefaults.photo;
+				}
 			}
 		}
 	};

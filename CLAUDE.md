@@ -262,7 +262,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
   decrypted one at a time in game time (`hack_files.readyAt`). Stolen private
   files are written by the Content LLM (`content_hack_file.txt`) with an
   authored fallback, and are true: `hackTalk.ts` puts them in the character's
-  scenarios. Someone who notices, or whose secret you leak, may post about it on
+  scenarios. With **Stolen Photos** on (`users.hackImages`, off by default), some are photos
+  (`PHOTO`, only of who has Image Tags): the text saved with it is written first, then
+  the Image LLM picks tags from it (`image_hack_photo.txt`) for Stable Diffusion
+  (`hackService.takePhoto`, `hack_files.image`). Someone who notices, or whose secret you leak, may post about it on
   Lens (`socialService.postHack`); who knows it was you is cold to you there. Money is VEIL (1 = $1) in `hackers.wallet`, washed into cash.
   Catch-ups: `hacking` (leeches, a line left open) and `undertow` (parcels,
   washes, jobs past due). Its Groups tab

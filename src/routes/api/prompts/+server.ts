@@ -463,7 +463,9 @@ Focus on:
 
 **ALWAYS include a composition tag** (close-up, upper body, cowboy shot, full body, portrait)
 
-Output ONLY comma-separated tags, no explanations.`
+Output ONLY comma-separated tags, no explanations.`,
+		// Tracked in data/prompts, like the hacked files' above
+		hack_photo: ''
 	}
 };
 

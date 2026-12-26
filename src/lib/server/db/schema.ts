@@ -17,6 +17,7 @@ export const users = sqliteTable('users', {
 	anonymousStrangers: integer('anonymous_strangers', { mode: 'boolean' }).notNull().default(false), // Hide a character's name until you first engage them in a life
 	approachStartsChat: integer('approach_starts_chat', { mode: 'boolean' }).notNull().default(false), // Someone coming over to you opens the chat at once, with no Engage/Ignore
 	sceneStageChat: integer('scene_stage_chat', { mode: 'boolean' }).notNull().default(true), // Encounter chats show the place's art behind the conversation (off = the plain chat)
+	hackImages: integer('hack_images', { mode: 'boolean' }).notNull().default(false), // Hacks can turn up a photo of a character with Image Tags, made with Stable Diffusion
 	sparkLikesMuted: integer('spark_likes_muted', { mode: 'boolean' }).notNull().default(false), // No Lately line when someone likes you on Spark (Likes You still fills up)
 	worldSidebarEnabled: integer('world_sidebar_enabled', { mode: 'boolean' }).notNull().default(false), // Encounter chats show the World panel (mood, thoughts, position, clothes)
 	autoWorldStateEnabled: integer('auto_world_state_enabled', { mode: 'boolean' }).notNull().default(false), // Refresh the World panel by itself every few messages
@@ -1815,6 +1816,8 @@ export const hackFiles = sqliteTable('hack_files', {
 	title: text('title').notNull(),
 	body: text('body').notNull().default(''),
 	secret: text('secret').notNull().default(''),
+	// A stolen photo ('photo'): where its picture is, null when it couldn't be made
+	image: text('image'),
 	value: real('value').notNull().default(0),
 	pending: integer('pending', { mode: 'boolean' }).notNull().default(false),
 	// When your computer is done decrypting it, in absolute game minutes

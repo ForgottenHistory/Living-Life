@@ -1,4 +1,6 @@
 import { randomInt } from 'node:crypto';
+import fs from 'fs/promises';
+import path from 'path';
 import { db } from '../db';
 import {
 	characters,
@@ -15,13 +17,16 @@ import {
 	users
 } from '../db/schema';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
-import type { Game, HackContract, HackFile, HackSession, Hacker } from '../db/schema';
+import type { Character, Game, HackContract, HackFile, HackSession, Hacker } from '../db/schema';
 import { gameService, type ActionResult } from './gameService';
 import { GameActionError } from './gameActionError';
 import { lifeService, registerCatchUp } from './lifeService';
 import { computerService } from './computerService';
 import { contactService } from './contactService';
 import { encounterService } from './encounterService';
+import { imageTagGenerationService } from './imageTagGenerationService';
+import { sdService } from './sdService';
+import { sdSettingsService } from './sdSettingsService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { descriptionOf } from './bioService';
@@ -111,6 +116,8 @@ const SUBJECT_CHOICES = 3;
 /** Files the Content LLM is on right now, so a page load doesn't ask twice. */
 const writing = new Set<number>();
 
+const IMAGES_DIR = 'data/images';
+
 /** Someone or something to hack, as Blackout lists it. */
 export interface TargetView {
 	key: string;
@@ -147,6 +154,8 @@ export interface FileView {
 	saved: boolean;
 	owner: string | null;
 	image: string | null;
+	/** A stolen photo's picture; null when it couldn't be made. Undefined for every other file. */
+	photo?: string | null;
 	characterId: number | null;
 	day: number;
 	/** What a broker gives for it today; null when it can't be sold (anymore). */
@@ -383,6 +392,7 @@ class HackService {
 				saved: file.saved,
 				owner: name ?? getMark(file.markId)?.name ?? null,
 				image: thumb || full || null,
+				...(file.fileId === 'photo' && !pending ? { photo: file.image } : {}),
 				characterId: file.characterId,
 				day: file.day,
 				price: file.state === 'kept' && file.kind !== 'tip' && !pending ? salePrice(game.id, game.day, file.kind, file.value) : null,
@@ -468,7 +478,7 @@ class HackService {
 	}
 
 	/** What a hack is put together from besides the target itself: what you've had before, and whether they know you. */
-	private async whoTheyAre(game: Game, userId: number, listed: TargetView | null | undefined): Promise<{ seen?: string[]; you?: string | null; first?: string }> {
+	private async whoTheyAre(game: Game, userId: number, listed: TargetView | null | undefined): Promise<{ seen?: string[]; you?: string | null; first?: string; photo?: boolean }> {
 		if (!listed) return {};
 		const rows = await db
 			.select({ fileId: hackFiles.fileId, characterId: hackFiles.characterId, markId: hackFiles.markId })
@@ -480,7 +490,10 @@ class HackService {
 		const seen = rows.filter((r, i) => theirs(r) || (i < LATELY && !r.fileId?.startsWith('mark:'))).flatMap((r) => (r.fileId ? [r.fileId] : []));
 		if (listed.characterId === null) return { seen };
 		const you = (await contactService.get(game.id, listed.characterId)) ? (await personaService.getActiveUserInfo(userId)).name.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '') || 'you' : null;
-		return { seen, you, ...(listed.name === handsetName(game.id, listed.characterId) ? { first: 'The owner' } : {}) };
+		const [settings] = await db.select({ hackImages: users.hackImages }).from(users).where(eq(users.id, userId)).limit(1);
+		const [character] = await db.select({ imageTags: characters.imageTags }).from(characters).where(eq(characters.id, listed.characterId)).limit(1);
+		const photo = !!settings?.hackImages && !!character?.imageTags?.trim();
+		return { seen, you, photo, ...(listed.name === handsetName(game.id, listed.characterId) ? { first: 'The owner' } : {}) };
 	}
 
 	/**
@@ -839,10 +852,46 @@ class HackService {
 				secret = chosen.secret.replace(/\{char\}/g, () => character.name);
 				body = chosen.body.replace(/\{char\}/g, () => character.name);
 			}
-			await db.update(hackFiles).set({ secret, body, pending: false }).where(eq(hackFiles.id, file.id));
+			const image = fileId === 'photo' ? await this.takePhoto(userId, file, character, body, secret) : null;
+			await db.update(hackFiles).set({ secret, body, image, pending: false }).where(eq(hackFiles.id, file.id));
 		})()
 			.catch((error) => console.error('💻 Writing a stolen file failed:', error))
 			.finally(() => writing.delete(file.id));
+	}
+
+	/**
+	 * The picture of a stolen photo, made from what was saved with it: the Image
+	 * LLM picks the tags, Stable Diffusion does the rest. Null when either can't.
+	 */
+	private async takePhoto(userId: number, file: HackFile, character: Character, body: string, secret: string): Promise<string | null> {
+		try {
+			const baseTags = character.imageTags?.trim() ?? '';
+			const tags = await imageTagGenerationService.generateHackPhotoTags({
+				userId,
+				characterName: character.name,
+				baseTags,
+				contextualTags: character.contextualTags?.trim() ?? '',
+				file: body,
+				secret
+			});
+			if (!tags) throw new Error('The Image LLM chose no tags for it');
+			const sd = await sdSettingsService.getUserSettings(userId);
+			const result = await sdService.generateImage({
+				characterTags: baseTags,
+				contextTags: tags,
+				settings: sd,
+				mainPromptOverride: character.mainPromptOverride || undefined,
+				negativePrompt: character.negativePromptOverride?.trim() || sd.negativePrompt
+			});
+			if (!result.success || !result.imageBuffer) throw new Error(result.error || 'Stable Diffusion returned no image');
+			await fs.mkdir(IMAGES_DIR, { recursive: true });
+			const filename = `hack_${file.id}_${Date.now()}.png`;
+			await fs.writeFile(path.join(IMAGES_DIR, filename), result.imageBuffer);
+			return `/api/images/${filename}`;
+		} catch (error) {
+			console.error(`💻 ${character.name}'s photo couldn't be made:`, error instanceof Error ? error.message : error);
+			return null;
+		}
 	}
 
 	/** Write one of a mark's papers with the Content LLM, in the background, or take the spare one. */

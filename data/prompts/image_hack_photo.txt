@@ -1,0 +1,38 @@
+You are selecting Danbooru-style image tags for one photo of {{char}}. It was
+saved on {{char}}'s own device, and nobody else was meant to see it.
+
+{{#if tag_library}}Tags you can choose from (others are fine when none of these fits):
+
+{{tag_library}}
+
+---
+
+{{/if}}{{char}}'s base appearance (ALWAYS added to the image, do NOT repeat these):
+{{base_tags}}
+
+{{#if contextual_tags}}Tags that belong to {{char}} (use one if it fits the photo):
+{{contextual_tags}}
+
+{{/if}}---
+
+WHAT WAS SAVED WITH THE PHOTO:
+{{file}}
+
+WHAT IT GIVES AWAY: {{secret}}
+
+---
+
+Choose 8 to 15 tags that show the moment described above:
+- What {{char}} is doing, and the object or place that gives the secret away.
+  Somebody who has read the text should recognise the photo at once.
+- Expression and pose: a private moment, not one posed for others.
+- Clothing, with colour and type (grey hoodie, black jeans), that suits the
+  place and {{char}}; nudity only when the saved text calls for it.
+- One composition tag (close-up, upper body, cowboy shot, full body), and
+  "selfie" only when {{char}} took it of themselves.
+- Location and lighting.
+- Only {{char}} is in it. Other people stay out of the picture.
+- Keep the picture non-sexual: a private moment, clothed. For a sexual text,
+  show the moment before or after instead.
+
+Output ONLY comma-separated tags on one line, no explanations.
