@@ -1693,7 +1693,8 @@ export type FightRow = typeof fights.$inferSelect;
  * and the last events and projects (JSON ids), the project you're on (JSON
  * Project), projects landed and lost, when you last had a tip from upstairs,
  * and the latest thing people talk about. `today` is the shift you're in the
- * middle of (JSON OfficeDay), null when you're not at your desk; `step` goes
+ * middle of (JSON OfficeDay), null when you're not at your desk; `staff` is
+ * which character has each role (JSON StaffId → character id); `step` goes
  * up with every change, so a second click on the same moment is refused.
  */
 export const officeLife = sqliteTable('office_life', {
@@ -1715,6 +1716,7 @@ export const officeLife = sqliteTable('office_life', {
 	lastTalk: text('last_talk'),
 	lastDay: integer('last_day'),
 	today: text('today'),
+	staff: text('staff'),
 	step: integer('step').notNull().default(0)
 });
 

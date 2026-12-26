@@ -9,6 +9,9 @@
  * (`tasteOf`), **never sent to the client** until you've learned it, in the
  * break room, from their drawers, or by watching their face in a meeting.
  *
+ * The staff are roles filled from the library (`STAFF`); texts name them by role
+ * id, filled in by `fillOffice`.
+ *
  * Staff, project and find ids are stored; a new one is only data.
  */
 import { MINUTES_PER_HOUR } from './clock';
@@ -76,21 +79,60 @@ export const OFFICE_TALK_DAYS = 5;
 
 export type StaffId = 'voss' | 'trent' | 'dolores' | 'gil' | 'imogen' | 'basil';
 
-export interface Staff {
-	id: StaffId;
+/** The words that go with someone, in the order texts write them: `{voss:she|he|they}`. */
+export const PRONOUNS = ['she', 'he', 'they'] as const;
+export type Pronoun = (typeof PRONOUNS)[number];
+
+/** Whoever has a role in this life. */
+export interface OfficePerson {
 	name: string;
-	role: string;
-	blurb: string;
+	/** What people call them. */
+	short: string;
+	they: Pronoun;
 }
 
+/**
+ * A role on the floor. Library characters fill them (`officeCast.ts` on the
+ * server); the name here is only for a library too small to go round.
+ */
+export interface Staff extends OfficePerson {
+	id: StaffId;
+	role: string;
+	blurb: string;
+	/** The role in a character's scenario, after "is ". */
+	scenario: string;
+}
+
+export type OfficeCast = Partial<Record<StaffId, OfficePerson>>;
+
 export const STAFF: readonly Staff[] = [
-	{ id: 'voss', name: 'Marian Voss', role: 'Your boss', blurb: 'Runs the floor. Can hear a browser tab being closed.' },
-	{ id: 'trent', name: 'Trent Calloway', role: 'Sales', blurb: 'Wants your desk, because it is nearer the window.' },
-	{ id: 'dolores', name: 'Dolores Finch', role: 'Accounts', blurb: 'Thirty-four years here. Knows where the money went.' },
-	{ id: 'gil', name: 'Gil', role: 'IT', blurb: 'Lives in the basement with the servers. Prefers the servers.' },
-	{ id: 'imogen', name: 'Imogen Hart', role: 'HR', blurb: 'Smiles with all of her teeth. Writes things down.' },
-	{ id: 'basil', name: 'Basil', role: 'Unclear', blurb: 'Nobody knows what Basil does. It is too late to ask.' }
+	{ id: 'voss', name: 'Marian Voss', short: 'Voss', they: 'she', role: 'Your boss', blurb: 'Runs the floor. Can hear a browser tab being closed.', scenario: "{user}'s boss, and runs their floor" },
+	{ id: 'trent', name: 'Trent Calloway', short: 'Trent', they: 'he', role: 'Sales', blurb: 'Wants your desk, because it is nearer the window.', scenario: "in Sales, on {user}'s floor, and after {user}'s desk because it's nearer the window" },
+	{ id: 'dolores', name: 'Dolores Finch', short: 'Dolores', they: 'she', role: 'Accounts', blurb: 'Knows where the money went.', scenario: "in Accounts, on {user}'s floor, and checks the expense claims {user} passes" },
+	{ id: 'gil', name: 'Gil', short: 'Gil', they: 'he', role: 'IT', blurb: 'Lives in the basement with the servers. Prefers the servers.', scenario: 'in IT, down in the basement with the servers' },
+	{ id: 'imogen', name: 'Imogen Hart', short: 'Imogen', they: 'she', role: 'HR', blurb: 'Smiles with all of {imogen:her|his|their} teeth. Writes things down.', scenario: "in HR, on {user}'s floor" },
+	{ id: 'basil', name: 'Basil', short: 'Basil', they: 'he', role: 'Unclear', blurb: 'Nobody knows what {basil} does. It is too late to ask.', scenario: "on {user}'s floor, though nobody there knows what {char} actually does and it's too late to ask" }
 ];
+
+/** Titles and the like: no use on their own as what to call somebody. */
+const NOT_A_NAME = /^(the|a|an|mr|mrs|ms|miss|dr|sir|lady|lord|madam|captain|professor|prof|sister|father|mother|aunt|uncle|king|queen|princess|prince)\.?$/i;
+
+/** What people at work call them: their first name, or all of it when that wouldn't be a name. */
+export function shortName(name: string): string {
+	// "Privaty: Unkind Maid"
+	const full = name.split(/\s*[:(|,]/)[0].trim() || name.trim();
+	const first = full.split(/\s+/)[0];
+	const initials = first.length < 3 || first === first.toUpperCase();
+	return initials || NOT_A_NAME.test(first) ? full : first;
+}
+
+/** She, he or they, going by how their own description talks about them. */
+export function pronounOf(description: string): Pronoun {
+	const count = (words: RegExp) => description.match(words)?.length ?? 0;
+	const she = count(/\b(she|her|hers|herself)\b/gi);
+	const he = count(/\b(he|him|his|himself)\b/gi);
+	return she > he * 2 ? 'she' : he > she * 2 ? 'he' : 'they';
+}
 
 export function getStaff(id: string): Staff | null {
 	return STAFF.find((s) => s.id === id) ?? null;
@@ -104,21 +146,21 @@ export const BOSS_SPOTS: Record<BossSpot, { label: string; lines: readonly strin
 	floor: {
 		label: 'On the floor',
 		caught: 0.6,
-		lines: ['Voss is doing the rounds with a mug that says NO.', 'Voss is reading over somebody\'s shoulder, two desks down.', 'Voss is standing in the middle of the floor. Just standing.']
+		lines: ['{voss} is doing the rounds with a mug that says NO.', '{voss} is reading over somebody\'s shoulder, two desks down.', '{voss} is standing in the middle of the floor. Just standing.']
 	},
 	office: {
-		label: 'In her office',
+		label: 'In {voss:her|his|their} office',
 		caught: 0.22,
-		lines: ['Voss is in her office with the door open.', 'Voss is on the phone behind the glass, facing this way.', 'Voss is at her desk, signing things without reading them.']
+		lines: ['{voss} is in {voss:her|his|their} office with the door open.', '{voss} is on the phone behind the glass, facing this way.', '{voss} is at {voss:her|his|their} desk, signing things without reading them.']
 	},
 	away: {
 		label: 'Off the floor',
 		caught: 0.04,
-		lines: ['Voss is upstairs at a meeting about meetings.', 'Voss has gone out. Her coat has gone too.', 'Voss is in the glass room with the blinds down.']
+		lines: ['{voss} is upstairs at a meeting about meetings.', '{voss} has gone out. The coat has gone too.', '{voss} is in the glass room with the blinds down.']
 	}
 };
 
-/** Where Voss is this hour, and the line that says so. The same however often it's asked. */
+/** Where the boss is this hour, and the line that says so. The same however often it's asked. */
 export function bossAt(gameId: number, day: number, hour: number): { spot: BossSpot; line: string } {
 	const rng = seeded(gameId, 'office-boss', day, hour);
 	const r = rng();
@@ -314,12 +356,12 @@ function ask(gameId: number, meeting: Meeting, rng: () => number): Meeting {
 }
 
 /** Into the glass room: the client and two from the floor. */
-export function startMeeting(gameId: number, project: Project, team: number, rng: () => number): Meeting {
+export function startMeeting(gameId: number, project: Project, team: number, rng: () => number, cast: OfficeCast = {}): Meeting {
 	const kind = getProject(project.id);
 	const staff = [...STAFF].map((s) => ({ s, at: rng() })).sort((a, b) => a.at - b.at).slice(0, 2).map((x) => x.s);
 	const base = SUPPORT_START + prepared(project) * SUPPORT_PREP;
 	const seats: Seat[] = [
-		...staff.map((s) => ({ id: s.id as string, name: s.name, key: s.id as string, support: Math.round(base + team * SUPPORT_TEAM), last: 0 })),
+		...staff.map((s) => ({ id: s.id as string, name: cast[s.id]?.name ?? s.name, key: s.id as string, support: Math.round(base + team * SUPPORT_TEAM), last: 0 })),
 		{ id: 'client', name: kind.client, key: clientKey(project), support: Math.round(base), last: 0 }
 	];
 	return ask(gameId, { seats, round: 1, voteAt: VOTE_AT + project.rank * VOTE_AT_PER_RANK, asker: -1, ask: '', lastApproach: null, said: null, votes: null }, rng);
@@ -372,23 +414,23 @@ export interface Find {
 
 export const FINDS: readonly Find[] = [
 	{ id: 'voss-karaoke', about: 'voss', text: 'A trophy: REGIONAL KARAOKE, THIRD PLACE. There is a photo. There is a cape.' },
-	{ id: 'voss-cv', about: 'voss', text: 'Voss\'s CV, printed yesterday. Under "current employer" it says "for now".' },
+	{ id: 'voss-cv', about: 'voss', text: '{voss}\'s CV, printed yesterday. Under "current employer" it says "for now".' },
 	{ id: 'voss-novel', about: 'voss', text: 'Four hundred pages of a romance novel set in an office. You are in it. You die in chapter two.' },
-	{ id: 'trent-projector', about: 'trent', text: 'The projector. It has been in Trent\'s bottom drawer the whole time.' },
-	{ id: 'trent-target', about: 'trent', text: 'Trent\'s real sales figures, folded very small. There is one sale. It is to his mother.' },
-	{ id: 'trent-hair', about: 'trent', text: 'A receipt for a hairpiece, and a second one, for weekends.' },
+	{ id: 'trent-projector', about: 'trent', text: 'The projector. It has been in {trent}\'s bottom drawer the whole time.' },
+	{ id: 'trent-target', about: 'trent', text: '{trent}\'s real sales figures, folded very small. There is one sale. It is to {trent:her|his|their} mother.' },
+	{ id: 'trent-hair', about: 'trent', text: 'A receipt for a wig, and a second one, for weekends.' },
 	{ id: 'dolores-ledger', about: 'dolores', text: 'A second ledger, in green ink. The office lottery syndicate won in 2011. Nobody was told.' },
 	{ id: 'dolores-cat', about: 'dolores', text: 'A payslip for a Mr Whiskers, Accounts, eleven years\' service. There is a photo of Mr Whiskers.' },
 	{ id: 'dolores-sub', about: 'dolores', text: 'A petty cash slip that says only "submarine (deposit)".' },
-	{ id: 'gil-mining', about: 'gil', text: 'A note from Gil to himself: "if anyone asks why the building is warm, DO NOT mention the coins."' },
-	{ id: 'gil-passwords', about: 'gil', text: 'Every password in the building on one sticky note. They are all "password", apart from Basil\'s, which is eleven pages long.' },
-	{ id: 'gil-dating', about: 'gil', text: 'A love letter from Gil to someone called "Rack 4".' },
+	{ id: 'gil-mining', about: 'gil', text: 'A note, in {gil}\'s handwriting: "if anyone asks why the building is warm, DO NOT mention the coins."' },
+	{ id: 'gil-passwords', about: 'gil', text: 'Every password in the building on one sticky note. They are all "password", apart from {basil}\'s, which is eleven pages long.' },
+	{ id: 'gil-dating', about: 'gil', text: 'A love letter from {gil} to someone called "Rack 4".' },
 	{ id: 'imogen-list', about: 'imogen', text: 'A list called PEOPLE WHO WOULD NOT BE MISSED. It is alphabetical, and laminated.' },
 	{ id: 'imogen-cake', about: 'imogen', text: 'The birthday cake fund. It is a bank card, and it was last used in Lisbon.' },
 	{ id: 'imogen-smile', about: 'imogen', text: 'Index cards. "Smile 1: concern. Smile 2: regret. Smile 3: security has been called."' },
-	{ id: 'basil-contract', about: 'basil', text: 'Basil\'s contract, from 1994. Under duties, somebody has typed "see over". There is nothing over.' },
+	{ id: 'basil-contract', about: 'basil', text: '{basil}\'s contract, dated 1994, which can\'t be right. Under duties, somebody has typed "see over". There is nothing over.' },
 	{ id: 'basil-medal', about: 'basil', text: 'A medal, from a country that no longer exists, for something that has been blacked out.' },
-	{ id: 'basil-shares', about: 'basil', text: 'A share certificate. Basil owns nine per cent of the company. Basil shares a stapler.' }
+	{ id: 'basil-shares', about: 'basil', text: 'A share certificate. {basil} owns nine per cent of the company. {basil} shares a stapler.' }
 ];
 
 export function getFind(id: string): Find | null {

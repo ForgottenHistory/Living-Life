@@ -78,6 +78,7 @@ import {
 	prepared,
 	projectWork,
 	sayInMeeting,
+	shortName,
 	startMeeting,
 	tasteOf,
 	type Approach,
@@ -99,6 +100,7 @@ import {
 	type OfficeEffects,
 	type OfficeOutcome
 } from '$lib/game/officeEvents';
+import { officeCast, officeStaffIds, type FullCast } from './officeCast';
 import { dealTray, markTray, rulesFor, traySeconds } from '$lib/game/officePapers';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
@@ -133,11 +135,13 @@ interface Life {
 	lastTalk: string | null;
 	lastDay: number | null;
 	today: OfficeDay | null;
+	cast: FullCast;
 }
 
-function read(row: OfficeLife): Life {
+function read(row: OfficeLife, cast: FullCast): Life {
 	return {
 		row,
+		cast,
 		team: row.team,
 		known: JSON.parse(row.known),
 		finds: JSON.parse(row.finds),
@@ -177,7 +181,7 @@ export interface OfficeSummary {
 class OfficeService {
 	private async life(gameId: number): Promise<Life | null> {
 		const [row] = await db.select().from(officeLife).where(eq(officeLife.gameId, gameId)).limit(1);
-		return row ? read(row) : null;
+		return row ? read(row, await officeCast(gameId)) : null;
 	}
 
 	/** Write the row back, once: refused if something else changed it since it was read. */
@@ -217,6 +221,53 @@ class OfficeService {
 			.where(and(eq(coworkers.gameId, game.id), eq(coworkers.jobId, OFFICE_CAREER), isNull(coworkers.leftDay)));
 	}
 
+	/**
+	 * Give every role nobody has yet to someone from the library, the boss first,
+	 * and make them coworkers of yours. Whoever you already share a row of desks
+	 * with stays there. Roles left over keep the name in STAFF until the library
+	 * has someone for them.
+	 */
+	private async castStaff(game: Game, userId: number): Promise<void> {
+		const ids = await officeStaffIds(game.id);
+		const there = await db
+			.select({ id: characters.id, name: characters.name })
+			.from(coworkers)
+			.innerJoin(characters, eq(characters.id, coworkers.characterId))
+			.where(and(eq(coworkers.gameId, game.id), eq(coworkers.jobId, OFFICE_CAREER)));
+		// A deleted character takes their coworker row with them, and leaves the role open
+		const open = STAFF.filter((s) => !there.some((c) => c.id === ids[s.id]));
+		if (open.length === 0) return;
+		const pool = await db.select({ id: characters.id, name: characters.name }).from(characters).where(eq(characters.userId, userId));
+		const order = await peopleService.pickPeople(game.id, userId, pool.length);
+		const called = new Set(there.map((c) => shortName(c.name)));
+		const found: number[] = [];
+		for (const id of order) {
+			if (found.length === open.length) break;
+			const name = shortName(pool.find((c) => c.id === id)!.name);
+			// Two people called the same would be hard to tell apart
+			if (there.some((c) => c.id === id) || called.has(name)) continue;
+			called.add(name);
+			found.push(id);
+		}
+		if (found.length === 0) return;
+		const before = Object.keys(ids).length > 0 ? JSON.stringify(ids) : null;
+		found.forEach((id, i) => (ids[open[i].id] = id));
+		await db.insert(officeLife).values({ gameId: game.id, team: TEAM_START }).onConflictDoNothing();
+		// Once, however many catch-ups run at the same time
+		const cast = await db
+			.update(officeLife)
+			.set({ staff: JSON.stringify(ids) })
+			.where(and(eq(officeLife.gameId, game.id), before === null ? isNull(officeLife.staff) : eq(officeLife.staff, before)))
+			.returning({ gameId: officeLife.gameId });
+		if (cast.length === 0) return;
+		for (const characterId of found) {
+			await db
+				.insert(coworkers)
+				.values({ gameId: game.id, characterId, jobId: OFFICE_CAREER, locationId: OFFICE_ID, sinceDay: game.day })
+				.onConflictDoNothing();
+		}
+	}
+
 	/** Their name, or how they look from your desk while you've never spoken (anonymous strangers). */
 	private async nameOf(game: Game, userId: number, characterId: number): Promise<string> {
 		if (await encounterService.isStranger(game, userId, characterId)) return 'someone from the next desk';
@@ -231,6 +282,7 @@ class OfficeService {
 		const employed = game.jobId === OFFICE_CAREER;
 		const life = await this.life(game.id);
 		if (!employed) return null;
+		const cast = life?.cast ?? (await officeCast(game.id));
 		const known = life?.known ?? {};
 		const project = life?.project ?? null;
 		const kind = project ? getProject(project.id) : null;
@@ -240,7 +292,15 @@ class OfficeService {
 			landed: life?.landed ?? 0,
 			lost: life?.lost ?? 0,
 			tip: life?.tip && life.tipDay !== null && game.day - life.tipDay <= TIP_LOOKAHEAD_DAYS + 2 ? life.tip : null,
-			staff: STAFF.map((s) => ({ ...s, known: known[s.id] ?? {}, finds: (life?.finds ?? []).map(getFind).filter((f) => f?.about === s.id).map((f) => f!.text) })),
+			staff: STAFF.map((s) => ({
+				id: s.id,
+				name: cast[s.id].name,
+				image: cast[s.id].image,
+				role: s.role,
+				blurb: fillOffice(s.blurb, { cast }),
+				known: known[s.id] ?? {},
+				finds: (life?.finds ?? []).map(getFind).filter((f) => f?.about === s.id).map((f) => fillOffice(f!.text, { cast }))
+			})),
 			project:
 				project && kind
 					? {
@@ -260,6 +320,7 @@ class OfficeService {
 		const boss = bossAt(game.id, game.day, game.hour);
 		const event = day.event ? getOfficeEvent(day.event.id) : null;
 		const who = day.event?.who ? await this.nameOf(game, userId, day.event.who) : undefined;
+		const { cast } = life;
 		const staff = await this.coworkers(game);
 		const at = now(game);
 		const minutes = actionMinutes(at, day.endAt);
@@ -273,19 +334,19 @@ class OfficeService {
 			standing: Math.round(day.standing * 10) / 10,
 			hours: day.hours,
 			note: day.note,
-			boss: { ...boss, label: BOSS_SPOTS[boss.spot].label },
+			boss: { spot: boss.spot, line: fillOffice(boss.line, { cast }), label: fillOffice(BOSS_SPOTS[boss.spot].label, { cast }) },
 			rules: rulesFor(game.id, day.day, day.rank).map((r) => ({ id: r.id, text: r.text })),
 			rank: day.rank,
 			event: event
 				? {
 						id: event.id,
-						title: event.title,
-						text: fillOffice(event.text, { who }),
+						title: fillOffice(event.title, { who, cast }),
+						text: fillOffice(event.text, { who, cast }),
 						choices: event.choices
 							.filter((c) => !c.needsFind || this.findAbout(life, c.needsFind))
 							.map((c) => ({
 								id: c.id,
-								label: fillOffice(c.label, { who }),
+								label: fillOffice(c.label, { who, cast }),
 								cost: c.cost ?? 0,
 								odds: this.odds(game, c),
 								skill: c.odds?.skill ? skillLabel(c.odds.skill) : null
@@ -295,7 +356,7 @@ class OfficeService {
 			tray: day.tray,
 			meeting: day.meeting ? this.meetingView(life, day.meeting) : null,
 			lunch: this.lunchBlocked(game, day),
-			lunchWith: await Promise.all(staff.map(async (s) => ({ id: s.id, name: await this.nameOf(game, userId, s.id) }))),
+			lunchWith: await Promise.all(staff.map(async (s) => ({ id: s.id, name: await this.nameOf(game, userId, s.id), role: STAFF.find((r) => cast[r.id].characterId === s.id)?.role ?? null }))),
 			canPitch: life.project !== null && (prepared(life.project) >= PITCH_FROM || life.project.dueDay <= game.day),
 			delegate: day.rank >= DELEGATE_RANK ? { done: day.delegated } : null,
 			cupboard: life.flags.includes('cupboard'),
@@ -306,8 +367,9 @@ class OfficeService {
 			/** Whose drawers there's still something in. */
 			drawers: STAFF.map((s) => ({
 				id: s.id,
-				name: s.name,
-				blocked: s.id === 'voss' && boss.spot === 'office' ? 'She\'s sitting at it' : this.unfound(life, s.id).length === 0 ? 'Nothing left' : null
+				name: cast[s.id].name,
+				role: s.role,
+				blocked: s.id === 'voss' && boss.spot === 'office' ? 'Occupied' : this.unfound(life, s.id).length === 0 ? 'Nothing left' : null
 			}))
 		};
 	}
@@ -328,7 +390,8 @@ class OfficeService {
 				support: s.support,
 				last: s.last,
 				known: life.known[s.key] ?? {},
-				lean: getStaff(s.id) ? (this.findAbout(life, s.id as StaffId)?.text ?? null) : null
+				role: getStaff(s.id)?.role ?? 'The client',
+				lean: getStaff(s.id) ? fillOffice(this.findAbout(life, s.id as StaffId)?.text ?? '', { cast: life.cast }) || null : null
 			}))
 		};
 	}
@@ -361,7 +424,7 @@ class OfficeService {
 		if (left.length === 0) return null;
 		const find = pick(left);
 		life.finds.push(find.id);
-		return find.text;
+		return fillOffice(find.text, { cast: life.cast });
 	}
 	/** One more thing about somebody's taste, as a sentence; null once you know both. */
 	private learnTaste(game: Game, life: Life, key: string, name: string): string | null {
@@ -443,9 +506,9 @@ class OfficeService {
 		const lines: string[] = [];
 		if (first) {
 			lines.push(
-				`Welcome to ${OFFICE_FIRM}. Nobody can tell you what the company does, but there's a desk with your name nearly spelled right on it. Expense claims come through the in-tray. Every few days you pitch a project in the glass room. Your boss is Marian Voss, and she's usually closer than you think.`
+				`Welcome to ${OFFICE_FIRM}. Nobody can tell you what the company does, but there's a desk with your name nearly spelled right on it. Expense claims come through the in-tray. Every few days you pitch a project in the glass room. Your boss is {voss:full}, and {voss:she's|he's|they're} usually closer than you think.`
 			);
-		} else lines.push(late ? 'You slide into your chair as if you\'d been in it for some time.' : 'You hang up your coat. The monitor hums. So does Basil.');
+		} else lines.push(late ? 'You slide into your chair as if you\'d been in it for some time.' : 'You hang up your coat. The monitor hums. So does {basil}.');
 		if (!life.project) {
 			life.project = newProject(job.rank, game.day, life.recentProjects, rng);
 			const kind = getProject(life.project.id);
@@ -467,7 +530,7 @@ class OfficeService {
 			seen: [],
 			tray: null,
 			meeting: null,
-			note: { title: first ? 'Your first day' : `${weekdayLabel(game.day)} ${game.hour < 12 ? 'morning' : 'afternoon'}`, text: lines.join(' '), tone: 'neutral', changes: [] },
+			note: { title: first ? 'Your first day' : `${weekdayLabel(game.day)} ${game.hour < 12 ? 'morning' : 'afternoon'}`, text: fillOffice(lines.join(' '), { cast: life.cast }), tone: 'neutral', changes: [] },
 			lunched: false,
 			delegated: false,
 			bribes: 0,
@@ -502,7 +565,7 @@ class OfficeService {
 
 		switch (action) {
 			case 'tray': {
-				day.tray = { papers: dealTray(rulesFor(game.id, day.day, day.rank), day.rank, rng), seconds: traySeconds(day.focus) };
+				day.tray = { papers: dealTray(rulesFor(game.id, day.day, day.rank), day.rank, rng).map((p) => ({ ...p, signedBy: p.signedBy && fillOffice(p.signedBy, { cast: life.cast }) })), seconds: traySeconds(day.focus) };
 				day.note = null;
 				await this.store(life);
 				return { game, office: await this.view(game, userId) };
@@ -511,7 +574,7 @@ class OfficeService {
 				const project = life.project;
 				if (!project) throw new GameActionError("You're not on a project", 409);
 				if (prepared(project) < PITCH_FROM && project.dueDay > game.day) throw new GameActionError("You're nowhere near ready", 409);
-				day.meeting = startMeeting(game.id, project, life.team, rng);
+				day.meeting = startMeeting(game.id, project, life.team, rng, life.cast);
 				day.note = null;
 				await this.store(life);
 				return { game, office: await this.view(game, userId) };
@@ -555,24 +618,24 @@ class OfficeService {
 				const hidden = life.flags.includes('cupboard');
 				if (rng() < caughtChance(boss.spot, hidden)) {
 					this.shift(life, day, { standing: CAUGHT_STANDING, focus: 12 }, changes);
-					return this.pass(game, userId, life, day, 'slack', { title: 'Caught', text: hidden ? 'The cupboard door opens. It\'s Voss, looking for a stapler. She looks at you, at the camp bed, at the radio. "Stapler," she says. You hand her one.' : pick(CAUGHT_LINES), tone: 'bad', changes });
+					return this.pass(game, userId, life, day, 'slack', { title: 'Caught', text: hidden ? 'The cupboard door opens. It\'s {voss}, looking for a stapler, who looks at you, at the camp bed, at the radio. "Stapler," says {voss}. You hand one over.' : pick(CAUGHT_LINES), tone: 'bad', changes });
 				}
 				this.shift(life, day, { focus: FOCUS.slack }, changes);
-				return this.pass(game, userId, life, day, 'slack', { title: hidden ? 'In the supply cupboard' : 'Looking busy', text: hidden ? 'An hour on Basil\'s camp bed, between the toner and the envelopes, with the radio on low. You come out a new person.' : pick(SLACK_LINES), tone: 'good', changes });
+				return this.pass(game, userId, life, day, 'slack', { title: hidden ? 'In the supply cupboard' : 'Looking busy', text: hidden ? 'An hour on {basil}\'s camp bed, between the toner and the envelopes, with the radio on low. You come out a new person.' : pick(SLACK_LINES), tone: 'good', changes });
 			}
 			case 'snoop': {
 				const staff = getStaff(target ?? '');
 				if (!staff) throw new GameActionError('Whose desk?', 400);
-				if (staff.id === 'voss' && boss.spot === 'office') throw new GameActionError("She's sitting at it", 409);
+				if (staff.id === 'voss' && boss.spot === 'office') throw new GameActionError('Somebody is sitting at it', 409);
 				if (this.unfound(life, staff.id).length === 0) throw new GameActionError("There's nothing left in there", 409);
 				if (rng() < caughtChance(boss.spot)) {
 					this.shift(life, day, { standing: CAUGHT_STANDING, team: CAUGHT_TEAM, focus: FOCUS.snoop }, changes);
-					return this.pass(game, userId, life, day, 'snoop', { title: 'Caught', text: `You've got one arm in ${staff.name}'s bottom drawer when somebody behind you clears their throat. It's Voss. You say you were looking for a pen. There's a pen behind your ear.`, tone: 'bad', changes });
+					return this.pass(game, userId, life, day, 'snoop', { title: 'Caught', text: `You've got one arm in ${life.cast[staff.id].short}'s bottom drawer when somebody behind you clears their throat. It's {voss}. You say you were looking for a pen. There's a pen behind your ear.`, tone: 'bad', changes });
 				}
 				const find = this.takeFind(life, staff.id)!;
-				const learned = rng() < 0.4 ? this.learnTaste(game, life, staff.id, staff.name) : null;
+				const learned = rng() < 0.4 ? this.learnTaste(game, life, staff.id, life.cast[staff.id].short) : null;
 				this.shift(life, day, { focus: FOCUS.snoop }, changes);
-				return this.pass(game, userId, life, day, 'snoop', { title: `${staff.name}'s drawer`, text: `${find}${learned ? ` There are notes from a meeting, too. ${learned}` : ''} You put everything back exactly as it was, and remember it.`, tone: 'good', changes });
+				return this.pass(game, userId, life, day, 'snoop', { title: `${life.cast[staff.id].short}'s drawer`, text: `${find}${learned ? ` There are notes from a meeting, too. ${learned}` : ''} You put everything back exactly as it was, and remember it.`, tone: 'good', changes });
 			}
 			case 'lunch': {
 				const blocked = this.lunchBlocked(game, day);
@@ -619,7 +682,7 @@ class OfficeService {
 				life.tip = this.tipFromUpstairs(game);
 				return life.tip;
 			}
-			const learned = [...STAFF].sort(() => rng() - 0.5).map((s) => this.learnTaste(game, life, s.id, s.name)).find((t) => t !== null);
+			const learned = [...STAFF].sort(() => rng() - 0.5).map((s) => this.learnTaste(game, life, s.id, life.cast[s.id].short)).find((t) => t !== null);
 			if (learned) return `Somebody who was in the last meeting is telling the story again. ${learned}`;
 		}
 		return pick(GOSSIP);
@@ -666,8 +729,8 @@ class OfficeService {
 		this.shift(life, day, { standing: standing * (seen ? SEEN_FACTOR : 1), focus: FOCUS.tray }, changes);
 		const text = [
 			`${mark.right} right, ${mark.wrong} wrong.`,
-			bad ? 'Dolores comes over in person to give them back to you.' : mark.score >= 1 ? 'Dolores holds one up to the light, and nods. Thirty-four years, and she nods.' : mark.score >= 0.6 ? 'The pile is smaller. Somewhere, a man will not be paid for his fondue.' : 'Some of it even went the right way.',
-			seen ? 'Voss was watching the whole time.' : ''
+			bad ? '{dolores} comes over in person to give them back to you.' : mark.score >= 1 ? '{dolores} holds one up to the light, and nods. This has never happened before.' : mark.score >= 0.6 ? 'The pile is smaller. Somewhere, a man will not be paid for his fondue.' : 'Some of it even went the right way.',
+			seen ? '{voss} was watching the whole time.' : ''
 		].filter(Boolean).join(' ');
 		return this.pass({ ...game, money: cents(game.money + mark.bribes) }, userId, life, day, 'tray', { title: 'The in-tray', text, tone: bad ? 'bad' : 'good', changes });
 	}
@@ -699,8 +762,8 @@ class OfficeService {
 		}
 		day.event = null;
 		day.note = {
-			title: event.title,
-			text: [fillOffice(outcome.text, { who }), ...extra].join(' '),
+			title: fillOffice(event.title, { who, cast: life.cast }),
+			text: [fillOffice(outcome.text, { who, cast: life.cast }), ...extra].join(' '),
 			tone: outcome.tone ?? 'neutral',
 			changes
 		};
@@ -727,10 +790,10 @@ class OfficeService {
 		}
 		if (e.find) {
 			const find = this.takeFind(life, e.find);
-			if (find) extra.push(`And now you know something about ${getStaff(e.find)!.name}. ${find}`);
+			if (find) extra.push(`And now you know something about ${life.cast[e.find].short}. ${find}`);
 		}
 		if (e.taste) {
-			const learned = this.learnTaste(game, life, e.taste, getStaff(e.taste)!.name);
+			const learned = this.learnTaste(game, life, e.taste, life.cast[e.taste].short);
 			if (learned) extra.push(learned);
 		}
 		return {
@@ -799,7 +862,7 @@ class OfficeService {
 		);
 		return this.pass({ ...game, money: cents(game.money + bonus) }, userId, life, day, 'pitch', {
 			title: result.title,
-			text: `${votes}. ${result.won ? (meeting.votes === 3 ? 'Voss closes her folder. "Fine," she says, which is the word she keeps for special occasions.' : 'It isn\'t love, but it\'s a yes. Somebody shakes your hand for slightly too long.') : 'You gather up your slides. One of them has a coffee ring on it that wasn\'t there before.'} There's already a new folder on your desk: ${next.name}, for ${next.client}.`,
+			text: `${votes}. ${result.won ? (meeting.votes === 3 ? '{voss} closes the folder. "Fine," {voss:she says|he says|they say}, which is a word kept for special occasions.' : 'It isn\'t love, but it\'s a yes. Somebody shakes your hand for slightly too long.') : 'You gather up your slides. One of them has a coffee ring on it that wasn\'t there before.'} There's already a new folder on your desk: ${next.name}, for ${next.client}.`,
 			tone: result.won ? 'good' : 'bad',
 			changes
 		});
@@ -847,9 +910,9 @@ class OfficeService {
 		} else spent = spendTime(game, minutes);
 		day.hours.push({ from: at, to: at + minutes, action, tone: note.tone });
 		day.lastAt = at + minutes;
-		day.note = note;
+		day.note = { ...note, text: fillOffice(note.text, { cast: life.cast }) };
 
-		if (spent.passedOut !== null || day.lastAt >= day.endAt) return this.finish(game, userId, life, day, spent, { note });
+		if (spent.passedOut !== null || day.lastAt >= day.endAt) return this.finish(game, userId, life, day, spent, { note: day.note });
 
 		if (!options.withId) await this.roll(game, life, day, spent.set.hour);
 		await this.store(life);
@@ -875,7 +938,9 @@ class OfficeService {
 	/** Whether something happens at the top of the hour. */
 	private async roll(game: Game, life: Life, day: OfficeDay, hour: number): Promise<void> {
 		if (day.seen.length >= EVENTS_PER_DAY || rng() >= EVENT_CHANCE) return;
-		const staff = await this.coworkers(game);
+		// Somebody from the desks, not one of the people the stories are about
+		const roles = STAFF.map((s) => life.cast[s.id].characterId);
+		const staff = (await this.coworkers(game)).filter((c) => !roles.includes(c.id));
 		const fits = OFFICE_EVENTS.filter(
 			(e) =>
 				(!e.who || staff.length > 0) &&
@@ -943,7 +1008,7 @@ class OfficeService {
 		for (let i = 0; i < day.bribes; i++) if (rng() < AUDIT_CHANCE) caught++;
 		if (caught > 0) {
 			day.standing += AUDIT_STANDING;
-			lines.push('Dolores found a claim you were paid to pass. She has put it in a folder. The folder has your name on it.');
+			lines.push(fillOffice('{dolores} found a claim you were paid to pass. It\'s in a folder now. The folder has your name on it.', { cast: life.cast }));
 		}
 		// Quit halfway through the day, it's somebody else's problem
 		if (!employed) life.project = null;
@@ -987,7 +1052,8 @@ class OfficeService {
 	}
 
 	/** What fell due while you weren't at your desk (the `office` catch-up). */
-	async settleUp(game: Game): Promise<Partial<Game> | void> {
+	async settleUp(game: Game, userId: number): Promise<Partial<Game> | void> {
+		if (game.jobId === OFFICE_CAREER) await this.castStaff(game, userId);
 		const life = await this.life(game.id);
 		if (!life) return;
 		const employed = game.jobId === OFFICE_CAREER;
@@ -1036,9 +1102,9 @@ const SLACK_LINES: readonly string[] = [
 	'You tidy one drawer, slowly, as if it were a garden.'
 ];
 const CAUGHT_LINES: readonly string[] = [
-	'"Is that a lighthouse?" says Voss, from directly behind you.',
-	'You wake up with a paperclip stuck to your face. Voss is in the chair opposite. She has been there a while. She has finished her tea.',
-	'You\'re three moves from winning when the reflection in the monitor grows a second head. It\'s Voss.'
+	'"Is that a lighthouse?" says {voss}, from directly behind you.',
+	'You wake up with a paperclip stuck to your face. {voss} is in the chair opposite, and has been there a while. The tea is finished.',
+	'You\'re three moves from winning when the reflection in the monitor grows a second head. It\'s {voss}.'
 ];
 
 export type OfficeView = NonNullable<Awaited<ReturnType<OfficeService['view']>>>;
@@ -1049,6 +1115,7 @@ export const officeService = new OfficeService();
 /**
  * A day at the office you walked out on, or talked your way through to the
  * end of: settled for as long as you were there. And a project whose day came
- * and went. Once each (the day and the project are cleared).
+ * and went. Once each (the day and the project are cleared). And whoever's
+ * missing on the floor is found (`castStaff`).
  */
-registerCatchUp('office', (game) => officeService.settleUp(game));
+registerCatchUp('office', (game, userId) => officeService.settleUp(game, userId));

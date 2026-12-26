@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Game, Heist } from '../db/schema';
 import { gameService, type ActionResult } from './gameService';
 import { GameActionError } from './gameActionError';
+import { officeStaffIds } from './officeCast';
 import { encounterService, NO_ENCOUNTER } from './encounterService';
 import { memoryService } from './memoryService';
 import { textService } from './textService';
@@ -633,7 +634,10 @@ registerCatchUp('rival', async (game, userId) => {
 				.select({ characterId: coworkers.characterId })
 				.from(coworkers)
 				.where(and(eq(coworkers.gameId, game.id), eq(coworkers.jobId, game.jobId), isNull(coworkers.leftDay)));
-			if (staff.length > 0) pick = { characterId: staff[randomInt(0, staff.length)].characterId, kind: 'promotion' };
+			// Your boss isn't after the same promotion
+			const { voss: boss } = await officeStaffIds(game.id);
+			const peers = staff.filter((s) => s.characterId !== boss);
+			if (peers.length > 0) pick = { characterId: peers[randomInt(0, peers.length)].characterId, kind: 'promotion' };
 		}
 		if (!pick) {
 			const met = await db

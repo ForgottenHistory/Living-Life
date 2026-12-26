@@ -24,6 +24,7 @@ import { rivalService } from './rivalService';
 import { twistTalkLines } from './twistTalk';
 import { pairKey, tieService } from './tieService';
 import { fightTalkLines } from './fightTalk';
+import { officeStaffIds } from './officeCast';
 import { officeTalkLines } from './officeTalk';
 import { lensTalkLines } from './lensTalk';
 import { hackTalkLines } from './hackTalk';
@@ -187,7 +188,7 @@ class PeopleService {
 	 * Up to `count` library characters, people not yet tied to you in this life
 	 * first (shuffled), then anyone.
 	 */
-	private async pickPeople(gameId: number, userId: number, count: number): Promise<number[]> {
+	async pickPeople(gameId: number, userId: number, count: number): Promise<number[]> {
 		const pool = (await db.select({ id: characters.id }).from(characters).where(eq(characters.userId, userId))).map((c) => c.id);
 		if (pool.length === 0) return [];
 		const tied = new Set([
@@ -458,7 +459,7 @@ class PeopleService {
 		// Your latest fight, and where you stand at the fight club: what shows, and what contacts have heard
 		lines.push(...(await fightTalkLines(game, char, userName, contact !== null)));
 		// What you've been up to at the office: coworkers saw it, contacts heard
-		lines.push(...(await officeTalkLines(game, char, userName, { isContact: contact !== null, isCoworker: staff.some((c) => c.leftDay === null) })));
+		lines.push(...(await officeTalkLines(game, character, userName, { isContact: contact !== null, isCoworker: staff.some((c) => c.leftDay === null) })));
 		// Your posts on Lens they've seen, and what they said under them
 		lines.push(...(await lensTalkLines(game, character, userName, { isContact: contact !== null, met })));
 		// What you've read on their devices, and whether they know somebody was in there
@@ -878,6 +879,8 @@ class PeopleService {
 		const ties = await tieService.all(game.id);
 		const latest = await tieService.latest(game.id);
 
+		// The people at the office are introduced on your first day
+		const introduced = new Set(Object.values(await officeStaffIds(game.id)));
 		const met = new Set([...talks.map((t) => t.characterId), ...phone.keys()]);
 		const ids = new Set([...met, ...staff.filter((s) => s.leftDay === null).map((s) => s.characterId)]);
 		if (ids.size === 0) return [];
@@ -888,7 +891,7 @@ class PeopleService {
 
 		return rows
 			.map((c): PersonView => {
-				const stranger = !!user?.anonymous && !met.has(c.id);
+				const stranger = !!user?.anonymous && !met.has(c.id) && !introduced.has(c.id);
 				const contact = phone.get(c.id);
 				const encounters = talks.filter((t) => t.characterId === c.id && !t.isText && t.locationId !== null);
 				const last = encounters.findLast((e) => e.day !== null);

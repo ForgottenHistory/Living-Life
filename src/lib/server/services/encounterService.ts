@@ -11,6 +11,7 @@ import { getJob } from '$lib/game/jobs';
 import { getHustle } from '$lib/game/hustles';
 import { meetupOf, meetupOver, minutesUntilMeetup } from '$lib/game/meetups';
 import { peopleService } from './peopleService';
+import { officeRole } from './officeCast';
 import { roommateService } from './roommateService';
 import { situationsAt } from '$lib/game/situations';
 
@@ -243,6 +244,7 @@ class EncounterService {
 	 * Whether you've yet to meet them in this life — only when the player has
 	 * anonymous strangers on. Meeting means engaging: any encounter conversation
 	 * with them in this game, so a new life starts with everyone a stranger again.
+	 * The people at the office (office.ts) were introduced on your first day.
 	 */
 	async isStranger(game: Game, userId: number, characterId: number): Promise<boolean> {
 		const [user] = await db
@@ -252,7 +254,7 @@ class EncounterService {
 			.limit(1);
 		if (!user?.anonymous) return false;
 
-		return !(await this.hasMet(game.id, characterId));
+		return !(await this.hasMet(game.id, characterId)) && !(await officeRole(game.id, characterId));
 	}
 
 	/**

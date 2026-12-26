@@ -9,11 +9,14 @@
 	 */
 	let {
 		meeting,
+		faces,
 		waiting,
 		onSay,
 		onLean
 	}: {
 		meeting: NonNullable<NonNullable<OfficeView['day']>['meeting']>;
+		/** Pictures of the people from the floor, by seat id. */
+		faces: Record<string, string | null>;
 		waiting: boolean;
 		onSay: (approach: Approach) => void;
 		onLean: (seatId: string) => void;
@@ -46,9 +49,10 @@
 	{#each meeting.seats as seat, i (seat.id)}
 		<div class="p-4 rounded-xl border bg-[var(--bg-primary)] flex flex-col {i === meeting.asker ? 'border-[var(--accent-primary)]' : 'border-[var(--border-primary)]'}">
 			<div class="flex items-start justify-between gap-2">
-				<div class="min-w-0">
+				{#if faces[seat.id]}<img src={faces[seat.id]} alt="" class="w-11 h-11 rounded-full object-cover object-top flex-shrink-0" />{/if}
+				<div class="min-w-0 mr-auto">
 					<p class="font-semibold text-[var(--text-primary)]">{seat.name}</p>
-					<p class="text-xs text-[var(--text-muted)]">{seat.id === 'client' ? 'The client' : 'From the floor'}</p>
+					<p class="text-xs text-[var(--text-muted)]">{seat.role}</p>
 				</div>
 				<span class="text-3xl leading-none" aria-hidden="true">{face(seat.support)}</span>
 			</div>

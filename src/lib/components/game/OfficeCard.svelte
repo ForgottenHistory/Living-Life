@@ -44,12 +44,15 @@
 	{/if}
 	<ul>
 		{#each view.staff as s (s.id)}
-			<li class="px-4 py-2.5 border-b border-[var(--border-primary)] last:border-b-0">
+			<li class="px-4 py-2.5 border-b border-[var(--border-primary)] last:border-b-0 flex gap-3">
+				{#if s.image}<img src={s.image} alt="" class="w-9 h-9 rounded-full object-cover object-top flex-shrink-0" />{/if}
+				<div class="min-w-0">
 				<p class="text-sm text-[var(--text-primary)]">{s.name} <span class="text-xs text-[var(--text-muted)]">{s.role}</span></p>
 				<p class="text-xs mt-0.5 {taste(s.known) ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}">{taste(s.known) || s.blurb}</p>
 				{#each s.finds as find (find)}
 					<p class="text-xs text-[var(--warning)] mt-1">{find}</p>
 				{/each}
+				</div>
 			</li>
 		{/each}
 	</ul>

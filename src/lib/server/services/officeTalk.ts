@@ -4,23 +4,27 @@ import { eq } from 'drizzle-orm';
 import type { Game } from '../db/schema';
 import { OFFICE_CAREER, OFFICE_FIRM, OFFICE_TALK_DAYS, getProject, prepared, type Project } from '$lib/game/office';
 import { fillOffice } from '$lib/game/officeEvents';
+import { officeRole } from './officeCast';
 
 /**
- * The scenario's lines about you at the office: the last thing you did there
+ * The scenario's lines about you at the office: their role there, the last thing you did there
  * that people talk about, and for coworkers how the floor feels about you and
  * what you're working on. The read side only, so peopleService can import it
  * without a cycle; officeService does the rest.
  */
 export async function officeTalkLines(
 	game: Pick<Game, 'id' | 'day' | 'jobId'>,
-	charName: string,
+	character: { id: number; name: string },
 	userName: string,
 	knows: { isContact: boolean; isCoworker: boolean }
 ): Promise<string[]> {
 	if (!knows.isContact && !knows.isCoworker) return [];
 	const [row] = await db.select().from(officeLife).where(eq(officeLife.gameId, game.id)).limit(1);
 	if (!row) return [];
+	const charName = character.name;
 	const lines: string[] = [];
+	const role = knows.isCoworker && game.jobId === OFFICE_CAREER ? await officeRole(game.id, character.id) : null;
+	if (role) lines.push(`At ${OFFICE_FIRM}, ${charName} is ${role.scenario.replaceAll('{user}', userName).replaceAll('{char}', charName)}.`);
 	if (row.lastTalk && row.lastDay !== null && game.day - row.lastDay < OFFICE_TALK_DAYS) {
 		lines.push(`${charName} has heard what happened at ${userName}'s work lately: ${fillOffice(row.lastTalk, { user: userName })}`);
 	}

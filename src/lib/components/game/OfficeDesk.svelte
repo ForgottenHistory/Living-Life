@@ -275,7 +275,7 @@
 						<OfficeTray papers={day.tray.papers} seconds={day.tray.seconds} rules={day.rules} {waiting} onDone={(approved) => send('tray', { approved })} />
 					{/key}
 				{:else if day?.meeting}
-					<OfficeMeeting meeting={day.meeting} {waiting} onSay={(approach) => send('meeting', { approach })} onLean={(lean) => send('meeting', { lean })} />
+					<OfficeMeeting meeting={day.meeting} faces={Object.fromEntries(office.staff.map((s) => [s.id, s.image]))} {waiting} onSay={(approach) => send('meeting', { approach })} onLean={(lean) => send('meeting', { lean })} />
 				{:else if day}
 					{#if day.note}{@render noteBlock(day.note)}{/if}
 
@@ -299,7 +299,7 @@
 						<h3 class="text-xl font-bold text-[var(--text-primary)] mt-6">Whose drawers?</h3>
 						<div class="grid gap-3 sm:grid-cols-2 mt-4">
 							{#each day.drawers as d (d.id)}
-								{@render option(d.name, '', d.blocked, () => act('snoop', d.id))}
+								{@render option(d.name, d.role, d.blocked, () => act('snoop', d.id))}
 							{/each}
 						</div>
 						<button type="button" onclick={() => (picking = null)} class="{SECONDARY_BUTTON} mt-4">Never mind</button>
@@ -307,7 +307,7 @@
 						<h3 class="text-xl font-bold text-[var(--text-primary)] mt-6">Who do you sit with?</h3>
 						<div class="grid gap-3 sm:grid-cols-2 mt-4">
 							{#each day.lunchWith as c (c.id)}
-								{@render option(c.name.charAt(0).toUpperCase() + c.name.slice(1), 'Eat together, then talk if you like', null, () => act('lunch', String(c.id)))}
+								{@render option(c.name.charAt(0).toUpperCase() + c.name.slice(1), `${c.role ? `${c.role}. ` : ''}Eat together, then talk if you like`, null, () => act('lunch', String(c.id)))}
 							{/each}
 							{@render option('Nobody', 'A whole hour of your own', null, () => act('lunch'))}
 						</div>

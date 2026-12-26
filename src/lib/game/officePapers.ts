@@ -156,7 +156,8 @@ const NAMES = [
 	'P. Okafor', 'L. Brandt', 'M. Quill', 'S. Iyer', 'D. Marsh', 'R. Tolliver', 'E. Lindqvist', 'J. Pascoe', 'H. Varga',
 	'C. Beaumont', 'N. Achebe', 'T. Rusk', 'A. Moreau', 'G. Whitlock', 'F. Dunne', 'Y. Sato'
 ];
-const SIGNERS = ['M. Voss', 'D. Finch', 'I. Hart'];
+/** The boss, Accounts and HR: filled in when the tray's dealt (`fillOffice`). */
+const SIGNERS = ['{voss}', '{dolores}', '{imogen}'];
 const DEPTS = ['Accounts', 'Legal', 'Marketing', 'IT', 'Facilities', 'Research', 'HR'];
 
 interface Item {

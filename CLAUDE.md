@@ -152,7 +152,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
   a time, instead of one Work click ("Coast through" still is). The in-tray
   (expense claims against the day's rules, marked again on the server),
   projects over several days pitched to three people, events, drawers, gossip.
-  The day lives in `office_life.today` and each hour goes through `spendTime`;
+  The boss and the other five roles
+  (`STAFF`) are played by library characters (`castStaff`, `officeCast.ts`), who
+  become coworkers; texts name them by role id, `{voss}` and `{voss:she|he|they}`
+  (`fillOffice`). The day lives in `office_life.today` and each hour goes through `spendTime`;
   the `worked_shifts` row is written at the start and filled in at the end. The
   catch-up `office` settles a day you walked out on and projects past due. What
   people like in a meeting is computed (`tasteOf`) and **only sent once

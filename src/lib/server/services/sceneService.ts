@@ -5,6 +5,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { readPrompt } from '../prompts';
 import { activityLine, encounterService, NO_ENCOUNTER, type EncounterApproach } from './encounterService';
+import { officeRole } from './officeCast';
 import { peopleService } from './peopleService';
 import { memoryService } from './memoryService';
 import { textService } from './textService';
@@ -161,8 +162,10 @@ class SceneService {
 		if (!(await encounterService.hasMet(game.id, character.id, conversationId))) {
 			lines.push(
 				'',
-				`This is the first time ${character.name} and ${userName} have met: they are strangers. ` +
-					`${character.name} doesn't know ${userName}, and doesn't know their name unless ${userName} says it. ` +
+				((await officeRole(game.id, character.id))
+					? `${character.name} and ${userName} know each other's names from the office, but this is the first time they've properly talked: nothing personal has ever passed between them. `
+					: `This is the first time ${character.name} and ${userName} have met: they are strangers. ` +
+						`${character.name} doesn't know ${userName}, and doesn't know their name unless ${userName} says it. `) +
 					`Anything in ${character.name}'s own background that describes a history or relationship with ` +
 					`${userName} does not apply here. ` +
 					`${character.name} has no history with ${userName} and no crush on them yet, so they don't open as if ` +
