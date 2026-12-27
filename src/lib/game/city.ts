@@ -439,7 +439,7 @@ export const LOCATIONS: readonly Location[] = [
 			morning: 'Closed. The house lights are up and the heavy curtain is pulled back from the one tall window; the screen is blank, the blankets are folded, and dust turns in the daylight.',
 			afternoon: 'The curtain is drawn over the tall window, with one thin blade of sun getting past it. The brass lamps are low, the popcorn is warm, and the screen is waiting for a film.',
 			evening: 'Dusk shows at the edge of the curtain. The lamps are dimmed to embers, and the light of the screen moves over the red walls and the empty half of the sofa.',
-			night: 'The dark is complete except for the screen and the beam above your head. The rest of the picture house has gone home; only the projector keeps you company.'
+			night: 'The room is dark except for the screen, the beam above your head and the moon in the tall window. The rest of the picture house has gone home; only the projector keeps you company.'
 		}
 	},
 
