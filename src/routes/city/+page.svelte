@@ -59,6 +59,7 @@
 		phaseAt
 	} from '$lib/game/clock';
 	import {
+		canMeetAt,
 		TRAVEL_HOURS,
 		destinations,
 		getLocation,
@@ -717,8 +718,8 @@
 								<span class="block text-xs text-[var(--text-muted)] mt-0.5">{WAIT_HOURS} {WAIT_HOURS === 1 ? 'hour' : 'hours'}</span>
 							</button>
 
-							<!-- Meeting someone you know: only out in the city, like every encounter -->
-							{#if here.isPublic}
+							<!-- Meeting someone you know: out in the city, or in a private room -->
+							{#if canMeetAt(here)}
 								<button
 									onclick={() => (callOverOpen = true)}
 									disabled={busy !== null || callOverBlocked !== null}
