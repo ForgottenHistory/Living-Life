@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LOCATIONS, getLocation } from '$lib/game/city';
+	import { LOCATIONS, canMeetAt, getLocation } from '$lib/game/city';
 	import { DAYS_PER_WEEK, HOURS_PER_DAY, hourLabel } from '$lib/game/clock';
 	import { MEETUP_WAIT_HOURS, dayWord, meetupProblem, type Meetup } from '$lib/game/meetups';
 	import PlacePicker from './PlacePicker.svelte';
@@ -39,8 +39,8 @@
 		onCallOff: () => void;
 	} = $props();
 
-	// Public places only: a meetup is an encounter
-	const places = LOCATIONS.filter((l) => l.isPublic);
+	// Public places and private rooms
+	const places = LOCATIONS.filter(canMeetAt);
 	// The days ahead you can pick: this week, from today
 	let days = $derived(Array.from({ length: DAYS_PER_WEEK }, (_, i) => day + i));
 

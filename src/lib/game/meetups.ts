@@ -4,7 +4,7 @@
  * MEETUP_WAIT_HOURS. Shared by client and server.
  */
 
-import { getLocation, isOpenAt, type Location } from './city';
+import { canMeetAt, getLocation, isOpenAt, type Location } from './city';
 import { MINUTES_PER_HOUR, hourLabel, minutesBetween, weekdayLabel } from './clock';
 
 /** Hours they wait at the place before giving up on you. */
@@ -39,11 +39,11 @@ export function meetupOver(meetup: Meetup, now: Moment): boolean {
 }
 
 /**
- * Why this can't be planned, or null if it can: a public place (meetups are
- * encounters) or someone's own place, open at that hour, and later than now.
+ * Why this can't be planned, or null if it can: a public place, a private room
+ * or someone's own place, open at that hour, and later than now.
  */
 export function meetupProblem(place: Location, day: number, hour: number, now: Moment): string | null {
-	if (!place.isPublic && place.ownerCharacterId === undefined) return `You can't meet at ${place.name}`;
+	if (!canMeetAt(place) && place.ownerCharacterId === undefined) return `You can't meet at ${place.name}`;
 	if (minutesUntilMeetup({ locationId: place.id, day, hour }, now) <= 0) return 'That time has already passed';
 	if (!isOpenAt(place, hour)) return `${place.name} is closed at ${hourLabel(hour)}`;
 	return null;

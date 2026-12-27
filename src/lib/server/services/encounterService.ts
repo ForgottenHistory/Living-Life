@@ -4,7 +4,7 @@ import type { Game } from '../db/schema';
 import { and, eq, lt } from 'drizzle-orm';
 import { GameActionError } from './gameActionError';
 import { memoryService } from './memoryService';
-import { getLocation } from '$lib/game/city';
+import { canMeetAt, getLocation } from '$lib/game/city';
 import { encounterChanceMultiplier } from '$lib/game/events';
 import { getMeal } from '$lib/game/meals';
 import { getJob } from '$lib/game/jobs';
@@ -143,8 +143,8 @@ class EncounterService {
 		// Your home: only your roommate, who's often in (goals: homeLife.ts)
 		const roommate = await roommateService.atHome(gameId, locationId, activity, CHARACTER_APPROACH_CHANCE);
 		if (roommate) return roommate;
-		// Someone's own place: only them, by plan; nobody turns up by chance
-		if (!place.isPublic && place.ownerCharacterId === undefined) return NO_ENCOUNTER;
+		// Someone's own place or a private room: only by plan; nobody turns up by chance
+		if (!canMeetAt(place) && place.ownerCharacterId === undefined) return NO_ENCOUNTER;
 		// Arriving, waiting or eating somewhere public counts as a visit (regulars)
 		await peopleService.visit({ id: gameId }, locationId, activity, at);
 		const meetup = await this.meetupHere(gameId, locationId, activity, at);
