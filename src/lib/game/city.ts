@@ -32,6 +32,12 @@ export interface Location {
 	hours: OpeningHours | null;
 	/** Public places are where you can run into people. Home is not. */
 	isPublic: boolean;
+	/**
+	 * A private room for hire (love hotel, karaoke box, screening room): not
+	 * public, so nobody turns up by chance, but you can bring someone, call them
+	 * over or plan to meet there (canMeetAt).
+	 */
+	isPrivateRoom?: boolean;
 	/** What sort of place it is: how the travel picker groups and filters places. */
 	kind: LocationKindId;
 	/**
@@ -386,6 +392,57 @@ export const LOCATIONS: readonly Location[] = [
 		}
 	},
 
+	{
+		id: 'lovehotel',
+		name: 'Moonlight Love Hotel',
+		description:
+			'A love hotel on a side street behind the clubs, rooms by the hour or the night, where nobody at the desk ever sees your face. Your room is on the third floor: a big round bed with too many pillows, a pink neon heart on the wall above it, a mirrored ceiling, a deep bathtub behind a glass wall, a dial that changes the colour of the lights, and a door that locks.',
+		hours: null,
+		isPublic: false,
+		isPrivateRoom: true,
+		kind: 'nightlife',
+		atPhase: {
+			morning: 'Pale daylight round the edges of the curtain makes the neon look tired. The hotel is hushed: a cleaner\'s cart squeaks somewhere down the corridor, and nobody knocks.',
+			afternoon: 'The curtain keeps most of the sun out and the room is dim, warm and pink. The street is far away; the only sound is the hum of the minibar.',
+			evening: 'Dusk behind the curtain, the signs of the side street coming on one by one, the neon heart glowing over the bed. Soft music from a speaker nobody can find.',
+			night: 'The lights are down to pink and violet, neon from the street striping the curtain. The walls are thick, the door is locked, and nobody will come by until check-out.'
+		}
+	},
+
+	{
+		id: 'karaoke',
+		name: 'Echo Karaoke Box',
+		description:
+			'A karaoke place up a narrow staircase, all private rooms rented by the hour. Yours is a small soundproof box: a wraparound vinyl sofa, a low table with two microphones, a tambourine and a song tablet, a big screen on the wall, a little mirror ball, one narrow window over the street, and a phone on the wall for ordering drinks.',
+		hours: { open: 12, close: 5 },
+		isPublic: false,
+		isPrivateRoom: true,
+		kind: 'nightlife',
+		atPhase: {
+			morning: 'Closed. The screen is off and the plain ceiling light is on; the table is wiped down, the microphones are back in their stand, and grey daylight comes through the narrow window.',
+			afternoon: 'Cheap hours, and hardly anyone else in the building. Sunlight through the narrow window washes out the screen, and the mirror ball throws slow dots round the walls.',
+			evening: 'The window has gone blue with dusk and the coloured lights have taken over. Now and then a thump of bass through the wall from another box, then nothing: the door seals everything in.',
+			night: 'Dark except for the screen, the coloured lights and the mirror ball. With the door shut nobody can hear a thing you sing or say, and the last trains are long gone.'
+		}
+	},
+
+	{
+		id: 'cinema',
+		name: 'The Velvet Room',
+		description:
+			'A private screening room on the top floor of an old picture house, hired by the film: one wide velvet sofa with blankets facing a proper cinema screen, deep red walls with brass lamps, a projector humming behind a little window, a popcorn machine in the corner, and a shelf of films to choose from. The door closes behind you, and nobody else has a ticket.',
+		hours: { open: 12, close: 2 },
+		isPublic: false,
+		isPrivateRoom: true,
+		kind: 'nightlife',
+		atPhase: {
+			morning: 'Closed. The house lights are up and the heavy curtain is pulled back from the one tall window; the screen is blank, the blankets are folded, and dust turns in the daylight.',
+			afternoon: 'The curtain is drawn over the tall window, with one thin blade of sun getting past it. The brass lamps are low, the popcorn is warm, and the screen is waiting for a film.',
+			evening: 'Dusk shows at the edge of the curtain. The lamps are dimmed to embers, and the light of the screen moves over the red walls and the empty half of the sofa.',
+			night: 'The room is dark except for the screen, the beam above your head and the moon in the tall window. The rest of the picture house has gone home; only the projector keeps you company.'
+		}
+	},
+
 ];
 
 /**
@@ -406,6 +463,11 @@ export function getLocation(id: string): Location {
 
 export function isKnownLocation(id: string): boolean {
 	return LOCATIONS.some((l) => l.id === id) || generatedPlaces.has(id);
+}
+
+/** Whether you can call someone over or plan a meetup here: public places and private rooms. */
+export function canMeetAt(location: Location): boolean {
+	return location.isPublic || location.isPrivateRoom === true;
 }
 
 /** Whether a location is open at a given hour. Handles hours past midnight. */

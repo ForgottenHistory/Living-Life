@@ -16,6 +16,7 @@ import { MEAL_MINUTES, getMeal } from '$lib/game/meals';
 import { formatMoney } from '$lib/game/money';
 import { dayWord, meetupOf, minutesUntilMeetup } from '$lib/game/meetups';
 import {
+	canMeetAt,
 	HOME_LOCATION_ID,
 	TRAVEL_HOURS,
 	getLocation,
@@ -260,8 +261,8 @@ class GameService {
 	 * Ask someone in your phone to come and meet you here. They take
 	 * TRAVEL_HOURS to arrive, which you spend waiting (needs move, and you can
 	 * pass out, in which case they find nobody); then they're your encounter,
-	 * 'called', and open the scene once engaged. Only in public places, like
-	 * every encounter, and the place must still be open when they get there.
+	 * 'called', and open the scene once engaged. Only in public places
+	 * and private rooms, and the place must still be open when they get there.
 	 * They don't get a say: you've agreed it by text, or you just ask.
 	 */
 	async callOver(gameId: number, userId: number, characterId: number): Promise<ActionResult | null> {
@@ -269,7 +270,7 @@ class GameService {
 		if (!game) return null;
 
 		const here = getLocation(game.locationId);
-		if (!here.isPublic) {
+		if (!canMeetAt(here)) {
 			throw new GameActionError('You can only meet people out in the city', 400);
 		}
 		if (!(await contactService.get(game.id, characterId))) {
