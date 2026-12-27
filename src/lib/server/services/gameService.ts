@@ -23,7 +23,7 @@ import {
 	isKnownLocation,
 	isOpenAt
 } from '$lib/game/city';
-import { getHome, isHomeId, sleepPlaceId, sleepQualityOf } from '$lib/game/homes';
+import { canSleepAt, getHome, isHomeId, sleepQualityAt } from '$lib/game/homes';
 import { travelMinutes } from '$lib/game/transport';
 import { DEFAULT_STRANGER_TEXT_SHARE, DEFAULT_TEXTS_PER_DAY, nextTextGap } from '$lib/game/textPacing';
 import { absMinutes } from '$lib/game/jobs';
@@ -65,10 +65,18 @@ export function assertCanTravel(game: Game, locationId: string, invited = false)
 		const opens = destination.hours ? ` It opens at ${hourLabel(destination.hours.open)}.` : '';
 		throw new GameActionError(`${destination.name} would be closed by the time you got there.${opens}`, 409);
 	}
+	if (destination.roomPrice !== undefined && game.money < destination.roomPrice) {
+		throw new GameActionError(`You can't afford a room at ${destination.name} (${formatMoney(destination.roomPrice)})`, 409);
+	}
 	const turnedAway = bouncerProblem(game, locationId);
 	if (turnedAway) throw new GameActionError(turnedAway, 409);
 }
 export { spendTime };
+
+/** Your money after arriving at `locationId`: a private room is paid for at the door. */
+export function moneyOnArrival(game: Game, locationId: string): number {
+	return Math.round((game.money - (getLocation(locationId).roomPrice ?? 0)) * 100) / 100;
+}
 
 /** The outcome of an action that moves the clock. */
 export interface ActionResult {
@@ -218,6 +226,8 @@ class GameService {
 			.update(games)
 			.set({
 				locationId,
+				// Passed out on the way: you never got to the room
+				...(spent.passedOut === null ? { money: moneyOnArrival(game, locationId) } : {}),
 				// Arriving somewhere public may turn up someone (not if you passed out)
 				...(spent.passedOut === null ? await encounterService.roll(userId, game.id, locationId, 'arrived', spent.set) : NO_ENCOUNTER),
 				...spent.set,
@@ -352,7 +362,7 @@ class GameService {
 		return { game: await lifeService.catchUp(updated, userId), passedOut: spent.passedOut };
 	}
 
-	/** Sleep until the next `wakeHour` (0-23). Only at home. */
+	/** Sleep until the next `wakeHour` (0-23). Only at home, or in a room with a bed. */
 	async sleep(
 		gameId: number,
 		userId: number,
@@ -361,8 +371,8 @@ class GameService {
 		const game = await this.getGameById(gameId, userId);
 		if (!game) return null;
 
-		// At home, or on the park bench if you've been evicted
-		if (game.locationId !== sleepPlaceId(game.homeId)) {
+		// At home, on the park bench if you've been evicted, or in a room with a bed
+		if (!canSleepAt(game.locationId, game.homeId)) {
 			throw new GameActionError(
 				getHome(game.homeId) ? 'You can only sleep at home' : "You've no home: the park bench is where you sleep now",
 				400
@@ -378,7 +388,7 @@ class GameService {
 		const [updated] = await db
 			.update(games)
 			.set({
-				...spendTime(game, minutes, 'asleep', sleepQualityOf(game.homeId)).set,
+				...spendTime(game, minutes, 'asleep', sleepQualityAt(game.locationId, game.homeId)).set,
 				...NO_ENCOUNTER,
 				updatedAt: new Date()
 			})

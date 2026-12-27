@@ -38,6 +38,10 @@ export interface Location {
 	 * over or plan to meet there (canMeetAt).
 	 */
 	isPrivateRoom?: boolean;
+	/** What a private room costs, paid once as you arrive (yours until you leave, nights included). */
+	roomPrice?: number;
+	/** Set where you can stay the night away from home: how fast sleep clears fatigue there (as homes' sleepQuality). */
+	bedQuality?: number;
 	/** What sort of place it is: how the travel picker groups and filters places. */
 	kind: LocationKindId;
 	/**
@@ -400,6 +404,8 @@ export const LOCATIONS: readonly Location[] = [
 		hours: null,
 		isPublic: false,
 		isPrivateRoom: true,
+		roomPrice: 60,
+		bedQuality: 1.1,
 		kind: 'nightlife',
 		atPhase: {
 			morning: 'Pale daylight round the edges of the curtain makes the neon look tired. The hotel is hushed: a cleaner\'s cart squeaks somewhere down the corridor, and nobody knocks.',
@@ -417,6 +423,7 @@ export const LOCATIONS: readonly Location[] = [
 		hours: { open: 12, close: 5 },
 		isPublic: false,
 		isPrivateRoom: true,
+		roomPrice: 20,
 		kind: 'nightlife',
 		atPhase: {
 			morning: 'Closed. The screen is off and the plain ceiling light is on; the table is wiped down, the microphones are back in their stand, and grey daylight comes through the narrow window.',
@@ -434,6 +441,7 @@ export const LOCATIONS: readonly Location[] = [
 		hours: { open: 12, close: 2 },
 		isPublic: false,
 		isPrivateRoom: true,
+		roomPrice: 35,
 		kind: 'nightlife',
 		atPhase: {
 			morning: 'Closed. The house lights are up and the heavy curtain is pulled back from the one tall window; the screen is blank, the blankets are folded, and dust turns in the daylight.',

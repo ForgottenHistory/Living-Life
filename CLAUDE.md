@@ -101,6 +101,8 @@ art carries the colour. **All colours go through custom properties in
 - **Private rooms** (`isPrivateRoom`: love hotel, karaoke box, screening room)
   are not public, so nobody turns up by chance and they need no situations, but
   you can bring someone, call them over or plan to meet there (`canMeetAt`).
+  `roomPrice` is paid once on arrival (`moneyOnArrival`); `bedQuality` means you
+  can sleep there, alone or with someone (`canSleepAt`).
 - Known gap: nothing moves you out of a place when it closes around you.
 
 ### Life layer (`lifeService.ts`)

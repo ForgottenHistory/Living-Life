@@ -13,6 +13,8 @@
  * you're out.
  */
 
+import { getLocation } from './city';
+
 export interface HomePerks {
 	/** A kitchen: you can cook at home. */
 	kitchen: boolean;
@@ -133,6 +135,21 @@ export function perksOf(homeId: string | null | undefined): HomePerks {
 /** Where you sleep: your home, or the park bench without one. */
 export function sleepPlaceId(homeId: string | null | undefined): string {
 	return getHome(homeId)?.id ?? ROUGH_SLEEP_LOCATION_ID;
+}
+
+/** Whether you can sleep at `locationId`: where you live (or sleep rough), or a room with a bed (bedQuality). */
+export function canSleepAt(locationId: string, homeId: string | null | undefined): boolean {
+	return locationId === sleepPlaceId(homeId) || getLocation(locationId).bedQuality !== undefined;
+}
+
+/** Whether you can spend the night with someone at `locationId`: your home (not the bench) or a room with a bed. */
+export function canSleepTogetherAt(locationId: string, homeId: string | null | undefined): boolean {
+	return getHome(homeId)?.id === locationId || getLocation(locationId).bedQuality !== undefined;
+}
+
+/** How well you sleep at `locationId`: the bed there, else as at home. */
+export function sleepQualityAt(locationId: string, homeId: string | null | undefined): number {
+	return getLocation(locationId).bedQuality ?? sleepQualityOf(homeId);
 }
 
 export function sleepQualityOf(homeId: string | null | undefined): number {
