@@ -8,7 +8,8 @@ Character: {{char}}
 Player: {{user}}
 {{user_description}}
 
-{{char}} spent the night at {{user}}'s place, and it's morning. Describe them
+{{char}} and {{user}} spent the night at the place in the scenario, and it's
+morning. Describe them
 waking up in 2-3 sentences: the light and the time of day, where they slept,
 and {{char}} stirring awake — in what they do, never in what they say.
 

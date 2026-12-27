@@ -48,7 +48,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 			hunger: scene.game.hunger,
 			fatigue: scene.game.fatigue,
 			homeId: scene.game.homeId,
-			vehicleId: scene.game.vehicleId
+			vehicleId: scene.game.vehicleId,
+			money: scene.game.money
 		},
 		// Where you are: while it's live, where you are now (you may have gone
 		// somewhere together); once it's over, where the encounter happened,

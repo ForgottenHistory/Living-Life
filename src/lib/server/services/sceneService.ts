@@ -24,9 +24,9 @@ import { getLocation, openThrough, placeAt } from '$lib/game/city';
 import { travelMinutes } from '$lib/game/transport';
 import { cityLifeLine } from '$lib/game/events';
 import { MINUTES_PER_DAY, durationLabel, minutesUntilWake } from '$lib/game/clock';
-import { assertCanTravel } from './gameService';
+import { assertCanTravel, moneyOnArrival } from './gameService';
 import { spendTime, spendTimeAwake } from '$lib/game/needs';
-import { getHome, sleepQualityOf } from '$lib/game/homes';
+import { canSleepTogetherAt, sleepQualityAt } from '$lib/game/homes';
 import { profileBlock } from '$lib/game/profile';
 import { lifeService } from './lifeService';
 import { CHAT_CHARISMA_XP } from '$lib/game/training';
@@ -122,7 +122,7 @@ class SceneService {
 		const meeting = moved
 			? `${userName} and ${character.name} met at ${getLocation(began.locationId!).name} and came to ${place.name} together, in the city of ${game.cityName}.`
 			: game.encounterApproach === 'stayed'
-				? `${character.name} spent the night at ${userName}'s place, ${place.name}, in the city of ${game.cityName}, and they've just woken up.`
+				? `${character.name} spent the night ${place.isPrivateRoom ? `with ${userName} at` : `at ${userName}'s place,`} ${place.name}, in the city of ${game.cityName}, and they've just woken up.`
 				: game.encounterApproach === 'called'
 				? `${userName} asked ${character.name} to come and meet them at ${place.name}, in the city of ${game.cityName}, and ${character.name} has just arrived.`
 				: game.encounterApproach === 'planned' && place.ownerCharacterId === character.id
@@ -634,7 +634,7 @@ class SceneService {
 		const minutes = travelMinutes(game);
 		const [updatedGame] = await db
 			.update(games)
-			.set({ locationId, ...spendTimeAwake(game, minutes), updatedAt: new Date() })
+			.set({ locationId, money: moneyOnArrival(game, locationId), ...spendTimeAwake(game, minutes), updatedAt: new Date() })
 			.where(eq(games.id, game.id))
 			.returning();
 
@@ -712,7 +712,7 @@ class SceneService {
 	}
 
 	/**
-	 * Sleep with the person you have over, in your apartment, until the next
+	 * Sleep with the person you're with, at home or in a room with a bed, until the next
 	 * `wakeHour`: sleep as `gameService.sleep` does (on the hour, needs asleep).
 	 * Last night's encounter ends and they're your encounter again in the
 	 * morning, 'stayed': engaging opens a new scene that starts with waking up
@@ -733,8 +733,8 @@ class SceneService {
 			throw new GameActionError('This conversation is over', 409);
 		}
 		const { game, character } = scene;
-		if (!getHome(game.homeId) || game.locationId !== game.homeId) {
-			throw new GameActionError('You can only sleep at home', 400);
+		if (!canSleepTogetherAt(game.locationId, game.homeId)) {
+			throw new GameActionError('You can only sleep at home or in a room with a bed', 400);
 		}
 
 		// You wake on the hour, so a night from 22:40 is 9 hours 20 minutes
@@ -742,7 +742,7 @@ class SceneService {
 		const [updatedGame] = await db
 			.update(games)
 			.set({
-				...spendTime(game, minutes, 'asleep', sleepQualityOf(game.homeId)).set,
+				...spendTime(game, minutes, 'asleep', sleepQualityAt(game.locationId, game.homeId)).set,
 				encounterCharacterId: character.id,
 				encounterApproach: 'stayed',
 				encounterActivity: null,

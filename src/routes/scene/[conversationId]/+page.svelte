@@ -34,6 +34,9 @@
 	let clock = $state({ day: data.game.day, hour: data.game.hour, minute: data.game.minute });
 	// svelte-ignore state_referenced_locally
 	let needs = $state({ hunger: data.game.hunger, fatigue: data.game.fatigue });
+	// What you have on you: a private room is paid for as you arrive
+	// svelte-ignore state_referenced_locally
+	let money = $state(data.game.money);
 	// Where you are: changes when you go somewhere together
 	// svelte-ignore state_referenced_locally
 	let locationId = $state(data.locationId);
@@ -323,6 +326,7 @@
 			clock = { day: game.day, hour: game.hour, minute: game.minute };
 			needs = { hunger: game.hunger, fatigue: game.fatigue };
 			locationId = game.locationId;
+			money = game.money;
 			if (result.message && !messages.find((m) => m.id === result.message.id)) {
 				messages = [...messages, result.message];
 			}
@@ -653,6 +657,7 @@
 		travelMinutes={travelMinutes({ ...data.game, day: clock.day })}
 		{locationId}
 		homeId={data.game.homeId}
+		{money}
 		title="Go somewhere together"
 		intro="You and {character.name} head somewhere else."
 		onGo={goTogether}

@@ -12,7 +12,7 @@
 	import TimePassing, { type TimeSnapshot } from '$lib/components/game/TimePassing.svelte';
 	import HousingPanel from '$lib/components/game/HousingPanel.svelte';
 	import { setCityActions } from '$lib/components/game/cityContext';
-	import { getHome, sleepPlaceId } from '$lib/game/homes';
+	import { ROUGH_SLEEP_LOCATION_ID, canSleepAt, canSleepTogetherAt, getHome } from '$lib/game/homes';
 	import { roommateShare } from '$lib/game/homeLife';
 
 	import OfficeDesk from '$lib/components/game/OfficeDesk.svelte';
@@ -140,9 +140,8 @@
 	let upcomingShift = $derived(myJob ? nextShift(myJob, game.day, game.hour) : null);
 
 	let myHome = $derived(getHome(game.homeId));
-	let atHome = $derived(!!myHome && here.id === myHome.id);
-	// Where you sleep: home, or the park bench once you've been evicted
-	let sleepHere = $derived(here.id === sleepPlaceId(game.homeId));
+	// Where you sleep: home, the park bench once you've been evicted, or a room with a bed
+	let sleepHere = $derived(canSleepAt(here.id, game.homeId));
 
 	let mealsHere = $derived(mealsAt(here.id));
 	let hunger = $derived(hungerLevel(game.hunger));
@@ -155,8 +154,8 @@
 	let callOverOpen = $state(false);
 	let travelOpen = $state(false);
 	let sleepTogetherOpen = $state(false);
-	// Someone over at your place: the scene with them is live here
-	let haveSomeoneOver = $derived(atHome && !!encounter && game.encounterConversationId !== null);
+	// Someone over at your place, or in a room with a bed: the scene with them is live here
+	let haveSomeoneOver = $derived(canSleepTogetherAt(here.id, game.homeId) && !!encounter && game.encounterConversationId !== null);
 
 	function whenLabel(at: { day: number; hour: number }): string {
 		if (at.day === game.day && at.hour === game.hour) return 'now';
@@ -737,7 +736,7 @@
 								<button onclick={() => (sleepOpen = true)} disabled={busy !== null} class={QUICK_ACTION}>
 									<span class="block font-medium">Sleep</span>
 									<span class="block text-xs text-[var(--text-muted)] mt-0.5 truncate">
-										{myHome ? 'Until you choose' : 'On a bench'}
+										{here.id === ROUGH_SLEEP_LOCATION_ID ? 'On a bench' : 'Until you choose'}
 									</span>
 								</button>
 							{/if}
@@ -957,6 +956,7 @@
 		travelMinutes={tripMinutes}
 		locationId={here.id}
 		homeId={game.homeId}
+		money={game.money}
 		title="Go somewhere"
 		invited={invitedTo}
 		onGo={travel}

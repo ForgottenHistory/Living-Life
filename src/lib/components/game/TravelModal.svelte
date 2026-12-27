@@ -20,6 +20,7 @@
 		intro,
 		invited = [],
 		homeId = null,
+		money,
 		onGo
 	}: {
 		show: boolean;
@@ -37,6 +38,8 @@
 		invited?: Location[];
 		/** Where you live: the only home on the ladder you can go to */
 		homeId?: string | null;
+		/** What you have on you, for rooms paid at the door */
+		money: number;
 		onGo: (locationId: string) => void;
 	} = $props();
 
@@ -76,7 +79,7 @@
 			</p>
 
 			<div class="mt-4 overflow-y-auto pr-1">
-				<PlacePicker places={elsewhere} atHour={arrivalHour} closedNote="Closed when you’d arrive" onPick={go} />
+				<PlacePicker places={elsewhere} atHour={arrivalHour} {money} closedNote="Closed when you’d arrive" onPick={go} />
 			</div>
 
 			<div class="flex justify-end mt-5">
