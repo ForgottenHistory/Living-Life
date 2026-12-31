@@ -6,7 +6,7 @@
 	import { getCityActions } from '$lib/components/game/cityContext';
 	import Blocks from './web/Blocks.svelte';
 	import { setBrowser } from './web/context';
-	import { STATIONS, radio, stop } from './web/radio.svelte';
+	import { STATIONS, radio, stop } from './web/stations.svelte';
 
 	/**
 	 * Wander, the web browser: an address bar that takes an address or a

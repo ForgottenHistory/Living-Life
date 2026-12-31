@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { STATIONS, play, radio, setVolume, stop } from './radio.svelte';
+	import { STATIONS, play, radio, setVolume, stop } from './stations.svelte';
 
 	/** Basement Radio's dial. */
 </script>
