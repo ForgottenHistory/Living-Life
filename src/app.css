@@ -185,6 +185,21 @@
 	--tide-green: #6fe3a5;
 	--tide-ink: #0a0714;
 
+	/* The web in Wander ($lib/game/web.ts LOOKS): every site looks like somebody else made it.
+	   Only .web-* and computer/web/ use these. */
+	--web-plain-bg: #ffffff; --web-plain-panel: #f3f3f3; --web-plain-line: #9a9a9a; --web-plain-text: #111111; --web-plain-dim: #555555; --web-plain-link: #0000ee; --web-plain-accent: #0000ee; --web-plain-on: #ffffff;
+	--web-geo-bg: #0a0a3c; --web-geo-panel: #17175e; --web-geo-line: #ff66cc; --web-geo-text: #ffffff; --web-geo-dim: #b9e6ff; --web-geo-link: #ffff66; --web-geo-accent: #66ff99; --web-geo-on: #0a0a3c;
+	--web-paper-bg: #f4efe3; --web-paper-panel: #eae3d2; --web-paper-line: #8d8471; --web-paper-text: #1d1a15; --web-paper-dim: #5b5343; --web-paper-link: #7a1f1f; --web-paper-accent: #1d1a15; --web-paper-on: #f4efe3;
+	--web-forum-bg: #dfe6ef; --web-forum-panel: #ffffff; --web-forum-line: #9db2cb; --web-forum-text: #1b2733; --web-forum-dim: #4b5f75; --web-forum-link: #0b4f9e; --web-forum-accent: #2c5a8c; --web-forum-on: #ffffff;
+	--web-wiki-bg: #ffffff; --web-wiki-panel: #f6f7f9; --web-wiki-line: #b4bac2; --web-wiki-text: #1f2328; --web-wiki-dim: #59616b; --web-wiki-link: #1a56b8; --web-wiki-accent: #1a56b8; --web-wiki-on: #ffffff;
+	--web-corp-bg: #071a33; --web-corp-panel: #0f2a4d; --web-corp-line: #2c5486; --web-corp-text: #eef6ff; --web-corp-dim: #a9c4e4; --web-corp-link: #6cc7ff; --web-corp-accent: #4cc3ff; --web-corp-on: #041020;
+	--web-cute-bg: #fff0f6; --web-cute-panel: #ffffff; --web-cute-line: #f3a6c8; --web-cute-text: #5c2342; --web-cute-dim: #8a4668; --web-cute-link: #b8125f; --web-cute-accent: #c2185b; --web-cute-on: #ffffff;
+	--web-amber-bg: #120b02; --web-amber-panel: #1d1204; --web-amber-line: #6b470f; --web-amber-text: #ffc766; --web-amber-dim: #c99a4b; --web-amber-link: #ffe3ad; --web-amber-accent: #ffb000; --web-amber-on: #120b02;
+	--web-occult-bg: #120a18; --web-occult-panel: #1f122a; --web-occult-line: #5b3a75; --web-occult-text: #eadcf5; --web-occult-dim: #b69cc9; --web-occult-link: #ffb86b; --web-occult-accent: #ff9f43; --web-occult-on: #120a18;
+	--web-sale-bg: #fff200; --web-sale-panel: #ffffff; --web-sale-line: #d00000; --web-sale-text: #1a1a1a; --web-sale-dim: #4d4a00; --web-sale-link: #b00000; --web-sale-accent: #d00000; --web-sale-on: #ffffff;
+	--web-zine-bg: #f5f5f2; --web-zine-panel: #ffffff; --web-zine-line: #111111; --web-zine-text: #111111; --web-zine-dim: #4d4d4d; --web-zine-link: #b30018; --web-zine-accent: #b30018; --web-zine-on: #ffffff;
+	--web-garden-bg: #eef5e4; --web-garden-panel: #fbfdf6; --web-garden-line: #a3bd86; --web-garden-text: #26351a; --web-garden-dim: #50653c; --web-garden-link: #7a3f12; --web-garden-accent: #3f6b24; --web-garden-on: #ffffff;
+
 	/* Sidebar */
 	--sidebar-bg: #000000;
 	--sidebar-hover: #141414;
@@ -825,4 +840,128 @@ body {
 @media (prefers-reduced-motion: reduce) {
 	.hack-glitch::before, .hack-glitch::after, .hack-sweep, .hack-flow, .hack-pulse, .hack-alarm { animation: none; }
 	.hack-sweep { display: none; }
+}
+
+/* ---- The web in Wander (computer/web/): one set of parts, a dozen looks ---- */
+.web-page {
+	min-height: 100%;
+	padding: 1.75rem 1.5rem 3rem;
+	font-size: 1rem;
+	line-height: 1.6;
+	color: var(--w-text);
+	background: var(--w-bg);
+	font-family: var(--w-font), 'Apple Color Emoji';
+}
+.web-plain { --w-bg: var(--web-plain-bg); --w-panel: var(--web-plain-panel); --w-line: var(--web-plain-line); --w-text: var(--web-plain-text); --w-dim: var(--web-plain-dim); --w-link: var(--web-plain-link); --w-accent: var(--web-plain-accent); --w-on: var(--web-plain-on); --w-font: 'Times New Roman', Times, serif; }
+.web-geo { --w-bg: var(--web-geo-bg); --w-panel: var(--web-geo-panel); --w-line: var(--web-geo-line); --w-text: var(--web-geo-text); --w-dim: var(--web-geo-dim); --w-link: var(--web-geo-link); --w-accent: var(--web-geo-accent); --w-on: var(--web-geo-on); --w-font: 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', cursive; }
+.web-paper { --w-bg: var(--web-paper-bg); --w-panel: var(--web-paper-panel); --w-line: var(--web-paper-line); --w-text: var(--web-paper-text); --w-dim: var(--web-paper-dim); --w-link: var(--web-paper-link); --w-accent: var(--web-paper-accent); --w-on: var(--web-paper-on); --w-font: Georgia, 'Times New Roman', serif; }
+.web-forum { --w-bg: var(--web-forum-bg); --w-panel: var(--web-forum-panel); --w-line: var(--web-forum-line); --w-text: var(--web-forum-text); --w-dim: var(--web-forum-dim); --w-link: var(--web-forum-link); --w-accent: var(--web-forum-accent); --w-on: var(--web-forum-on); --w-font: Verdana, Geneva, sans-serif; }
+.web-wiki { --w-bg: var(--web-wiki-bg); --w-panel: var(--web-wiki-panel); --w-line: var(--web-wiki-line); --w-text: var(--web-wiki-text); --w-dim: var(--web-wiki-dim); --w-link: var(--web-wiki-link); --w-accent: var(--web-wiki-accent); --w-on: var(--web-wiki-on); --w-font: 'Segoe UI', Arial, sans-serif; }
+.web-corp { --w-bg: var(--web-corp-bg); --w-panel: var(--web-corp-panel); --w-line: var(--web-corp-line); --w-text: var(--web-corp-text); --w-dim: var(--web-corp-dim); --w-link: var(--web-corp-link); --w-accent: var(--web-corp-accent); --w-on: var(--web-corp-on); --w-font: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+.web-cute { --w-bg: var(--web-cute-bg); --w-panel: var(--web-cute-panel); --w-line: var(--web-cute-line); --w-text: var(--web-cute-text); --w-dim: var(--web-cute-dim); --w-link: var(--web-cute-link); --w-accent: var(--web-cute-accent); --w-on: var(--web-cute-on); --w-font: 'Trebuchet MS', 'Comic Sans MS', sans-serif; }
+.web-amber { --w-bg: var(--web-amber-bg); --w-panel: var(--web-amber-panel); --w-line: var(--web-amber-line); --w-text: var(--web-amber-text); --w-dim: var(--web-amber-dim); --w-link: var(--web-amber-link); --w-accent: var(--web-amber-accent); --w-on: var(--web-amber-on); --w-font: 'Courier New', Courier, monospace; }
+.web-occult { --w-bg: var(--web-occult-bg); --w-panel: var(--web-occult-panel); --w-line: var(--web-occult-line); --w-text: var(--web-occult-text); --w-dim: var(--web-occult-dim); --w-link: var(--web-occult-link); --w-accent: var(--web-occult-accent); --w-on: var(--web-occult-on); --w-font: Palatino, 'Palatino Linotype', 'Book Antiqua', serif; }
+.web-sale { --w-bg: var(--web-sale-bg); --w-panel: var(--web-sale-panel); --w-line: var(--web-sale-line); --w-text: var(--web-sale-text); --w-dim: var(--web-sale-dim); --w-link: var(--web-sale-link); --w-accent: var(--web-sale-accent); --w-on: var(--web-sale-on); --w-font: Impact, 'Arial Black', Arial, sans-serif; }
+.web-zine { --w-bg: var(--web-zine-bg); --w-panel: var(--web-zine-panel); --w-line: var(--web-zine-line); --w-text: var(--web-zine-text); --w-dim: var(--web-zine-dim); --w-link: var(--web-zine-link); --w-accent: var(--web-zine-accent); --w-on: var(--web-zine-on); --w-font: 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif; }
+.web-garden { --w-bg: var(--web-garden-bg); --w-panel: var(--web-garden-panel); --w-line: var(--web-garden-line); --w-text: var(--web-garden-text); --w-dim: var(--web-garden-dim); --w-link: var(--web-garden-link); --w-accent: var(--web-garden-accent); --w-on: var(--web-garden-on); --w-font: Georgia, 'Palatino Linotype', serif; }
+.web-page > .web-body { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+.web-title { font-size: 2.1rem; line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+.web-dim { color: var(--w-dim); }
+.web-h1 { font-size: 1.45rem; line-height: 1.25; font-weight: 700; margin-top: 0.5rem; }
+.web-h2 { font-size: 1.15rem; line-height: 1.3; font-weight: 700; margin-top: 0.4rem; }
+.web-link { color: var(--w-link); text-decoration: underline; text-underline-offset: 2px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.web-link:hover { text-decoration-thickness: 2px; }
+.web-link:focus-visible, .web-btn:focus-visible, .web-input:focus-visible { outline: 2px solid var(--w-link); outline-offset: 2px; }
+.web-panel { background: var(--w-panel); border: 1px solid var(--w-line); padding: 0.85rem 1rem; }
+.web-btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+	padding: 0.5rem 1rem; font-weight: 700; font-size: 0.95rem;
+	color: var(--w-on); background: var(--w-accent); border: 1px solid var(--w-accent); cursor: pointer;
+}
+.web-btn:hover:not(:disabled) { filter: brightness(1.12); }
+.web-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.web-btn-alt { color: var(--w-link); background: transparent; border-color: var(--w-line); }
+.web-input { width: 100%; padding: 0.5rem 0.75rem; color: var(--w-text); background: var(--w-panel); border: 1px solid var(--w-line); font: inherit; }
+.web-input::placeholder { color: var(--w-dim); opacity: 1; }
+.web-table { width: 100%; border-collapse: collapse; background: var(--w-panel); font-size: 0.95rem; }
+.web-table td, .web-table th { border: 1px solid var(--w-line); padding: 0.45rem 0.7rem; text-align: left; vertical-align: top; }
+.web-table th { font-weight: 700; }
+.web-shout { overflow: hidden; white-space: nowrap; font-weight: 700; color: var(--w-link); border-block: 1px solid var(--w-line); padding: 0.35rem 0; }
+.web-shout > span { display: inline-block; padding-left: 100%; animation: web-shout 24s linear infinite; }
+@keyframes web-shout { to { transform: translateX(-100%); } }
+.web-big { font-size: 5rem; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.web-counter { display: inline-flex; gap: 2px; font-family: 'Courier New', monospace; font-weight: 700; }
+.web-counter > span { background: var(--w-text); color: var(--w-bg); padding: 0.1rem 0.4rem; }
+.web-code { font-family: 'Courier New', Courier, monospace; font-size: 0.95rem; white-space: pre-wrap; }
+
+.web-geo {
+	background-color: var(--w-bg);
+	background-image:
+		radial-gradient(1.5px 1.5px at 20px 30px, var(--w-text), transparent), radial-gradient(1px 1px at 90px 80px, var(--w-dim), transparent),
+		radial-gradient(1.5px 1.5px at 140px 20px, var(--w-link), transparent), radial-gradient(1px 1px at 60px 130px, var(--w-text), transparent);
+	background-size: 170px 150px;
+}
+.web-geo .web-title { color: var(--w-accent); text-shadow: 3px 3px 0 var(--web-geo-panel), 4px 4px 0 var(--w-line); }
+.web-geo .web-head, .web-geo .web-h1, .web-geo .web-h2 { text-align: center; }
+.web-geo .web-h1, .web-geo .web-h2 { color: var(--w-line); }
+.web-geo .web-panel, .web-geo .web-table { border: 3px ridge var(--w-line); }
+.web-geo .web-rule { border: 0; height: 6px; background: repeating-linear-gradient(90deg, var(--w-line) 0 14px, var(--w-link) 14px 28px, var(--w-accent) 28px 42px); }
+.web-paper .web-head { text-align: center; border-bottom: 4px double var(--w-text); padding-bottom: 0.75rem; }
+.web-paper .web-title { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.01em; }
+.web-paper .web-h1 { font-size: 1.8rem; }
+.web-paper .web-h2 { text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.9rem; border-bottom: 1px solid var(--w-line); padding-bottom: 0.2rem; }
+.web-forum { font-size: 0.92rem; }
+.web-forum .web-head { background: var(--w-accent); color: var(--w-on); padding: 1rem; border: 1px solid var(--w-line); }
+.web-forum .web-head .web-dim { color: inherit; }
+.web-forum .web-title { font-size: 1.6rem; }
+.web-wiki .web-title { font-family: Georgia, serif; font-weight: 400; border-bottom: 1px solid var(--w-line); padding-bottom: 0.3rem; }
+.web-wiki .web-h1, .web-wiki .web-h2 { font-family: Georgia, serif; font-weight: 400; border-bottom: 1px solid var(--w-line); padding-bottom: 0.2rem; }
+.web-corp { background-image: radial-gradient(ellipse at 80% 0%, color-mix(in srgb, var(--w-accent) 28%, transparent), transparent 55%), radial-gradient(ellipse at 0% 60%, color-mix(in srgb, var(--w-link) 12%, transparent), transparent 50%); }
+.web-corp .web-title { font-size: 2.5rem; letter-spacing: -0.03em; }
+.web-corp .web-panel, .web-corp .web-table { border-radius: 0.9rem; overflow: hidden; }
+.web-corp .web-btn { border-radius: 999px; }
+.web-cute { background-image: radial-gradient(circle at 12px 12px, color-mix(in srgb, var(--w-line) 35%, transparent) 4px, transparent 5px); background-size: 48px 48px; }
+.web-cute .web-head { text-align: center; }
+.web-cute .web-title { color: var(--w-accent); }
+.web-cute .web-panel, .web-cute .web-table, .web-cute .web-input { border-radius: 1.1rem; border-width: 2px; }
+.web-cute .web-btn { border-radius: 999px; }
+.web-amber { background-image: repeating-linear-gradient(0deg, transparent 0 2px, color-mix(in srgb, var(--w-accent) 5%, transparent) 2px 3px); text-shadow: 0 0 6px color-mix(in srgb, var(--w-accent) 35%, transparent); }
+.web-amber .web-btn { text-shadow: none; }
+.web-amber .web-title { text-transform: uppercase; font-size: 1.7rem; }
+.web-occult { background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--w-accent) 18%, transparent), transparent 45%); }
+.web-occult .web-head, .web-occult .web-h1 { text-align: center; }
+.web-occult .web-title { font-weight: 400; letter-spacing: 0.06em; font-size: 2.4rem; }
+.web-sale { background-image: repeating-linear-gradient(45deg, transparent 0 24px, color-mix(in srgb, var(--w-line) 7%, transparent) 24px 48px); }
+.web-sale .web-title { display: inline-block; background: var(--w-accent); color: var(--w-on); padding: 0.4rem 1rem; transform: rotate(-1.5deg); font-weight: 400; letter-spacing: 0.02em; }
+.web-sale .web-h1, .web-sale .web-h2 { font-weight: 400; color: var(--w-link); }
+.web-sale .web-panel { border-width: 3px; }
+.web-sale .web-copy, .web-sale .web-table { font-family: Arial, sans-serif, 'Apple Color Emoji'; }
+.web-zine .web-title { background: var(--w-text); color: var(--w-bg); display: inline-block; padding: 0.3rem 0.9rem; text-transform: uppercase; font-size: 2.6rem; letter-spacing: -0.03em; }
+.web-zine .web-panel { border-width: 2px; box-shadow: 5px 5px 0 var(--w-text); }
+.web-zine .web-h1, .web-zine .web-h2 { text-transform: uppercase; }
+.web-garden .web-title { font-style: italic; font-weight: 700; color: var(--w-accent); }
+.web-garden .web-panel, .web-garden .web-table { border-radius: 0.6rem; }
+
+/* What's on the pages: the camera's picture, the red button, the bus at camera 13 */
+.web-cam { position: relative; overflow: hidden; border: 1px solid var(--w-line); background: var(--w-bg); aspect-ratio: 16 / 9; }
+.web-cam::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--w-bg) 38%, transparent) 0 1px, transparent 1px 3px); }
+.web-cam img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.05) saturate(0.7); }
+.web-cam-label { position: absolute; z-index: 1; padding: 0.1rem 0.5rem; background: var(--w-bg); color: var(--w-link); font-size: 0.85rem; }
+.web-snow { background-image: repeating-radial-gradient(circle at 17% 32%, var(--w-dim) 0 0.6px, transparent 0.8px 3px), repeating-radial-gradient(circle at 71% 63%, var(--w-line) 0 0.7px, transparent 0.9px 4px); animation: web-snow 0.4s steps(3) infinite; }
+@keyframes web-snow { 50% { background-position: 7px 11px, -9px 5px; } }
+.web-red {
+	width: 11rem; height: 11rem; border-radius: 50%; cursor: pointer; border: 10px solid var(--web-plain-line);
+	background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--w-bg) 55%, var(--web-sale-line)), var(--web-sale-line) 45%, var(--web-sale-link));
+	box-shadow: 0 12px 0 var(--web-plain-dim); transition: transform 0.06s, box-shadow 0.06s;
+}
+.web-red:active { transform: translateY(9px); box-shadow: 0 3px 0 var(--web-plain-dim); }
+.web-snail { font-size: 1.4rem; line-height: 1; cursor: pointer; opacity: 0.8; animation: web-snail 9s ease-in-out infinite alternate; }
+.web-snail:hover { opacity: 1; }
+@keyframes web-snail { to { transform: translateX(2.5rem); } }
+.web-loading { height: 2px; background: var(--accent-primary); animation: web-loading 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
+@keyframes web-loading { from { width: 0; } to { width: 92%; } }
+@media (prefers-reduced-motion: reduce) {
+	.web-shout > span { animation: none; padding-left: 0; white-space: normal; }
+	.web-shout { white-space: normal; }
+	.web-snow, .web-snail, .web-loading { animation: none; }
 }

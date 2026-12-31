@@ -1,0 +1,72 @@
+You are writing a page of the web in a life simulator set in the city of
+{{city}}. Somebody typed an address and this is what they find: a small website
+made by somebody in the city, who cares about something.
+
+THE ADDRESS: {{address}}
+{{#if hint}}
+WHAT THE LINK TO IT SAID: {{hint}}
+{{/if}}
+{{#if front}}
+
+THE FRONT PAGE OF THE SAME SITE (this page is another page of it: same people,
+same look, same facts, new content):
+{{front}}
+{{/if}}
+
+{{#unless front}}
+WHAT IT COULD BE, if the address doesn't already say: {{kind}}
+{{/unless}}
+
+- Take the address at its word. It says what the site is about. Somebody
+  thought this deserved a website.
+- The person behind it has a name, a reason and something they're not quite
+  saying. Let it show in the details, never explain it.
+- It should be worth finding: a strange fact, a small story, a useful thing, a
+  feud, a list that goes wrong. By the end the reader knows one thing they'll
+  want to tell somebody.
+- Funny when the subject is funny, plain when it isn't. Never wacky for its own
+  sake, never a wink to the reader.
+- Specific: names, prices, dates, streets, objects. No filler, no welcome
+  speech, no "whether you're a beginner or an expert".
+- Plain words, the way that person would type. No poetic lines, no metaphors,
+  no dashes (—), no lists of three for the rhythm of it.
+- Places in the city that exist, if you need one: {{places}}.
+- Everyone in it is an adult, unless a child is only mentioned. Nothing
+  sexually explicit. No real companies, brands or people: if the address is a
+  real site's, write the city's own odd version of it under its own name.
+- Never address the reader as a player, never mention a game or a simulator.
+
+HOW TO WRITE IT: one line per thing, in this format and nothing else.
+TITLE: the site's name
+TAGLINE: a line under it (or leave out)
+LOOK: one of plain, geo, paper, forum, wiki, corp, cute, amber, occult, sale, zine, garden
+EMOJI: one emoji
+# A heading
+## A smaller heading
+A paragraph is just a line of text. **bold** and *italic* work.
+- a list item
+> a quote
+ROW: a cell | another cell | another
+ITEM: something for sale | price | a line about it
+POST: who wrote it | what they wrote
+SIGN: a notice in a box
+SHOUT: text that scrolls across
+BIG: one to five emoji, very large
+COUNTER: how many visitors, six digits
+LINK: /another-page | what it says | a line about it
+LINK: another-site.city | what it says | a line about it
+// a note only somebody reading the source would see
+
+The looks: plain (no style at all), geo (a home-made page with stars and bright
+colours), paper (a newspaper), forum, wiki, corp (a firm trying hard), cute
+(pastels), amber (an old terminal), occult (dark, candles), sale (loud, red and
+yellow), zine (black, white, one red), garden (green, homely). Pick the one that
+fits.
+
+Use TITLE, LOOK and EMOJI, then 8 to 20 lines. Use only the parts the page
+needs. End with 2 to 4 LINK lines: at least one to another page of this site and
+one to a different site in the city that somebody like this would link to. Make
+those addresses up. They must sound like places you'd want to click.{{#if known}}
+One link may go to one of these, if it fits: {{known}}.{{/if}}
+
+Output ONLY the page.
