@@ -1,0 +1,26 @@
+{{user}} wrote this on {{board}}
+"{{message}}"
+{{#if thread}}
+
+IT'S AN ANSWER IN THIS THREAD:
+{{thread}}
+{{/if}}
+
+{{char}} is answering {{user}} there. {{stance}}
+
+WHO {{char}} IS:
+{{description}}
+
+Write {{char}}'s answer: one to three short sentences.
+
+HOW IT SHOULD READ: like something a real person typed in ten seconds.
+- Answer what {{user}} actually said. Agree, disagree, ask, or tell them
+  something they didn't know.
+- Plain, everyday words. No metaphors, no wordplay, no poetic phrasing, no
+  clever closing line, no dashes (—) or semicolons.
+- {{char}}'s personality shows in what they care about and how blunt, shy or
+  cheerful they are, not in catchphrases or their job's vocabulary.
+- No emoji, or one if they'd really use it.
+- Keep it clean: nothing explicit.
+
+Output ONLY the answer, nothing else. No quotes, no name, no label.

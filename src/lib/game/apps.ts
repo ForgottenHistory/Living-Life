@@ -12,6 +12,7 @@ import { getLocation, isOpenAt, LOCATIONS, type Location } from './city';
 import type { PhaseId } from './clock';
 import { PHOTO_REACH, TREND_REACH } from './lens';
 import { isWrongNumberContact } from './unknownNumbers';
+import { isWebContact } from './web';
 
 export const DATING_APP_NAME = 'Spark';
 export const SOCIAL_APP_NAME = 'Lens';
@@ -44,6 +45,7 @@ export function metPlaceLabel(locationId: string): string {
 	if (isAppMatch(locationId)) return DATING_APP_NAME;
 	if (isLensContact(locationId)) return SOCIAL_APP_NAME;
 	if (isWrongNumberContact(locationId)) return 'a wrong number';
+	if (isWebContact(locationId)) return 'Missed Connections';
 	return getLocation(locationId).name;
 }
 
@@ -52,6 +54,7 @@ export function metLabel(locationId: string): string {
 	if (isAppMatch(locationId)) return `Matched on ${DATING_APP_NAME}`;
 	if (isLensContact(locationId)) return `Met on ${SOCIAL_APP_NAME}`;
 	if (isWrongNumberContact(locationId)) return 'Texted the wrong number';
+	if (isWebContact(locationId)) return 'Found you on Missed Connections';
 	return `Met at ${getLocation(locationId).name}`;
 }
 

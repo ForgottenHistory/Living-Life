@@ -1,0 +1,23 @@
+You are the search engine of a city's own small web, in a life simulator set in
+{{city}}. Somebody searched for: "{{query}}"
+
+{{#if known}}
+THESE ARE SHOWN ALREADY (don't repeat them):
+{{known}}
+{{/if}}
+
+Come up with 5 more websites that would turn up: made by people, clubs and
+small firms in the city. The web here is full of people who care too much about
+something.
+
+- Each comes at the search from its own side: somebody selling it, somebody
+  against it, somebody who keeps a record of it, somebody it happened to, and
+  one that has misunderstood the question.
+- Short addresses ending in .city, made up, that sound like real sites. No real
+  companies, brands or people.
+- The line under each says something specific: a name, a number, an object. It
+  makes you want to click.
+- Plain words. No dashes (—), no metaphors. Nothing sexually explicit.
+
+Output exactly 5 lines, nothing else, each like this:
+address.city | The site's title | One line from the site

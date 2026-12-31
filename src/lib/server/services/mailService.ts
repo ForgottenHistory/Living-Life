@@ -70,6 +70,8 @@ export interface OutgoingMail {
 	body: string;
 	/** When it comes, absMinutes; now if left out. */
 	at?: number;
+	/** Money that comes with it, paid in as it arrives. */
+	pays?: number;
 }
 
 /**
@@ -104,7 +106,8 @@ class MailService {
 			subject: fillMail(mail.subject, words),
 			body: fillMail(mail.body, words),
 			folder: this.folderFor(mail.address, box ? blockedOf(box) : []),
-			sentAt: mail.at ?? nowOf(game)
+			sentAt: mail.at ?? nowOf(game),
+			...(mail.pays ? { amount: mail.pays, effect: 'pay' as const } : {})
 		});
 	}
 

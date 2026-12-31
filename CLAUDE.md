@@ -15,7 +15,7 @@ skills and training, mini games, people from your routine, city life (events,
 news, transport, wardrobe), money (stocks, bank, credit, orders, lottery,
 casino, Hopium meme coins), businesses, drop shipping (Middleman), the underworld, the fight club, Spark and Lens, life
 goals and seasons, email, the home computer, random encounters with encounter chat,
-the arcade, hacking (Blackout) and its dark market (Undertow), and the phone (contacts, texting, photos, texts from strangers).
+the arcade, hacking (Blackout) and its dark market (Undertow), a web to browse (Wander), and the phone (contacts, texting, photos, texts from strangers).
 
 **Known baseline:** `npm run check` reports 14 errors / 59 warnings, all
 inherited from the template and type-only. Anything above that is a regression.
@@ -64,6 +64,9 @@ art carries the colour. **All colours go through custom properties in
 - **Blackout and Undertow** have their own looks too: a green terminal
   (`--hack-*` / `.hack-*`) and ink with violet (`--tide-*` / `.tide-*`), only
   used by those two apps and what's in `components/computer/hacking/`.
+- **The web in Wander**: every site looks like somebody else made it. A dozen looks
+  (`LOOKS` in `web.ts`), each a set of `--web-<look>-*` and a `.web-<look>` in
+  `app.css`, all built from the same `.web-*` parts. Only `computer/web/` uses them.
 - **Emoji are the iPhone's**, app-wide, through the web font `'Apple Color
   Emoji'` in `app.css`. The font is Apple's, so it's gitignored: fetch it with
   `python scripts/get_emoji_font.py`. **Never commit it** (the repo is public).
@@ -280,6 +283,21 @@ Read the code for details; these are the entry points and the non-obvious bits.
   which is **never sent to the client**. Keep it readable at a glance: big text,
   one line per coin. Balance: `scripts/sim_pumps.ts`. A new mark, listing or job is only data; ids are
   stored. Balance: `scripts/sim_hacks.ts`.
+- **The web** (`web.ts`, `webService.ts`, `$lib/server/web/`, `WebApp.svelte`,
+  `components/computer/web/`): a browser on the computer. Every page is text in one
+  small line format (`parsePage`), the authored sites (`citySites.ts`, `oddSites.ts`,
+  `zeroLine.ts`) and the LLM's alike; **a new site is only data**. The source is on
+  View source, `//` notes included, and hides clues. An address nobody authored is
+  written by the Content LLM the first time (`content_web_page.txt`) and kept in
+  `web_pages`; so are characters' homepages (`homepages.city/~name`) and the further
+  results of a search. Boards (`boards.ts`: The Stoop, Forkful, Missed Connections, The
+  Booth, guestbooks) get posts by characters, **written only when the browser is
+  opened** (`charactersPost`), so a life without a computer costs no tokens: never move
+  that to a catch-up. Whether a missed connection is about you is **never sent to the
+  client**; answering yours makes them a contact (`web:missed`). What characters wrote
+  reaches scenarios (`webTalk.ts`). A page takes `WEB_PAGE_MINUTES`, going back none
+  (`quiet`). What you did there is in `web_flags`. Two hunts run through it: Norbert's
+  snails (`SNAIL`) and the Zero Line (`zeroLine.ts` tells how it goes).
 - **Mail** (`mail.ts`, `mailService.ts`, `MailApp.svelte`, `MailJobsPanel.svelte`):
   email on the phone and the computer. The catch-up `mail` writes notices from
   the feed (`NOTICES`, matched on kind and text) and brings `MAILS_PER_DAY`

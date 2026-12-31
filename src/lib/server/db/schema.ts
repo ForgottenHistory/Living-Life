@@ -2051,3 +2051,92 @@ export const mails = sqliteTable(
 
 export type Mail = typeof mails.$inferSelect;
 export type NewMail = typeof mails.$inferInsert;
+
+// The web on the home computer ($lib/game/web.ts, webService): every address
+// you've been to in a life, for the history, the bookmarks and what you've found.
+export const webVisits = sqliteTable(
+	'web_visits',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		address: text('address').notNull(),
+		title: text('title').notNull(),
+		emoji: text('emoji').notNull(),
+		// absMinutes of the first and the latest time
+		firstAt: integer('first_at').notNull(),
+		lastAt: integer('last_at').notNull(),
+		bookmarked: integer('bookmarked', { mode: 'boolean' }).notNull().default(false)
+	},
+	(t) => [uniqueIndex('web_visits_game_address').on(t.gameId, t.address)]
+);
+
+export type WebVisit = typeof webVisits.$inferSelect;
+
+// Pages the Content LLM wrote (sites nobody authored, characters' homepages,
+// search results), kept so an address stays the same site.
+export const webPages = sqliteTable(
+	'web_pages',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		address: text('address').notNull(),
+		// Whose homepage it is, if anyone's
+		characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+		source: text('source').notNull()
+	},
+	(t) => [uniqueIndex('web_pages_game_address').on(t.gameId, t.address)]
+);
+
+export type WebPage = typeof webPages.$inferSelect;
+
+// What's been written on the web's boards and guestbooks, by characters and by
+// you (no character). A reply's `parent` is a row's id or `seed:<n>`, a post
+// that comes with the site.
+export const webPosts = sqliteTable(
+	'web_posts',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		board: text('board').notNull(),
+		parent: text('parent'),
+		characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
+		subject: text('subject').notNull().default(''),
+		content: text('content').notNull().default(''),
+		stars: integer('stars'),
+		// A review's or a missed connection's place
+		locationId: text('location_id'),
+		// A missed connection that's about you: never sent to the client
+		aboutYou: integer('about_you', { mode: 'boolean' }).notNull().default(false),
+		// What came back when you said it was you
+		answer: text('answer'),
+		// Still being written: not shown yet
+		pending: integer('pending', { mode: 'boolean' }).notNull().default(false),
+		// absMinutes
+		at: integer('at').notNull()
+	},
+	(t) => [index('web_posts_game_board').on(t.gameId, t.board)]
+);
+
+export type WebPost = typeof webPosts.$inferSelect;
+
+// Things you've done on the web, once each: snails found, buttons pressed, a
+// rock adopted (its name in `value`), and when the next character posts.
+export const webFlags = sqliteTable(
+	'web_flags',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: integer('game_id')
+			.notNull()
+			.references(() => games.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		value: text('value').notNull().default(''),
+		at: integer('at').notNull()
+	},
+	(t) => [uniqueIndex('web_flags_game_key').on(t.gameId, t.key)]
+);

@@ -28,12 +28,14 @@ import { officeStaffIds } from './officeCast';
 import { officeTalkLines } from './officeTalk';
 import { lensTalkLines } from './lensTalk';
 import { hackTalkLines } from './hackTalk';
+import { webTalkLines } from './webTalk';
 import { personaService } from './personaService';
 import { getSocketServer } from '../socket';
 import { getLocation, isOpenAt } from '$lib/game/city';
 import { MINUTES_PER_HOUR, hourLabel, weekdayLabel } from '$lib/game/clock';
 import { isAppMatch, isLensContact, metLabel } from '$lib/game/apps';
 import { isWrongNumberContact } from '$lib/game/unknownNumbers';
+import { isWebContact } from '$lib/game/web';
 import type { TieLevel } from '$lib/game/drama';
 import { getCareer, getJob } from '$lib/game/jobs';
 import { spendTime } from '$lib/game/needs';
@@ -464,6 +466,8 @@ class PeopleService {
 		lines.push(...(await lensTalkLines(game, character, userName, { isContact: contact !== null, met })));
 		// What you've read on their devices, and whether they know somebody was in there
 		lines.push(...(await hackTalkLines(game, character, userName)));
+		// What they've put on the web lately, and what the two of you wrote to each other there
+		lines.push(...(await webTalkLines(game, character, userName)));
 		return lines;
 	}
 
@@ -890,7 +894,7 @@ class PeopleService {
 				const last = encounters.findLast((e) => e.day !== null);
 				const rivalCareer = rival ? getCareer(rival.jobId) : null;
 				// Met through an app or a wrong number, that's how; else the first time you ran into them
-				const viaPhone = contact && (isAppMatch(contact.locationId) || isLensContact(contact.locationId) || isWrongNumberContact(contact.locationId));
+				const viaPhone = contact && (isAppMatch(contact.locationId) || isLensContact(contact.locationId) || isWrongNumberContact(contact.locationId) || isWebContact(contact.locationId));
 				const metAt = viaPhone ? contact.locationId : (encounters[0]?.locationId ?? contact?.locationId);
 				return {
 					characterId: stranger ? null : c.id,

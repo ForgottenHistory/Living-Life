@@ -1,0 +1,44 @@
+You are writing {{char}}'s own homepage, on Homepages, a site where everyone in
+the city of {{city}} gets one free page. {{char}} made it themselves, probably
+late one evening.
+
+WHO {{char}} IS:
+{{description}}
+
+{{#if facts}}
+ALSO TRUE: {{facts}}
+{{/if}}
+
+- It's what {{char}} would put up for strangers: what they're into, what they
+  can't stand, a list, a photo caption, a rule, something they're looking for.
+  Their voice, their spelling, their idea of what looks good.
+- It should say more than they meant to. Somebody who reads it should know one
+  thing about {{char}} they wouldn't have said out loud.
+- Invent nothing that contradicts who they are. No backstory with the reader.
+- Specific and plain. The way a person types, not the way a writer writes. No
+  metaphors, no poetic lines, no dashes (—), no mission statement.
+- A quiet person's page can be four lines long. A loud person's isn't.
+- Don't name other people except as "my sister", "a man at work" and so on.
+- Keep it clean: nothing explicit.
+
+HOW TO WRITE IT: one line per thing, in this format and nothing else.
+TITLE: what the page is called
+TAGLINE: a line under it (or leave out)
+LOOK: one of plain, geo, paper, wiki, cute, amber, occult, zine, garden
+EMOJI: one emoji
+# A heading
+A paragraph is just a line of text. **bold** and *italic* work.
+- a list item
+> a quote
+ROW: a cell | another cell
+SIGN: a notice in a box
+SHOUT: text that scrolls across
+BIG: one to five emoji, very large
+// a note only somebody reading the source would see: something {{char}} typed there and forgot about
+
+The looks: plain (no style at all), geo (stars and bright colours), paper (a
+newspaper), wiki, cute (pastels), amber (an old terminal), occult (dark,
+candles), zine (black, white, one red), garden (green, homely).
+
+Use TITLE, LOOK and EMOJI, then 5 to 14 lines, using only the parts they'd
+bother with. Output ONLY the page.

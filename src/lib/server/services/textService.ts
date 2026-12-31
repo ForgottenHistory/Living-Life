@@ -21,6 +21,7 @@ import { readPrompt } from '../prompts';
 import { metInPerson } from './matchScenario';
 import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
 import { isWrongNumberContact } from '$lib/game/unknownNumbers';
+import { isWebContact } from '$lib/game/web';
 import { peopleService } from './peopleService';
 import { paymentService } from './paymentService';
 import { formatMoney } from '$lib/game/money';
@@ -386,7 +387,12 @@ class TextService {
 						((await metInPerson(game.id, character.id))
 							? ', and have since met in person.'
 							: ". They've never met in person: they know each other only from these texts.")
-					: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
+					: isWebContact(contact.locationId)
+						? `${character.name} noticed ${userName} somewhere in the city of ${game.cityName} without speaking, and posted about it on Missed Connections, a website. ${userName} saw the post and answered on ${stampLabel(contact)}` +
+							((await metInPerson(game.id, character.id))
+								? ', and they have since met in person.'
+								: ". They haven't properly met yet: they know each other only from that and these texts.")
+						: `They met in person and swapped numbers on ${stampLabel(contact)} at ${swappedAt}, in the city of ${game.cityName}.`;
 		const lines = [
 			[
 				`${userName} and ${character.name} are texting.`,

@@ -1,0 +1,54 @@
+{{char}} is posting on {{board}}
+{{#if anonymous}}
+Nobody will know it was {{char}}. {{char}} leaves no name and nothing that would
+give it away to a friend.
+{{/if}}
+
+WHO {{char}} IS:
+{{description}}
+
+WHAT KIND OF POST: {{kind}}
+{{#if place}}
+THE PLACE: {{place}}. {{place_description}}
+{{/if}}
+{{#if stars}}
+THE STARS {{char}} GIVES: {{stars}} out of 5. The text fits that.
+{{/if}}
+{{#if you}}
+
+WHO IT'S ABOUT: a stranger {{char}} noticed at {{place}} {{seen}}. They did not
+speak. What {{char}} saw: {{you}}
+Write it to that stranger, as "you". Say where and roughly when, and what
+{{char}} noticed about them, so that the right person would know it's them.
+{{char}} doesn't know their name.
+{{/if}}
+{{#if someone}}
+
+WHO IT'S ABOUT: a stranger {{char}} noticed at {{place}}. Make this person up:
+what they wore, what they did. They did not speak.
+Write it to that stranger, as "you", and say where it was.
+{{/if}}
+{{#if recent}}
+
+ALREADY ON THE SITE (say something else, and open differently):
+{{recent}}
+{{/if}}
+
+HOW IT SHOULD READ: like something a real person typed in a minute or two.
+- Plain, everyday words. Specific: what happened, what it was, what it cost.
+- No metaphors or comparisons, no wordplay, no poetic phrasing, no lists of
+  three, no clever closing line. If it sounds like a punchline, write it plainer.
+- No dashes (—) or semicolons.
+- {{char}}'s personality shows in what they care about and how blunt, shy or
+  cheerful they are, not in catchphrases or their job's vocabulary.
+- One to four sentences. No emoji, or one if they'd really use it.
+- Name nobody. Keep it clean: nothing explicit.
+
+{{#if subject}}
+Output exactly two lines and nothing else:
+SUBJECT: a short subject line, the way {{char}} would type it
+TEXT: the post
+{{/if}}
+{{#unless subject}}
+Output ONLY the post, nothing else. No quotes, no name, no label.
+{{/unless}}

@@ -3,6 +3,7 @@ import { contacts, conversations } from '../db/schema';
 import { and, eq, lt } from 'drizzle-orm';
 import { DATING_APP_NAME, SOCIAL_APP_NAME, isAppMatch, isLensContact } from '$lib/game/apps';
 import { isWrongNumberContact } from '$lib/game/unknownNumbers';
+import { isWebContact } from '$lib/game/web';
 
 /**
  * Scenario lines for people you matched with on Spark (datingService): kept
@@ -27,8 +28,8 @@ export async function metInPerson(gameId: number, characterId: number, beforeCon
 	return !!met;
 }
 
-/** Which app you got their number on: 'spark', 'lens', 'wrong-number' (they texted you by mistake), or null (met in person). */
-async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 'lens' | 'wrong-number' | null> {
+/** Which app you got their number on: 'spark', 'lens', 'wrong-number' (they texted you by mistake), 'missed' (they posted about you on Missed Connections), or null (met in person). */
+async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 'lens' | 'wrong-number' | 'missed' | null> {
 	const [contact] = await db
 		.select({ locationId: contacts.locationId })
 		.from(contacts)
@@ -38,6 +39,7 @@ async function metOnApp(gameId: number, characterId: number): Promise<'spark' | 
 	if (isAppMatch(contact.locationId)) return 'spark';
 	if (isLensContact(contact.locationId)) return 'lens';
 	if (isWrongNumberContact(contact.locationId)) return 'wrong-number';
+	if (isWebContact(contact.locationId)) return 'missed';
 	return null;
 }
 
@@ -58,6 +60,10 @@ export async function firstDateLine(
 	// Texted the wrong number and got talking: the first time face to face
 	if (app === 'wrong-number') {
 		return `${character.name} once texted ${userName}'s number by mistake and the two of them got talking, but this is the first time they've met in person: they only know each other from their texts.`;
+	}
+	// Saw you somewhere, wrote about it online, and you answered
+	if (app === 'missed') {
+		return `${character.name} once noticed ${userName} somewhere in the city without speaking, posted about it on Missed Connections, a website, and ${userName} answered. This is the first time they've really met: until now they've only texted.`;
 	}
 	// Got talking on the social app: not a date, just the first time face to face
 	if (app === 'lens') {
