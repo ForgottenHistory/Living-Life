@@ -270,6 +270,47 @@ class ImageTagGenerationService {
 		return this.photoTags(prompt, settings, 'hack-photo', characterName);
 	}
 
+	/**
+	 * Tags for a photo a character posts on Lens: one Image LLM call on
+	 * `image_lens_photo.txt`, from the caption and where it was taken. Returns
+	 * the chosen tags, or '' when it chose none; a failed call throws.
+	 */
+	async generateLensPhotoTags({
+		userId,
+		characterName,
+		baseTags,
+		contextualTags,
+		...post
+	}: {
+		userId: number;
+		characterName: string;
+		baseTags: string;
+		contextualTags: string;
+		app: string;
+		post: string;
+		when: string;
+		place: string;
+		place_description: string;
+		place_now: string;
+	}): Promise<string> {
+		const [settings, template, tagLibrary] = await Promise.all([
+			imageLlmSettingsService.getUserSettings(userId),
+			readPrompt('image_lens_photo'),
+			this.loadTagLibrary(userId)
+		]);
+		const values: Record<string, string> = {
+			...post,
+			char: characterName,
+			tag_library: tagLibrary.trim(),
+			base_tags: baseTags,
+			contextual_tags: contextualTags
+		};
+		const prompt = processConditionals(template, values)
+			.replace(/\{\{(\w+)\}\}/g, (m, key) => (key in values ? values[key] : m))
+			.trim();
+		return this.photoTags(prompt, settings, 'lens-photo', characterName);
+	}
+
 	/** Ask the Image LLM for a photo's tags, and tidy them. */
 	private async photoTags(prompt: string, settings: Awaited<ReturnType<typeof imageLlmSettingsService.getUserSettings>>, tagType: string, characterName: string): Promise<string> {
 		const content = await this.callImageLLM({

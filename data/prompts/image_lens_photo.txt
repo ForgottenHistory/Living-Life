@@ -1,0 +1,37 @@
+You are selecting Danbooru-style image tags for one photo of {{char}}, which
+{{char}} posted on {{app}}, a social app, for everyone to see.
+
+{{#if tag_library}}Tags you can choose from (others are fine when none of these fits):
+
+{{tag_library}}
+
+---
+
+{{/if}}{{char}}'s base appearance (ALWAYS added to the image, do NOT repeat these):
+{{base_tags}}
+
+{{#if contextual_tags}}Tags that belong to {{char}} (use one if it fits the photo):
+{{contextual_tags}}
+
+{{/if}}---
+
+WHERE AND WHEN IT WAS TAKEN: {{place}}, {{when}}. {{place_description}} {{place_now}}
+
+WHAT {{char}} WROTE WITH IT:
+{{post}}
+
+---
+
+Choose 8 to 15 tags that show the photo that goes with those words:
+- What {{char}} is doing there, and an object from the post if it names one.
+- Expression and pose that suit the mood of the post: a photo they picked to
+  show people.
+- Clothing, with colour and type (grey hoodie, black jeans), that suits the
+  place and {{char}}. Always clothed.
+- One composition tag (close-up, upper body, cowboy shot, full body), and
+  "selfie" only when {{char}} took it of themselves.
+- The place, the time of day and the lighting.
+- Only {{char}} is in it. Other people stay out of the picture.
+- Non-sexual: something anyone could post in public.
+
+Output ONLY comma-separated tags on one line, no explanations.

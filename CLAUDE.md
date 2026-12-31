@@ -229,9 +229,9 @@ Read the code for details; these are the entry points and the non-obvious bits.
   things that happen to you, as authored stories of a few steps. The catch-up
   `twists` starts one every few days, brings follow-ups when due and you're
   where they fit, and settles unanswered ones (`timeout`). One open at a time,
-  none during an encounter chat. `talk` reaches your contacts' scenarios for a
-  week (`twistTalk.ts`); `tell` has the contact it's about text you
-  (`text_twist.txt`). A new story is only data; story/step/choice ids are stored.
+  none during an encounter chat. **Characters don't hear about them** (the user's
+  choice), except the contact a story is about, who may text you (`tell`,
+  `text_twist.txt`). A new story is only data; story/step/choice ids are stored.
 - **Characters among themselves** (`drama.ts`, `dramaService.ts`,
   `tieService.ts`): the catch-up `drama` has something happen between two
   characters every half day or so, people you know more often. Each pair has a
@@ -256,7 +256,16 @@ Read the code for details; these are the entry points and the non-obvious bits.
   stays worth it) against a trace that runs in **real time on
   the server's clock**; the pure reducer `hackStep` moves the state in
   `hack_sessions`, and `hackView` is all the client gets (**never send the
-  password or closed machines' contents**). Each hack is dealt anew by
+  password or closed machines' contents**). Who you can go for is
+  what Blackout's **scanner** finds (`hackOpenings.ts`, `hackOpeningService.ts`):
+  3, 5 or 7 openings by the computer's `power`, however big the library, rows in
+  `hack_openings` that close on the game's clock and are replaced when looked at.
+  Each has a slip (wifi, bad link, leaked password, old router) that sets where
+  you start (`enterAt` turns the network around), how long it lasts, the trace
+  and the chance they notice. Most show as a handset; **who it is never goes to
+  the client until you're in** (`HackState.alias`). Bait (`hackers.baitFor`)
+  makes one for somebody you know, a few days later if they click; a contract
+  has its own, computed. Each hack is dealt anew by
   `startHack` from the data in `hackLoot.ts` (private files, bulk data, papers,
   moments, surprises such as a machine off the map), passing over what you had
   lately; a mark's papers beyond its authored ones are written by
@@ -312,7 +321,10 @@ Read the code for details; these are the entry points and the non-obvious bits.
   `socialService.ts`): matches are contacts with a pseudo location
   (`'app:spark'`, `'app:lens'`; read through `metPlaceLabel`). Match chance is
   never shown to the player. Lens posts stay hidden until the Content LLM has
-  written them; no phone badge for Lens. Contacts, followers and commenters
+  written them; no phone badge for Lens. With **Lens Photos** on
+  (`users.lensImages`, off by default), a photo post by a character with Image
+  Tags shows them instead of the place (`takePhoto`, `image_lens_photo.txt`,
+  `social_posts.image`); the place's art stands in when it can't be made. Contacts, followers and commenters
   know your posts of the last days in texts and encounters (`lensTalk.ts`).
   Bios (`bioService.ts`, `dating_bios`) are one per character for every life and
   both apps, edited in the character profile; without one, a trimmed description.

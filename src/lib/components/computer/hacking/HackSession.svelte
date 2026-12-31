@@ -12,6 +12,7 @@
 		type HackView,
 		type SupplyId
 	} from '$lib/game/hacking';
+	import { getSlip } from '$lib/game/hackOpenings';
 	import BreachLock from './BreachLock.svelte';
 	import CircuitLock from './CircuitLock.svelte';
 	import EchoLock from './EchoLock.svelte';
@@ -319,6 +320,8 @@
 		say(`${view.name}`, 'good');
 		say(`security: ${TIER_LABEL[view.tier].toLowerCase()} · ${view.nodes.length} machines`);
 		if (view.job) say(`job: ${view.job}`, 'good');
+		const slip = getSlip(view.slip);
+		if (slip && view.elapsed <= 2000) say(slip.line, 'good');
 		say(view.elapsed > 2000 ? 'line re-established. the trace never stopped.' : 'line open. they start looking now. type help, or click the map.');
 		let nextPulse = 0;
 		const timer = setInterval(() => {

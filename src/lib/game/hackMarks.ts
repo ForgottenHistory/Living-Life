@@ -5,7 +5,6 @@
  * A file's `secret` is the point of it in a line; the Vault only shows the file.
  */
 import type { Tier } from './hacking';
-import { seeded } from './news';
 
 export interface MarkFile {
 	name: string;
@@ -464,19 +463,4 @@ export const MARKS: readonly Mark[] = [
 export function getMark(id: string | null | undefined): Mark | null {
 	if (id === PRACTICE_MARK.id) return PRACTICE_MARK;
 	return MARKS.find((m) => m.id === id) ?? null;
-}
-
-/** How many marks of each tier are worth a go on a day. */
-const MARKS_PER_TIER = 2;
-
-/** The marks up today: a couple of each tier, changing daily. */
-export function marksToday(gameId: number, day: number): Mark[] {
-	return ([1, 2, 3] as const).flatMap((tier) => {
-		const rand = seeded('hack-marks', gameId, day, tier);
-		return MARKS.filter((m) => m.tier === tier)
-			.map((mark) => ({ mark, order: rand() }))
-			.sort((a, b) => a.order - b.order)
-			.slice(0, MARKS_PER_TIER)
-			.map((m) => m.mark);
-	});
 }

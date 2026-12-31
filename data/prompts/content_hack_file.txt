@@ -21,6 +21,7 @@ SECRETS ALREADY FOUND (this file must hold a different one):
 {{/if}}
 
 WHAT TO WRITE: {{ask}}
+WHO GETS TO KNOW WHAT: {{disclosure}}
 
 The file gives away ONE secret: something {{char}} has told nobody, or only
 the one person in the file.
@@ -57,15 +58,22 @@ the one person in the file.
 - The hacker is a total stranger to {{char}}. The file is about {{char}}'s own
   life and the people in it, never about the hacker or being hacked.
 {{/unless}}
-- The reader knows nothing about {{char}}'s life. From the file alone they must
-  be able to tell what is going on: say plainly what a thing is or who a person
-  is where it matters (my sister, my boss). No unexplained names, numbers or
-  codes. One situation, not several half ones.
+- People use names and shorthand with those who already know the situation.
+  Make clear what a file is (a booking, a payment, a chat, a work instruction)
+  and give enough specific detail to follow the immediate thread. Do not make
+  somebody explain their family or past to a person who already knows it.
 - The file never announces the secret. It slips out, the way it does when
-  nobody is supposed to be reading. But whoever reads to the end can work it out,
-  and SECRET holds nothing the file doesn't show.
+  nobody is supposed to be reading. The reader can infer more than the
+  people in it are told; nobody there needs to understand the whole secret.
+  SECRET may state the truth the document only gestures towards.
 - Real people's private writing is messy, plain and short. No poetic lines,
   no metaphors, no neat ending, no dashes (—).
+- {{char}} says only what they would really say to this file's recipient for
+  its stated purpose. A support agent or official is never their confessor:
+  no monologue about their backstory, crime, motives or private life. Give
+  the minimum needed for the request. The reader works out more from a
+  contradiction, a guarded answer or one telling detail.
+- A revealing fragment beats an implausible complete confession.
 - Everyone in it is an adult. Nothing sexually explicit.
 
 Output exactly this, and nothing else:

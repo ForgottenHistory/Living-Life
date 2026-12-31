@@ -1,5 +1,7 @@
+import fs from 'fs/promises';
+import path from 'path';
 import { db } from '../db';
-import { blockedContacts, characterDrama, characters, contacts, datingBios, games, messages, socialComments, socialFollows, socialLikes, socialPosts } from '../db/schema';
+import { blockedContacts, characterDrama, characters, contacts, datingBios, games, messages, socialComments, socialFollows, socialLikes, socialPosts, users } from '../db/schema';
 import type { Character, Game, SocialFollow, SocialPost } from '../db/schema';
 import type { PostKind } from '$lib/game/lens';
 import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
@@ -12,6 +14,9 @@ import { tieService } from './tieService';
 import { hackGrudgeLine, knowsYouHacked } from './hackTalk';
 import { contactService } from './contactService';
 import { textService } from './textService';
+import { imageTagGenerationService } from './imageTagGenerationService';
+import { sdService } from './sdService';
+import { sdSettingsService } from './sdSettingsService';
 import { contentLlmSettingsService } from './contentLlmSettingsService';
 import { callLlm } from './llmCallService';
 import { processConditionals } from '../llm';
@@ -91,6 +96,8 @@ import {
 	type DramaItem
 } from '$lib/game/drama';
 
+const IMAGES_DIR = 'data/images';
+
 /** A comment as the feed shows it. */
 export interface FeedComment {
 	id: number;
@@ -111,8 +118,10 @@ export interface FeedPost {
 	name: string | null;
 	image: string | null;
 	place: string;
-	/** The photo (the place's art at that hour), or null for a text post. */
+	/** The photo (of them, or the place's art at that hour), or null for a text post. */
 	photo: string | null;
+	/** The photo is of them (Lens Photos), so it isn't cut to the shape of the place's art. */
+	portrait: boolean;
 	content: string;
 	day: number;
 	hour: number;
@@ -466,7 +475,8 @@ class SocialService {
 				name: nameOf(post.characterId),
 				image: post.characterId === null ? user.avatarData : imageOf(post.characterId),
 				place: getLocation(post.locationId).name,
-				photo: post.photo ? postPhoto(post.locationId, post.hour) : null,
+				photo: post.image ?? (post.photo ? postPhoto(post.locationId, post.hour) : null),
+				portrait: post.image !== null,
 				content: post.content,
 				day: post.day,
 				hour: post.hour,
@@ -705,16 +715,20 @@ class SocialService {
 		]
 			.filter(Boolean)
 			.join(' ');
+		const when = `${weekdayLabel(post.day)} ${phaseAt(post.hour).label.toLowerCase()}, ${timeLabel(post.hour, post.minute)}`;
+		const model = post.photo ? await this.photoModel(userId, character.id) : null;
 		const prompt = fillPrompt(await readPrompt('content_social_post'), {
 			char: character.name,
 			app: SOCIAL_APP_NAME,
 			city: game.cityName,
 			description: descriptionOf(character),
-			when: `${weekdayLabel(post.day)} ${phaseAt(post.hour).label.toLowerCase()}, ${timeLabel(post.hour, post.minute)}`,
+			when,
 			place: place.name,
 			place_description: place.description,
 			place_now: placeAt(place, post.hour),
-			photo: post.photo ? 'yes' : '',
+			photo: post.photo && !model ? 'yes' : '',
+			portrait: model ? 'yes' : '',
+			text_only: post.photo ? '' : 'yes',
 			tag,
 			length: pick(POST_LENGTHS),
 			kind: postKindLine(kind).replace(/\{\{other\}\}/g, other),
@@ -733,7 +747,57 @@ class SocialService {
 		});
 		const text = result.content.trim().replace(/^["']|["']$/g, '');
 		if (!text) throw new Error('empty post');
-		await db.update(socialPosts).set({ content: text, pending: false }).where(eq(socialPosts.id, post.id));
+		const image = model ? await this.takePhoto(userId, model, post, text, when) : null;
+		await db.update(socialPosts).set({ content: text, image, pending: false }).where(eq(socialPosts.id, post.id));
+	}
+
+	/** Who a photo post shows: its character, with Lens Photos on and Image Tags to make them from. Null = the place. */
+	private async photoModel(userId: number, characterId: number): Promise<Character | null> {
+		const [settings] = await db.select({ lensImages: users.lensImages }).from(users).where(eq(users.id, userId)).limit(1);
+		if (!settings?.lensImages) return null;
+		const [character] = await db.select().from(characters).where(eq(characters.id, characterId)).limit(1);
+		return character?.imageTags?.trim() ? character : null;
+	}
+
+	/**
+	 * The photo of a character that goes with their post: the Image LLM picks
+	 * the tags from the caption and the place, Stable Diffusion does the rest.
+	 * Null when either can't, and the post shows the place's art as before.
+	 */
+	private async takePhoto(userId: number, character: Character, post: SocialPost, caption: string, when: string): Promise<string | null> {
+		try {
+			const place = getLocation(post.locationId);
+			const baseTags = character.imageTags?.trim() ?? '';
+			const tags = await imageTagGenerationService.generateLensPhotoTags({
+				userId,
+				characterName: character.name,
+				baseTags,
+				contextualTags: character.contextualTags?.trim() ?? '',
+				app: SOCIAL_APP_NAME,
+				post: caption,
+				when,
+				place: place.name,
+				place_description: place.description,
+				place_now: placeAt(place, post.hour)
+			});
+			if (!tags) throw new Error('The Image LLM chose no tags for it');
+			const sd = await sdSettingsService.getUserSettings(userId);
+			const result = await sdService.generateImage({
+				characterTags: baseTags,
+				contextTags: tags,
+				settings: sd,
+				mainPromptOverride: character.mainPromptOverride || undefined,
+				negativePrompt: character.negativePromptOverride?.trim() || sd.negativePrompt
+			});
+			if (!result.success || !result.imageBuffer) throw new Error(result.error || 'Stable Diffusion returned no image');
+			await fs.mkdir(IMAGES_DIR, { recursive: true });
+			const filename = `lens_${post.id}_${Date.now()}.png`;
+			await fs.writeFile(path.join(IMAGES_DIR, filename), result.imageBuffer);
+			return `/api/images/${filename}`;
+		} catch (error) {
+			console.error(`📸 ${character.name}'s photo couldn't be made:`, error instanceof Error ? error.message : error);
+			return null;
+		}
 	}
 
 	/**
@@ -1011,7 +1075,8 @@ class SocialService {
 			app: SOCIAL_APP_NAME,
 			post: post.content,
 			place: getLocation(post.locationId).name,
-			photo: post.photo ? 'yes' : '',
+			photo: post.photo && !post.image ? 'yes' : '',
+			portrait: post.image ? 'yes' : '',
 			description: descriptionOf(character),
 			stance: await this.stance(post, userName, character),
 			shape: pick(COMMENT_SHAPES),

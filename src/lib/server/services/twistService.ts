@@ -163,8 +163,8 @@ class TwistService {
 
 	/**
 	 * What comes of a closed step, at `game`'s time: the effects (columns to
-	 * set returned, reputation and closeness written), a feed line, what people
-	 * hear, a text from who it's about, and the follow-up if there is one.
+	 * set returned, reputation and closeness written), a feed line, a
+	 * text from who it's about, and the follow-up if there is one.
 	 */
 	private async apply(game: Game, userId: number, twist: Twist, outcome: TwistOutcome): Promise<{ set: Partial<Game>; text: string }> {
 		const { set, amount } = this.effects(game, outcome.effects);
@@ -181,7 +181,6 @@ class TwistService {
 		const next = outcome.next && (outcome.next.chance === undefined || chance() < outcome.next.chance) ? outcome.next : null;
 		const row: Partial<Twist> = {};
 		if (next) Object.assign(row, { state: 'waiting', step: next.step, dueAt: absoluteMinutes(game) + daysToMinutes(next.days, chance()) });
-		if (outcome.talk) Object.assign(row, { talk: fillTwist(outcome.talk, values), talkDay: game.day });
 		if (Object.keys(row).length > 0) await db.update(twists).set(row).where(eq(twists.id, twist.id));
 
 		if (outcome.tell && twist.characterId !== null) this.tell(game, userId, twist.characterId, fillTwist(outcome.tell, values));

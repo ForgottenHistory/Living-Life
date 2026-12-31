@@ -160,7 +160,8 @@ class LlmService {
 		// Add extended sampling parameters (Featherless and NanoGPT)
 		if (provider === 'featherless' || provider === 'nanogpt') {
 			requestBody.repetition_penalty = userSettings.repetitionPenalty ?? 1.0;
-			requestBody.top_k = userSettings.topK ?? -1;
+			// -1 is off: left out, as some models refuse the request over it
+			if (userSettings.topK && userSettings.topK > 0) requestBody.top_k = userSettings.topK;
 			requestBody.min_p = userSettings.minP ?? 0.0;
 		}
 

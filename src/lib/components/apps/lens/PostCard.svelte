@@ -110,7 +110,7 @@
 	{#if post.photo}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="relative bg-[var(--bg-tertiary)] select-none" ondblclick={doubleLike}>
-			<img src={post.photo} alt="{post.name}'s photo at {post.place}" class="w-full aspect-[4/3] object-cover" loading="lazy" />
+			<img src={post.photo} alt="{post.name}'s photo at {post.place}" class="w-full {post.portrait ? 'h-auto' : 'aspect-[4/3] object-cover'}" loading="lazy" />
 			{#key pop}
 				{#if pop > 0}
 					<div class="absolute inset-0 flex items-center justify-center pointer-events-none">

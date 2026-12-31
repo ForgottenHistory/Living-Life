@@ -375,12 +375,12 @@ export const POST_LENGTHS: readonly string[] = [
 /** What a character's comment does, one picked for each, for the same reason. */
 export const COMMENT_SHAPES: readonly string[] = [
 	'a quick reaction, 1 to 4 words.',
-	'a quick reaction, 1 to 4 words.',
-	'a short question about it.',
-	'agrees or disagrees, in a few words.',
-	'teases them a little, in a few words.',
-	'something short about themselves that it reminds them of.',
-	'one plain sentence saying what they think.'
+	'a specific question about one detail.',
+	'a disagreement with an actual reason, not a speech.',
+	'a tease that picks on the specific thing they did.',
+	'something short and revealing it reminds them of, not "same" or "relatable".',
+	'an amused double-take at one detail, or deliberately reading it the wrong way.',
+	'one blunt, opinionated sentence with a specific point.'
 ];
 
 /** Pick a post kind: photo posts only from the ones that fit a photo. */
