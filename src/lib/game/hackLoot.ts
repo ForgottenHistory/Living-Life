@@ -5,8 +5,9 @@
  * so no two hacks turn up the same; ids are stored (what you took).
  *
  * A person's private file and a business's paper are written by the Content
- * LLM from `ask`; `spare` is what stands in when it can't (`{char}` is the
- * owner, `{place}` the business).
+ * LLM from `ask`; `disclosure` says who in that document would credibly know
+ * what, so an official never becomes a confessor. `spare` is what stands in
+ * when it can't (`{char}` is the owner, `{place}` the business).
  */
 import type { NodeKind } from './hacking';
 
@@ -24,6 +25,8 @@ export interface PersonalFile {
 	on: readonly NodeKind[];
 	/** What the writer (content_hack_file.txt) is asked for. */
 	ask: string;
+	/** What this kind of document can credibly make its recipient and the reader know. */
+	disclosure?: string;
 	spare: readonly Spare[];
 }
 
@@ -33,6 +36,7 @@ export const PERSONAL_FILES = {
 		label: 'Private messages',
 		on: ['phone', 'tablet', 'oldphone'],
 		ask: 'an excerpt of a private chat between {{char}} and someone they trust, as a log of 8 to 14 short lines like "[23:41] name: text"',
+		disclosure: 'The other person already knows the shared history: never recite it to explain it to the hacker. They may be a confidant, an accomplice or someone {{char}} still lies to. Use their real shorthand and trust; the hacker infers what they do not spell out.',
 		spare: [
 			{
 				secret: '{char} has been offered a job in another city, and has not told anyone.',
@@ -93,6 +97,7 @@ export const PERSONAL_FILES = {
 		label: 'Unsent emails',
 		on: ['laptop', 'cloud', 'work'],
 		ask: 'three unsent email drafts from {{char}} to the same person, each with a date and a subject line, each one shorter and more honest than the last, 80 to 140 words in all',
+		disclosure: 'These are never sent. The intended recipient may already know much of it, so do not fill in their past on their behalf. {{char}} can be increasingly honest as they revise, but every draft remains something they might actually send to that particular person.',
 		spare: [
 			{
 				secret: '{char} wants out of the business they run with their best friend.',
@@ -117,6 +122,7 @@ export const PERSONAL_FILES = {
 		label: 'Order history',
 		on: ['laptop', 'phone', 'tablet', 'home'],
 		ask: '{{char}}\'s online orders over a few weeks, 8 to 12 lines like "3 May  what it was  (returned / kept / gift note: ...)", that add up to something they are hiding',
+		disclosure: 'Only purchases, returns, delivery details and a gift message {{char}} actually supplied. The merchant does not know their personal history and there are no authorial explanations of why they bought things.',
 		spare: [
 			{
 				secret: '{char} sends themselves flowers at work, so that people think there is somebody.',
@@ -177,6 +183,7 @@ export const PERSONAL_FILES = {
 		label: 'Anonymous post',
 		on: ['laptop', 'phone', 'tablet'],
 		ask: 'a post {{char}} made on an advice forum under a throwaway name, 60 to 110 words, asking strangers about something in their real life, followed by three short replies from strangers and one last answer from {{char}}',
+		disclosure: '{{char}} wants practical advice without exposing their identity. Give only the facts a stranger needs to answer; remove or blur identifying details. Shame and embarrassment can be admitted behind the throwaway, but not their name, workplace, crimes or private history merely for drama.',
 		spare: [
 			{
 				secret: '{char} told everyone they ran the marathon, and actually took the bus.',
@@ -189,6 +196,7 @@ export const PERSONAL_FILES = {
 		label: 'Group chat',
 		on: ['phone', 'oldphone', 'tablet'],
 		ask: 'an excerpt of a group chat with {{char}} and three others, 10 to 15 short lines like "name: text", in which {{char}} lies about something, and one private side message to one of them that shows the truth',
+		disclosure: 'Each person hears only what {{char}} would deliberately tell them. The group gets the public lie or the casual version. One trusted recipient may learn more in the side message, never an unsolicited explanation of {{char}}\'s whole history. Nobody other than {{char}} has to understand the full secret.',
 		spare: [
 			{
 				secret: '{char} is the one who has been letting down the tyres in their own street.',
@@ -212,7 +220,8 @@ export const PERSONAL_FILES = {
 		names: ['support_ticket.txt', 'live_chat_88213.txt'],
 		label: 'Customer support chat',
 		on: ['laptop', 'phone', 'home'],
-		ask: 'a chat between {{char}} and a customer support agent about something ordinary, 10 to 14 short lines, that slowly turns out to be about something else entirely',
+		ask: 'a chat between {{char}} and a customer support agent about something ordinary, 8 to 12 short lines',
+		disclosure: 'The agent is a stranger doing their job. {{char}} gives the minimum instruction needed, with any account details that instruction genuinely requires. They would reasonably hide their crimes, motives, relationships and private history. No unsolicited background or confession: the request or a guarded detail suggests a secret the agent never learns.',
 		spare: [
 			{
 				secret: '{char} keeps paying a dead friend\'s phone contract to be able to hear the voicemail greeting.',
@@ -224,7 +233,8 @@ export const PERSONAL_FILES = {
 		names: ['voice_commands.log', 'speaker_history.log'],
 		label: 'What they told the speaker',
 		on: ['home'],
-		ask: 'what {{char}} said to the smart speaker at home over one evening, 9 to 14 lines like "[21:07] what they said  -> what it answered", when they thought nobody was listening',
+		ask: 'a log of voice commands {{char}} gave the smart speaker at home over one evening, 8 to 12 lines like "[21:07] their request -> what it answered". Only things addressed to the device, not a transcript of their conversation',
+		disclosure: 'The device is treated as an appliance, not a confidant. People ask for music, information, a timer or repeat a phrase they are practising. Private meaning comes from the requests; the assistant never draws out a confession or gives advice about their secret.',
 		spare: [
 			{
 				secret: '{char} practises being fired, in case it happens again.',
@@ -236,7 +246,8 @@ export const PERSONAL_FILES = {
 		names: ['heart_rate.csv', 'health_export.csv'],
 		label: 'Heart rate log',
 		on: ['watch'],
-		ask: 'one day of {{char}}\'s smartwatch log, 9 to 13 lines like "14:32  118 bpm  where they were, and the note the watch or they added", in which the heart gives away what they hide',
+		ask: 'one day of {{char}}\'s smartwatch log, 9 to 13 lines like "14:32  118 bpm  where they were", in which their heart and activity give away what they hide',
+		disclosure: 'The watch records pulse, activity and perhaps its location. It cannot know emotions or what anybody said. Its automated warnings are only about exercise and health. A brief workout label may be typed by {{char}}; no inner monologue in a data field.',
 		spare: [
 			{
 				secret: '{char} is terrified of their own boss, and in love with the man who fixes the lift.',
@@ -249,6 +260,7 @@ export const PERSONAL_FILES = {
 		label: 'Where they drive',
 		on: ['car', 'phone'],
 		ask: 'the trip history from {{char}}\'s car or phone over two weeks, 8 to 12 lines like "Tue 22:40  from -> to  (parked 1 h 10, engine on)", with one place that keeps coming back',
+		disclosure: 'A navigation system records times, places and a little device metadata only. It cannot know feelings, conversations, what happened indoors or why {{char}} travelled. Any personal note must be a saved-place label they plausibly typed, never the device narrating their life.',
 		spare: [
 			{
 				secret: '{char} parks outside the house they grew up in several nights a week, watching the family who lives there now.',
@@ -261,6 +273,7 @@ export const PERSONAL_FILES = {
 		label: 'Late night game chat',
 		on: ['console'],
 		ask: 'a late night chat between {{char}}, under a gamer name, and an online friend they have never met, 10 to 15 short lines, half about the game and half about real life',
+		disclosure: 'The online friend knows only what {{char}} has chosen to share over time. Keep real identifying details guarded and preserve any lies {{char}} uses to protect them. A slip or believable confidence reveals a fragment, not a complete backstory the friend has no reason to hear.',
 		spare: [
 			{
 				secret: '{char} tells their only online friend that they live in a castle, and now the friend wants to visit.',
@@ -345,6 +358,7 @@ export const PERSONAL_FILES = {
 		label: 'Doorbell camera log',
 		on: ['cameras'],
 		ask: 'the log of the camera at {{char}}\'s front door over a few days, 9 to 13 lines like "Thu 23:52  what it saw", about {{char}} and who comes and goes, that shows what they do when they think nobody sees',
+		disclosure: 'The camera records visible movement at the door, never speech indoors, intentions or what happens elsewhere. People may handle an object or stay briefly outside, but the log does not speak for them or interpret their lives.',
 		spare: [
 			{
 				secret: '{char} steals the neighbours\' parcels, and brings them back a day later, better wrapped.',
@@ -357,6 +371,7 @@ export const PERSONAL_FILES = {
 		label: 'Trouble at work',
 		on: ['work', 'mail'],
 		ask: 'an email thread between {{char}} and somebody at work (HR, a boss or a colleague) about an incident, 4 to 6 short mails with sender and time, which gets more awkward with every mail',
+		disclosure: 'The coworker gets only the account {{char}} wants officially recorded: a denial, an excuse or the minimum answer they must give. {{char}} conceals their motives and any wrongdoing rather than confessing. Contradictions or a detail they were forced to supply let the reader infer the rest.',
 		spare: [
 			{
 				secret: '{char} has been doing a colleague\'s job for a year, because that colleague does not exist.',

@@ -708,6 +708,7 @@ class HackService {
 					memories: memories.map((m) => `- ${m.summary}`).join('\n'),
 					known: known.map((k) => `- ${k.secret}`).join('\n'),
 					ask: personalFile(fileId).ask,
+					disclosure: personalFile(fileId).disclosure ?? 'Say only what this document and its intended recipient would really hold. The hacker may infer more than anybody addressed in it understands. Never recite shared history for the hacker or make someone explain what their audience already knows.',
 					barely: barely ? 'yes' : '',
 					// A few subjects, so there's one that suits them
 					...this.dealKind(fileId === 'about_you' ? ABOUT_YOU_KINDS[barely ? 'barely' : 'known'] : SECRET_KINDS, SUBJECT_CHOICES)
